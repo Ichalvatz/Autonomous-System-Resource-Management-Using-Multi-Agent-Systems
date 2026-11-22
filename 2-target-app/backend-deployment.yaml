@@ -52,19 +52,20 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 3
-        # CPU is deliberately exactly 1 core (see "Pod sizing" in CLAUDE.md):
-        # Node.js runs requests on one thread, so it cannot use more than 1 core,
-        # and a login (bcrypt) costs ~70ms CPU. With 1 core that fits inside a
-        # single 100ms CFS period, so throttling only appears under real overload.
-        # With less (e.g. 500m) every login gets throttled, which breaks the
-        # throttling metric and all CPU thresholds (they are in absolute cores).
+        # CPU 750m since v15 (2026-11-23; v14 and earlier: 1 core). Chosen by the pod-size study of
+        # 2026-11-22 (5-ml-training/pod_sizing.py, rule declared before measuring; "Pod sizing" in
+        # CLAUDE.md): the largest size that fits >= 5 pod counts on the laptop. 500m fails: a login
+        # (bcrypt, ~70 ms CPU) no longer fits the 50 ms quota of a 100 ms CFS period, and the p95 at
+        # 5 rps is already 0.23 s. Request = limit, so a pod's capacity is the same on any node.
+        # Memory: limit 1Gi as in v14 (no new OOM behaviour; a pod peaks at ~275 MiB under load),
+        # request 512Mi so 5 pods plus a rolling restart's surge pods fit the node.
         # Changing this invalidates capacity_table.json and the trained model.
         resources:
           requests:
-            cpu: "1"
-            memory: "1Gi"
+            cpu: "750m"
+            memory: "512Mi"
           limits:
-            cpu: "1"
+            cpu: "750m"
             memory: "1Gi"
 ---
 apiVersion: v1

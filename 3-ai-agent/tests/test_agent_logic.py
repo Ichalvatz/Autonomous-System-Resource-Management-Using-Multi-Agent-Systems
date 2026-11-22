@@ -19,6 +19,7 @@ os.environ.setdefault("GEMINI_API_KEY", "dummy-for-tests")
 
 import agent_tools  # noqa: E402
 import health_model  # noqa: E402
+import nfr_metrics  # noqa: E402
 
 PARAMS = {"safe_p95": 0.25, "nfr_p95": 0.35, "safe_errors": 0.001, "nfr_errors": 0.01, "pod_separation": 100.0}
 # The noise of a comparison after a change, by seconds since it (as measured for the v12 model, window_noise.json).
@@ -50,7 +51,7 @@ def fake_k8s():
         yield api
 
 
-@pytest.mark.parametrize("replicas", [0, 4, 10, -1])
+@pytest.mark.parametrize("replicas", [0, agent_tools.MAX_REPLICAS + 1, 10, -1])
 def test_scale_rejects_out_of_range(fake_k8s, replicas):
     assert "Safety violation" in agent_tools.scale_kubernetes_deployment(replicas=replicas)
     fake_k8s.patch_namespaced_deployment_scale.assert_not_called()
@@ -713,7 +714,7 @@ def test_system_prompt_classifies_by_the_minimum_pod_count_and_states_the_nfrs()
     p = agent.SYSTEM_PROMPT
     assert "the minimum pod count in the facts differs from the current count" in p
     assert "Scale up when the minimum is higher than now" in p and "Scale down when it is lower" in p
-    assert "p95 below 0.35 s" in p and "fewer than 1% of requests fail" in p and "at most 3 pods" in p
+    assert "p95 below 0.35 s" in p and "fewer than 1% of requests fail" in p and f"at most {nfr_metrics.MAX_PODS} pods" in p
     # one capacity source: the model's bands next to the measured break points (v13 listed 95 / 165 / 255 rps too)
     assert "| 2 | 73.5-162.1 rps | ~195 rps |" in p and "~165 rps" not in p
 

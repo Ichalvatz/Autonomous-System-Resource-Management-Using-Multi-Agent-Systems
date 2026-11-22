@@ -44,7 +44,7 @@ def bundle():
 
 
 def test_nfr_values_live_in_one_place_and_the_safe_level_is_below_the_objective():
-    assert nfr_metrics.NFR_P95 == 0.35 and nfr_metrics.NFR_ERRORS == 0.01 and nfr_metrics.MAX_PODS == 3
+    assert nfr_metrics.NFR_P95 == 0.35 and nfr_metrics.NFR_ERRORS == 0.01 and nfr_metrics.MAX_PODS == 5   # v15 (750m pods); v14: 3
     assert nfr_metrics.SAFE_P95 < nfr_metrics.NFR_P95 and nfr_metrics.SAFE_ERRORS < nfr_metrics.NFR_ERRORS
 
 

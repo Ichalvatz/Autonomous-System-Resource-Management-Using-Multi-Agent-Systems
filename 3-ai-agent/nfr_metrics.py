@@ -27,7 +27,7 @@ import requests
 # The non-functional requirements, as users see them at the ingress.
 NFR_P95 = 0.35          # p95 latency objective, seconds
 NFR_ERRORS = 0.01       # share of requests that may fail (5xx)
-MAX_PODS = 3            # cost: at most this many backend pods
+MAX_PODS = 5            # cost: at most this many backend pods (v15, 750m pods; v14 and earlier: 3 pods of 1 core)
 # "Safe": the headroom below the objectives for the time a reaction takes (detection, agent, a new pod). The capacity
 # table is measured at this level, and the health model's healthy data are the readings within it.
 SAFE_P95 = 0.25

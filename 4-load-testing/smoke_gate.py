@@ -1,7 +1,7 @@
 """
 Did the smoke runs of a new agent version go right? Exit 0 if yes (v14_finish.sh then starts the campaign), else 1.
 
-The runs tagged TAG (results_nfr*.csv, notes = TAG, label = AGENT_LABEL, default llm-v14) must be:
+The runs tagged TAG (results_nfr*.csv, notes = TAG, label = AGENT_LABEL, default llm-v15; llm-v14 for v14) must be:
   - one per scenario (baseline, stuck, cpuhog), none on battery;
   - every agent action verified STABLE, no agent run that crashed (incident_log.csv, agent_error empty);
   - the faults recovered (recovery_s present) by a restart.
@@ -18,7 +18,7 @@ from datetime import datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LT = os.path.join(ROOT, "4-load-testing")
 STAMP = "%Y-%m-%d %H:%M:%S"
-LABEL = os.getenv("AGENT_LABEL", "llm-v14")
+LABEL = os.getenv("AGENT_LABEL", "llm-v15")
 SCENARIOS = {"baseline": "results_nfr.csv", "stuck": "results_nfr_stuck.csv", "cpuhog": "results_nfr_cpuhog.csv"}
 
 

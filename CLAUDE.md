@@ -303,6 +303,35 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
 - **Login cost:** ~71 ms CPU (bcrypt). It fits in one 100 ms CFS period, so throttling rises only when requests really
   pile up.
 - **Don't change the size** without redoing capacity, data collection and training.
+- **Pod-size study (2026-11-22, after the supervisors' meeting; `5-ml-training/pod_sizing.py`, results in
+  `5-ml-training/pod_sizing/`, worklog 22/11; not adopted, the deployment is still 1 core).**
+  - One pod per size, judged by a rule declared before measuring:
+    - p95 at 5 rps ≤ 0.15 s;
+    - safe rps per core ≥ 80% of 1 core's;
+    - ≥ 5 pod counts under the laptop's ceiling;
+    - pick the largest size passing all three.
+  - Results, safe / break rps for one pod:
+
+    | Size | Safe | Break | p95 at 5 rps |
+    |---|---|---|---|
+    | 1000m | 90 | 100 | 0.10 s |
+    | 875m | 74.6 | 87.8 | |
+    | 750m | 60–64 | 71 | 0.11 s |
+    | 500m | 30 | 32.5 | 0.23 s (throttling: fails) |
+    | 250m | none | | 0.62 s |
+
+  - **750m wins.** Its safe rps for 1–8 pods: 64 / 116 / 172 / 232 / 270 / 292 / 319 / ≥ 349 (linear up to 4 pods). The
+    laptop held 349 rps with 8 pods, so the "~315 rps ceiling" was the 4 one-core pods.
+  - Throttling appears even at 1 core near capacity (17–20% of CFS periods at 0.6–0.7 core).
+  - **The user's decision (2026-11-23):** at most **5 pods** of 750m. Growth is linear up to 4 pods; the 5th gives 93% of
+    linear. The scenario would be 1→…→5→…→1, with a peak of ~250 rps. No code changed yet. (Proposed before that:
+    `MAX_PODS` 6 with scenarios up to 5 pods.) Why not 8:
+    - from 6 pods up, each pod adds ~8–9% (one ladder step), and k6 starts dropping requests at ~288 rps, so those counts
+      measure the laptop;
+    - the 6–8 pod bands would nearly coincide (189–292 / 204–319 / 223–349 rps);
+    - 8 pods fill the node, leaving no room for a rolling restart's surge pod.
+
+    Details: worklog 22/11.
 - **Ceiling of 3 pods** (`MAX_REPLICAS`, the capacity table the agent sees is cut to 1–3). With the phase-2 mix, 4 pods
   still add capacity (315 rps), so 3 is a cost NFR, not a hardware limit any more. Above ~315 rps the laptop itself
   collapses (k6, ingress and cluster share it).

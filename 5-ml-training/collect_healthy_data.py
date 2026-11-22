@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Healthy training data, phase 2 (2026-10-22; the 1-pod low end added 2026-11-01, design_decisions.md A31): the NFR
-metrics of every replica count across its healthy band.
+Healthy training data, phase 2 (2026-10-22; the 1-pod low end added 2026-11-01, design_decisions.md A31; v15,
+2026-11-23: 750m pods, 1..MAX_PODS = 5 pods): the NFR metrics of every replica count across its healthy band.
 
-For each replica count (1-3), fresh pods, then the request mix of the experiments (k6/lib/mix.js) along a
+For each replica count (1..MAX_PODS), fresh pods, then the request mix of the experiments (k6/lib/mix.js) along a
 continuous arrival-rate ramp from the bottom of the count's band up to its safe rate (capacity_table.json) and
 back down, while a reading of the ingress metrics (nfr_metrics.py, the detector's own queries) is taken every
 READING_S seconds. Bands, as in phase 1: 1 pod from LOW_RPS; N pods from OVERLAP x safe(N-1), the anti-flapping
@@ -37,7 +37,7 @@ CAPACITY_JSON = HERE / "capacity_table.json"
 OUTPUT_CSV = HERE / "baseline_metrics_healthy.csv"
 RUN_LOG = HERE / "runs" / f"collect_{datetime.now():%Y%m%d_%H%M}.k6.log"
 
-REPLICA_RANGE = [1, 2, 3]
+REPLICA_RANGE = list(range(1, nfr_metrics.MAX_PODS + 1))
 OVERLAP = 0.7
 LOW_RPS = 1.0
 READING_S = 15
@@ -125,6 +125,7 @@ def collect_low_end(rows):
 
 def main():
     RUN_LOG.parent.mkdir(exist_ok=True)
+    print(f"collection started {time.time():.0f} ({datetime.now():%Y-%m-%d %H:%M:%S})", flush=True)
     make_token_pool()
     if "--low-end-only" in sys.argv:
         rows = pd.read_csv(OUTPUT_CSV).to_dict("records")
@@ -141,6 +142,7 @@ def main():
         collect_low_end(rows)
     restart_and_wait(1)
     print(f"\n{len(rows)} readings -> {OUTPUT_CSV}")
+    print(f"collection ended {time.time():.0f} ({datetime.now():%Y-%m-%d %H:%M:%S})", flush=True)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ os.environ.setdefault("GEMINI_API_KEY", "dummy-for-tests")
 
 import agent  # noqa: E402
 import agent_tools  # noqa: E402
+import nfr_metrics  # noqa: E402
 
 OBSERVE = ["get_pod_breakdown", "get_kubernetes_logs"]
 ACT = ["scale_kubernetes_deployment", "restart_kubernetes_deployment"]
@@ -40,7 +41,7 @@ def test_prompt_classifies_first_and_has_no_fault_specific_hint():
     assert "Classify the incident with the computed facts" in p and "minimum pod count in the facts" in p
     assert "investigate with both observation tools" in p and "get_deployment_history" not in p
     assert "the deployment line of the pod breakdown" in p
-    assert "p95 below 0.35 s" in p and "fewer than 1% of requests fail" in p and "at most 3 pods" in p
+    assert "p95 below 0.35 s" in p and "fewer than 1% of requests fail" in p and f"at most {nfr_metrics.MAX_PODS} pods" in p
     assert "not evidence of a cause" in p and "it may be transient" in p
     assert "you have no tool to undo a change" in p
     assert "wakes you again at once if it gets worse or stops improving" in p
