@@ -1,0 +1,36 @@
+[2026-11-23 04:34:45] campaign campaign-v15-2026-11-23: NORMAL_RUNS=1 FAULT_RUNS=1 MAX_WAIT_H=8
+[2026-11-23 04:34:45] git HEAD f4bb82d, uncommitted files: 3
+[2026-11-23 04:34:45] backend image sha256:8951b616e46e4bccbdd9643ee0175e45848a56343427d043f6e73efb2ea0659a
+bc8b1361693c4ba25f0cffe2015b96dc8a9c27e4ffede319ddafa05adab21008  3-ai-agent/agent.py
+e624bd750d813a1d5cc4b831717b57fe7d599016fcd4758ccbb86afd0f90a798  3-ai-agent/agent_tools.py
+eff02fa458c3f086af40e4b50fc46845882d6aaa7b2d9ec5a7afbeffccbe7701  3-ai-agent/anomaly_detector.py
+2802a9083af8ab34a82910c9027e9395003688f75c740cbc99ba5aa545f0af98  3-ai-agent/health_model.py
+851fda0e5e348134fe08eb13d2c27f81c0d60e4ce0bc2472c41a8c8dc3635469  3-ai-agent/nfr_metrics.py
+973fa1ba83c698d99b3b6eb901ca045950e05b53ff0e9523515ed906fb757a83  5-ml-training/health_model.pkl
+2d71d29f3034344c09a2aac33db5a2f72538d144413fb23581b32dc9276998ee  5-ml-training/capacity_table.json
+6b0f875e9118d16a670ad15e3f3ab09c4a251ef660758a5f3820e6b92a276c7a  4-load-testing/baselines/hpa.yaml
+c1fd7f61c011501b16b3f7f7816eef232510fe7615ef412c70ef18cb812e146b  2-target-app/backend-deployment.yaml
+ac5520b4dcd61776688aa5ba0b921d28d0022b3a3c18a4016f8995b12e8fddc5  4-load-testing/k6/lib/mix.js
+f52619f4f39895fee8efce96699b821cf16cb8eafcdc76ff902a691094d207d0  4-load-testing/k6/baseline.js
+ea1de0cb98b28114612b58948fb6d4d6d610a8cf031cbd60cb80a7a159591a0c  4-load-testing/k6/stuck.js
+1c977c294e6dccd89e9a4bc4d6bb0c7d4edd2127154e219b24dc9ef04965dd58  4-load-testing/k6/cpuhog.js
+incident memory emptied (0 incidents from before the campaign)
+[04:35:03] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-23 04:35:04] start stuck llm (memory off)
+[2026-11-23 04:53:48] end   stuck llm (exit 0)
+[2026-11-23 04:56:48] start stuck hpa
+[2026-11-23 05:15:29] end   stuck hpa (exit 0)
+[05:18:43] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-23 05:18:43] start cpuhog llm (memory off)
+[2026-11-23 05:37:23] end   cpuhog llm (exit 0)
+[2026-11-23 05:40:23] start cpuhog hpa
+[2026-11-23 05:59:04] end   cpuhog hpa (exit 0)
+[06:02:18] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-23 06:02:18] start baseline llm (memory on)
+[2026-11-23 06:53:03] end   baseline llm (exit 0)
+[2026-11-23 06:56:03] start baseline hpa
+[2026-11-23 07:46:48] end   baseline hpa (exit 0)
+[2026-11-23 07:49:48] all runs done: 3/3 agent, 3/3 baseline
+[2026-11-23 07:49:50] comparison_nfr.md and timelines regenerated
+[2026-11-23 07:49:50] report: 4-load-testing/campaign-v15-2026-11-23.md
+[2026-11-23 07:49:50] campaign done

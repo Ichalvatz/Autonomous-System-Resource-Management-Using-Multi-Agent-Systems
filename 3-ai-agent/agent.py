@@ -225,7 +225,7 @@ def _capacity_table():
 # (A24) otherwise: one One-Class SVM on the NFR metrics measured at the ingress wakes it; it scales or restarts the
 # whole app; code verifies the result by the model's score. v12: git tag v12-campaign; v11: v11-campaign; v10:
 # v10-campaign; v9: v9-campaign; v8.1 and earlier: v8.1-campaign.
-AGENT_VERSION = "v14"
+AGENT_VERSION = "v15"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
 # minimum pod count; capacity -> scale to it; anything else -> both observation tools, then act on the cause), in

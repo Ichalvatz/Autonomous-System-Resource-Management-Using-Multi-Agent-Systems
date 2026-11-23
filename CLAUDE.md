@@ -13,7 +13,18 @@ The comparison is against the native Kubernetes HPA.
   summaries: `thesis_notes/results_summary.md` (v14, the current version); older versions in `thesis_notes/history/<version>/`. **Reading
   order and the version map: `thesis_notes/README.md`** (the files at the top of `thesis_notes/` always describe the
   current version; superseded ones go to `thesis_notes/history/`).
-  - **Agent v14 is the current code and the last measured version** (branch `nfr-v14`, since 2026-11-03; tag `v14-campaign` =
+  - **Agent v15 is the current code** (branch `nfr-v15`, since 2026-11-23; A35): **v14 on 750m pods with at most 5 pods**,
+    retrained; agent, prompt, tools, detector, verification and the model's method unchanged.
+    - Pod size from the pod-size study ("Pod sizing" below).
+    - Capacity = the mean of 3 runs: safe 58.7 / 116.2 / 173.6 / 232.4 / 271.1 rps for 1-5 pods.
+    - New healthy data for 1-5 pods. Gamma 0.14: the declared grid had no candidate passing every probe; it was extended
+      between 0.1 and 0.2 with the same rule. Held-out wakes 4 > 2, all at band tops (ramp lag).
+    - Healthy pod reference recalibrated (throttling ≤ 45%).
+    - Scenarios 1->2->3->4->5->3->2->1 (48 min) and faults at 35.2 rps.
+    - Measured in ONE round (`campaign-v15-2026-11-23`, 1 run per scenario and method; results below). A full 4 + 4 campaign
+      is still to do.
+    - The v14 model files are in `5-ml-training/v14/`.
+  - **Agent v14 is the last version with a full campaign** (branch `nfr-v14`, since 2026-11-03; tag `v14-campaign` =
     measured code `a46ea82`; A33, A34): v13 with the final prompt (our
     own system prompt, the incident as its own message, one code format), every LLM call cut after 60 s, bare code
     fenced in code, the healthy event-loop lag in `get_pod_breakdown`, and (A34, 2026-11-08, the user's decision) the
@@ -75,7 +86,7 @@ The comparison is against the native Kubernetes HPA.
 | Folder | What it is |
 |---|---|
 | `1-infrastructure/` | kind cluster config (ports 80/443), kube-prometheus-stack values, ServiceMonitors (backend `/metrics`; `ingress-metrics.yaml` for ingress-nginx :10254), ingresses, ChromaDB (pinned digest, PVC at `/data`) |
-| `2-target-app/` | The **system under management**: "myWorld Travel" (from a Software Engineering II course project). `software-backend/`: Node 18 / Express, in-memory DB, bcryptjs login, prom-client metrics, `/health` (shallow), `/ready`, `POST /chaos/stuck`, `POST /chaos/cpuhog` (declared before the request log and the metrics, so an injection leaves no trace; A34; since 2026-11-18 the job's log line no longer says "event loop blocked 600ms per iteration"). `software-frontend/`: React + Vite behind nginx. The k8s manifests sit at this folder's top level (`backend-deployment.yaml`: 1 core / 1 GiB, readiness and liveness probes, `SEED_DATASET=load`). |
+| `2-target-app/` | The **system under management**: "myWorld Travel" (from a Software Engineering II course project). `software-backend/`: Node 18 / Express, in-memory DB, bcryptjs login, prom-client metrics, `/health` (shallow), `/ready`, `POST /chaos/stuck`, `POST /chaos/cpuhog` (declared before the request log and the metrics, so an injection leaves no trace; A34; since 2026-11-18 the job's log line no longer says "event loop blocked 600ms per iteration"). `software-frontend/`: React + Vite behind nginx. The k8s manifests sit at this folder's top level (`backend-deployment.yaml`: 750m CPU since v15 (1 core until v14), memory request 512Mi / limit 1Gi, readiness and liveness probes, `SEED_DATASET=load`). |
 | `3-ai-agent/` | The runtime: `anomaly_detector.py` (main loop) → `agent.py` (facts, prompt, CodeAgent, LLM retries) → `agent_tools.py` (4 tools, guards, verification, memory). Shared modules: `nfr_metrics.py` (every PromQL query), `health_model.py` (the SVM transform, score, explanation, embedding, trajectory judgement). `memory_snapshot.py` saves / restores the memory. |
 | `4-load-testing/` | k6 scenarios in `k6/` (generated, frozen); `manual/` (2026-11-20): the same scenarios for hand tests, one command each (`cd 4-load-testing/manual && k6 run baseline.js / demo.js / stuck.js / cpuhog.js`; stuck and cpuhog send the fault themselves at 4 min, `-e FAULT_AT=`; baseline / demo take `-e FAULT=`); the experiment harness, campaign scripts and reports (see "Evaluation harness") |
 | `5-ml-training/` | Capacity discovery, healthy data, training (see "ML pipeline"); artifacts; `phase1/` (archived phase-1 pipeline and data) |
@@ -88,7 +99,7 @@ The comparison is against the native Kubernetes HPA.
 
 ## NFRs and the metric contract
 - **NFRs:** p95 latency < 0.35 s and errors (5xx) < 1%, as users see them, i.e. at **ingress-nginx**. Cost NFR: at most
-  3 pods (see "Pod sizing"). **Defined once in `nfr_metrics.py`** (`NFR_P95`, `NFR_ERRORS`, `MAX_PODS`, and the safe
+  5 pods of 750m since v15 (3 pods of 1 core until v14; see "Pod sizing"). **Defined once in `nfr_metrics.py`** (`NFR_P95`, `NFR_ERRORS`, `MAX_PODS`, and the safe
   level `SAFE_P95` 0.25 s / `SAFE_ERRORS` 0.1%); the ML scripts, the agent, the evaluation and the reports import them.
 - The controller is pinned to `controller-v1.15.1` (`deploy.sh` patches in `--enable-metrics=true` and `--time-buckets`
   equal to the backend's buckets: 0.025 … 0.35 … 3, 5, 10 s).
@@ -298,13 +309,13 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
   re-wake, LLM calls / retries / fallback / fenced replies (v14), seconds, final answer). It is the source of the per-incident numbers. A run cut
   by SIGTERM leaves no row; `campaign_report.py` finds such wake-ups in the run's `controller.log`.
 
-## Pod sizing: 1 core per backend pod
-- **Request = limit = 1 core.** Node runs JavaScript on one thread, so a 1-core pod measures the app's real limit.
-- **Login cost:** ~71 ms CPU (bcrypt). It fits in one 100 ms CFS period, so throttling rises only when requests really
-  pile up.
+## Pod sizing: 750m per backend pod (v15; 1 core until v14)
+- **Request = limit = 750m since v15** (A35). Until v14 1 core: Node runs JavaScript on one thread, so a 1-core pod
+  measured the app's real limit.
+- **Login cost:** ~71 ms CPU (bcrypt). It fits in one 100 ms CFS period at 1 core and at 750m (75 ms quota), not at 500m.
 - **Don't change the size** without redoing capacity, data collection and training.
 - **Pod-size study (2026-11-22, after the supervisors' meeting; `5-ml-training/pod_sizing.py`, results in
-  `5-ml-training/pod_sizing/`, worklog 22/11; not adopted, the deployment is still 1 core).**
+  `5-ml-training/pod_sizing/`, worklog 22/11; adopted in v15, A35).**
   - One pod per size, judged by a rule declared before measuring:
     - p95 at 5 rps ≤ 0.15 s;
     - safe rps per core ≥ 80% of 1 core's;
@@ -324,7 +335,7 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
     laptop held 349 rps with 8 pods, so the "~315 rps ceiling" was the 4 one-core pods.
   - Throttling appears even at 1 core near capacity (17–20% of CFS periods at 0.6–0.7 core).
   - **The user's decision (2026-11-23):** at most **5 pods** of 750m. Growth is linear up to 4 pods; the 5th gives 93% of
-    linear. The scenario would be 1→…→5→…→1, with a peak of ~250 rps. No code changed yet. (Proposed before that:
+    linear. The scenario is 1→…→5→…→1, with a peak of ~252 rps (v15). (Proposed before that:
     `MAX_PODS` 6 with scenarios up to 5 pods.) Why not 8:
     - from 6 pods up, each pod adds ~8–9% (one ladder step), and k6 starts dropping requests at ~288 rps, so those counts
       measure the laptop;
@@ -332,12 +343,12 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
     - 8 pods fill the node, leaving no room for a rolling restart's surge pod.
 
     Details: worklog 22/11.
-- **Ceiling of 3 pods** (`MAX_REPLICAS`, the capacity table the agent sees is cut to 1–3). With the phase-2 mix, 4 pods
-  still add capacity (315 rps), so 3 is a cost NFR, not a hardware limit any more. Above ~315 rps the laptop itself
-  collapses (k6, ingress and cluster share it).
-- **HPA target:** CPU 60% (`4-load-testing/baselines/hpa.yaml`: 1–3 pods, scale-down stabilization 120 s). With the
-  default 10% tolerance it scales up at ~0.66 core ≈ 80 rps per pod, below every count's safe load. 2 pods (82.5 rps per
-  pod) bind (A25).
+- **Ceiling of 5 pods since v15** (`MAX_PODS` → `MAX_REPLICAS`; the capacity table the agent sees is cut to 1–5).
+  v14: 3 pods of 1 core, where 4 pods still added capacity (315 rps), so 3 was a cost NFR.
+- **HPA target:** CPU 60% (`4-load-testing/baselines/hpa.yaml`: 1–5 pods since v15, scale-down stabilization 120 s).
+  - v15: it scales up at 1.1 × 60% × 0.75 = 0.495 core per pod, ~52–56 rps per pod, below the ~58 rps a 750m pod
+    serves safely.
+  - v14: ~0.66 core ≈ 80 rps per pod of 1 core; 2 pods (82.5 rps per pod) bound (A25).
 
 ## Model choice (why a One-Class SVM)
 - **Phase 1 replaced an Isolation Forest** (2026-09-30). An IF scores any value beyond the training range like the edge
@@ -409,7 +420,26 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
 - **`inject.sh stuck|cpuhog|reset|status`:** hand testing (`thesis_notes/manual_testing.md`).
 - **Prometheus keeps 10 days.** Every run's series is in its `series.json`.
 
-## Results of the phase-2 campaigns (A34 / A31 / A30 / A29 / A27, `thesis_notes/results_summary.md`)
+## Results of the phase-2 campaigns (A35 / A34 / A31 / A30 / A29 / A27, `thesis_notes/results_summary.md`)
+
+**`campaign-v15-2026-11-23` (agent v15, 750m pods, 1-5 pods; ONE round, 1 run per scenario and method; 04:34 → 07:50,
+AC power, code unchanged by sha256, smoke gate pass; tag `v15-round` = `f4bb82d`):**
+
+| | HPA | Agent v15 |
+|---|---|---|
+| Normal load (1→2→3→4→5→3→2→1, 48 min): NFR violation | 0 s | 0 s |
+| Normal load: cost | 138.2 replica-min | 129.7 (−6.2%, n = 1) |
+| Normal load: correct provisioning | 73.4% | 86.0% |
+| Stuck: recovery | never, 74.2% failed | 120 s, restart, 5.9% failed |
+| Cpuhog: recovery | never, scaled to 2 pods (27.5 replica-min) | 100 s, restart (16.2 replica-min) |
+
+- **Agent decisions:** 9 wake-ups, 9 actions (7 scale incl. 5→3, 2 restart), all right at the first wake-up and STABLE.
+  - 23 LLM calls, 1 retry, 0 fallback; agent time median 3.2 s, max 12.2 s.
+  - Root causes right in both faults.
+- **Caveats:**
+  - The round's `incident_log.csv` rows say "v14": `AGENT_VERSION` was fixed after the round.
+  - `campaign_report.py` now reads the expected normal-load path from `k6/baseline.js`.
+- **Next:** the full 4 + 4 campaign (~14 h).
 
 **`campaign-v14-2026-11-08` (agent v14, the current and last measured version):** 4 + 4 runs per scenario, 2026-11-08 13:16
 → 2026-11-09 01:08; one battery-touched agent run (18:24) relabelled `llm-v14-INVALID` and repeated 01:12–01:53
