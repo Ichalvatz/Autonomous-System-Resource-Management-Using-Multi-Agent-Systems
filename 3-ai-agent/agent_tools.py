@@ -62,21 +62,22 @@ SCALE_COOLDOWN_SECONDS = 30
 RESTART_COOLDOWN_SECONDS = 60
 
 
-# Healthy reference for the per-pod view (diagnosis only, not used by the detector), for the phase-2 request
-# mix, from the healthy training data (baseline_metrics_healthy_filtered.csv, 2026-10-23, readings with >= 5 rps
-# per pod): CPU cost per request median 0.0084 core-s, max 0.016; per-pod p95 within the safe level (nfr_metrics).
-# Throttling is no longer a clean overload signal with the mix (up to ~25% per pod at the top of a healthy band:
-# several requests share each 100 ms CFS period), so it is shown but not stressed.
-HEALTHY_CPU_PER_REQUEST = 0.0084
-HEALTHY_CPU_PER_REQUEST_MAX = 0.016
+# Healthy reference for the per-pod view (diagnosis only, not used by the detector), for the phase-2 request mix.
+# v15 (A35, 2026-11-23, 750m pods): measured by 5-ml-training/measure_healthy_lag.py --window on the healthy-data
+# collection of 2026-11-23 02:41-04:32 (1-5 pods; 1372 serving-pod readings, >= 5 req/s, healthy at the ingress):
+# CPU per request median 0.009 core-s, max 0.019; throttled share of the CFS periods median 21%, 99% below 43%, max 48%
+# (a 750m pod is throttled whenever its requests briefly need more than 75 ms in a 100 ms period); event-loop lag p99
+# median 0.10 s, 99% below 0.24 s, max 0.41 s.
+# (v14, 1-core pods: CPU per request 0.0084 / 0.016 from the training data of 2026-10-23; throttling "<= 25%"; lag
+# 0.085 / 0.39 s from the HPA's normal-load runs of 26/10-1/11. Until v14 the breakdown gave no lag reference, though the
+# prompt's restart rule names one, so the model compared pods with each other: in an ingress slowdown of 1/11 one pod at
+# 0.32 s against 0.08 s read as a bad state.) With v14's "<= 25%" every busy healthy 750m pod would read as throttled.
+HEALTHY_CPU_PER_REQUEST = 0.009
+HEALTHY_CPU_PER_REQUEST_MAX = 0.019
 HEALTHY_POD_P95 = nfr_metrics.SAFE_P95
-HEALTHY_POD_THROTTLING = 0.25
-# Event-loop lag p99 per pod (v14, A33; 5-ml-training/measure_healthy_lag.py -> healthy_lag.json): the HPA's normal-load
-# runs of 26/10-1/11, 6148 pod readings healthy at the ingress: median 0.085 s, 99% below 0.21 s, max 0.39 s (cpuhog:
-# 1.2-1.4 s). Until v14 the breakdown gave no lag reference, though the prompt's restart rule names one, so the model
-# compared pods with each other: in an ingress slowdown of 1/11 one pod at 0.32 s against 0.08 s read as a bad state.
-HEALTHY_LAG_P99 = 0.085
-HEALTHY_LAG_P99_MAX = 0.39
+HEALTHY_POD_THROTTLING = 0.45
+HEALTHY_LAG_P99 = 0.10
+HEALTHY_LAG_P99_MAX = 0.41
 
 
 REVISION_ANNOTATION = "deployment.kubernetes.io/revision"

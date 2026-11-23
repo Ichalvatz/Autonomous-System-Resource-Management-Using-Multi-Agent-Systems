@@ -53,7 +53,11 @@ REPORT_FILE = HERE / "training_report.json"
 
 MIN_RPS = 1.0            # = anomaly_detector.MIN_THROUGHPUT_RPS
 NU = 0.02
-GAMMAS = [0.1, 0.2, 0.5, 1.0]   # the grid of A28; the only choice since A30
+# The grid of A28 (the only choice since A30), plus, since v15 (A35, 2026-11-23), the steps between 0.1 and 0.2: with
+# 750m pods the 1-pod band is narrower in ln rps (1-57 rps), so at 0.1 the two edge hills overlap enough to tolerate the
+# p95 objective itself mid-band (0.354 s at 7.5 rps), and 0.2 already has a hole; no candidate of the declared grid
+# passed every probe. The selection rule is unchanged.
+GAMMAS = [0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.18, 0.2, 0.5, 1.0]
 STREAK_REQUIRED = 3
 MAX_HELD_OUT_WAKES = 2   # v9's (A26): an acceptance criterion of A28, A30 and A31
 ABOVE, WASTE, EDGE = 1.1, 0.8, 0.05   # probe positions relative to the band (A28)

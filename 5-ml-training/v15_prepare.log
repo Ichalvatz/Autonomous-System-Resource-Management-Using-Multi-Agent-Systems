@@ -1,0 +1,140 @@
+[2026-11-23 02:41:48] capacity runs done
+{
+  "1": {
+    "max_safe_rps": 58.7,
+    "slo_limit_rps": 68.7,
+    "p95_at_safe": 0.237,
+    "cpu_per_pod_at_safe": 0.473,
+    "users_at_safe": 294,
+    "runs": {
+      "max_safe_rps": [
+        63.6,
+        60.0,
+        52.5
+      ],
+      "slo_limit_rps": [
+        71.0,
+        71.2,
+        63.8
+      ],
+      "files": [
+        "5-ml-training/capacity_runs/run1.json",
+        "5-ml-training/capacity_runs/run2.json",
+        "5-ml-training/capacity_runs/run3.json"
+      ]
+    }
+  },
+  "2": {
+    "max_safe_rps": 116.2,
+    "slo_limit_rps": 141.2,
+    "p95_at_safe": 0.212,
+    "cpu_per_pod_at_safe": 0.478,
+    "users_at_safe": 581,
+    "runs": {
+      "max_safe_rps": [
+        116.1,
+        112.5,
+        120.0
+      ],
+      "slo_limit_rps": [
+        138.6,
+        142.5,
+        142.5
+      ],
+      "files": [
+        "5-ml-training/capacity_runs/run1.json",
+        "5-ml-training/capacity_runs/run2.json",
+        "5-ml-training/capacity_runs/run3.json"
+      ]
+    }
+  },
+  "3": {
+    "max_safe_rps": 173.6,
+    "slo_limit_rps": 199.9,
+    "p95_at_safe": 0.239,
+    "cpu_per_pod_at_safe": 0.474,
+    "users_at_safe": 868,
+    "runs": {
+      "max_safe_rps": [
+        172.3,
+        168.7,
+        179.9
+      ],
+      "slo_limit_rps": [
+        206.1,
+        202.4,
+        191.2
+      ],
+      "files": [
+        "5-ml-training/capacity_runs/run1.json",
+        "5-ml-training/capacity_runs/run2.json",
+        "5-ml-training/capacity_runs/run3.json"
+      ]
+    }
+  },
+  "4": {
+    "max_safe_rps": 232.4,
+    "slo_limit_rps": 257.4,
+    "p95_at_safe": 0.239,
+    "cpu_per_pod_at_safe": 0.488,
+    "users_at_safe": 1162,
+    "runs": {
+      "max_safe_rps": [
+        232.3,
+        240.0,
+        225.0
+      ],
+      "slo_limit_rps": [
+        262.3,
+        255.0,
+        255.0
+      ],
+      "files": [
+        "5-ml-training/capacity_runs/run1.json",
+        "5-ml-training/capacity_runs/run2.json",
+        "5-ml-training/capacity_runs/run3.json"
+      ]
+    }
+  },
+  "5": {
+    "max_safe_rps": 271.1,
+    "slo_limit_rps": 302.4,
+    "p95_at_safe": 0.239,
+    "cpu_per_pod_at_safe": 0.471,
+    "users_at_safe": 1356,
+    "runs": {
+      "max_safe_rps": [
+        269.9,
+        281.1,
+        262.4
+      ],
+      "slo_limit_rps": [
+        288.6,
+        299.9,
+        318.6
+      ],
+      "files": [
+        "5-ml-training/capacity_runs/run1.json",
+        "5-ml-training/capacity_runs/run2.json",
+        "5-ml-training/capacity_runs/run3.json"
+      ]
+    }
+  }
+}
+[2026-11-23 02:41:48] capacity_table.json = mean of 3 runs
+wrote baseline.js
+wrote demo.js
+wrote stuck.js
+wrote cpuhog.js
+wrote detector_validation.js
+S {1: 58.7, 2: 116.2, 3: 173.6, 4: 232.4, 5: 271.1} | L0 26.4 UP [(2, 87.5), (3, 144.9), (4, 203.0), (5, 251.8)] DOWN [(5, 3, 139.4), (3, 2, 70.0), (2, 1, 26.4)] L32 70.0 FAULT 35.2 B 64.6 D 127.8 | baseline 1 -> 2 -> 3 -> 4 -> 5 -> 3 -> 2 -> 1, 48 min
+[2026-11-23 02:41:48] k6 scenarios regenerated
+[2026-11-23 02:41:48] healthy data: start
+[2026-11-23 04:32:10] healthy data: done (343 lines), window 1795394509 -> 1795401130
+[2026-11-23 04:32:12] trained: Chosen: gamma 0.1; 10 support vectors; every support vector on the load axis (the premise of the scan): True 
+[2026-11-23 04:32:28] window noise measured
+[2026-11-23 04:32:28] healthy pod reference measured
+Connecting to ChromaDB...
+✅ Collection 'incidents_nfr' successfully deleted.
+✅ Fresh 'incidents_nfr' collection created. Database is now empty.
+[2026-11-23 04:32:29] incident memory emptied; pipeline done

@@ -566,7 +566,8 @@ def test_pod_breakdown_shows_the_sick_pod(fake_cluster):
     assert "event-loop lag p99 1.10 s" in hog_line and "120 MiB / 1024 MiB limit" in hog_line
     assert "CPU per request 0.075 core-s" in text.split(ok)[1]
     # v14 (A33): the lag the prompt's restart rule compares with is given, measured on healthy traffic
-    assert "event-loop lag p99 ~0.085 s (max 0.39)" in text.split(hog)[0]
+    assert (f"event-loop lag p99 ~{agent_tools.HEALTHY_LAG_P99} s (max {agent_tools.HEALTHY_LAG_P99_MAX})"
+            in text.split(hog)[0])
 
 
 def _breakdown_deployment_line():
@@ -716,7 +717,8 @@ def test_system_prompt_classifies_by_the_minimum_pod_count_and_states_the_nfrs()
     assert "Scale up when the minimum is higher than now" in p and "Scale down when it is lower" in p
     assert "p95 below 0.35 s" in p and "fewer than 1% of requests fail" in p and f"at most {nfr_metrics.MAX_PODS} pods" in p
     # one capacity source: the model's bands next to the measured break points (v13 listed 95 / 165 / 255 rps too)
-    assert "| 2 | 73.5-162.1 rps | ~195 rps |" in p and "~165 rps" not in p
+    # v15's model and capacity table (750m pods; v14: "| 2 | 73.5-162.1 rps | ~195 rps |", and no "~165 rps")
+    assert "| 2 | 46.5-113.7 rps | ~141.2 rps |" in p and "~116.2 rps" not in p
 
 
 def test_incident_message_states_the_reading_its_window_and_ends_with_the_task():
