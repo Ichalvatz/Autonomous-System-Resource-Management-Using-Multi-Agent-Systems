@@ -13,7 +13,26 @@ The comparison is against the native Kubernetes HPA.
   summaries: `thesis_notes/results_summary.md` (v15, the current version); older versions in `thesis_notes/history/<version>/`. **Reading
   order and the version map: `thesis_notes/README.md`** (the files at the top of `thesis_notes/` always describe the
   current version; superseded ones go to `thesis_notes/history/`).
-  - **Agent v15 is the current code** (branch `nfr-v15`, since 2026-11-23; A35): **v14 on 750m pods with at most 5 pods**,
+  - **Agent v16 is being built and checked** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role
+    discussion of 28–29/11). v15 stays the code's default until v16's campaign decides.
+    - **The SVM decides the pod count, a Kubernetes HPA applies it, and the agent handles only what capacity does not
+      explain.**
+      - `AIOPS_ROLE=svm-hpa`: after 3 anomalous readings, `variants.load_in_band` asks the model whether the load is
+        healthy on the current count with latency and errors at the safe level.
+      - No → `variants.capacity_target` (the model's minimum for the load + a rising trend × 1.5 min, ±2) is served at
+        the detector's `127.0.0.1:9464/desired`. KEDA 2.21.1 (`deploy.sh`, `3-ai-agent/svm_scaledobject.yaml`,
+        metrics-api, target 1, 1–5 pods, no stabilization, ±2 pods / 30 s, fallback 5) hands it to an HPA. The kind pods
+        reach the Mac as `host.docker.internal`.
+      - Yes → the agent, with after-hpa's tools and prompt (no scale tool).
+      - The detector follows each HPA change with `judge_trajectory`, as any change it did not make.
+    - **Model:** `p025_d0.5` of A37 (even overlaps 22.5–27.4 rps, the user's choice; 0 held-out wakes), via
+      `AIOPS_MODEL` in `run_experiment.sh svmhpa` (label `llm-v16`). `full_campaign.sh` with `AGENT_METHOD=svmhpa`.
+      `smoke_gate.py` / `campaign_report.py` read the capacity requests from `controller.log` (`svm_hpa_log.py`).
+    - **Start-up:** the first count comes from the deployment itself (`nfr_metrics.fetch_replicas`). Without it, an idle
+      detector answered 503 and KEDA's fallback asked for 5 pods (first check, 29/11).
+    - Checks of 29/11 (`archive/queue_v16_check.sh`, tag `v16-check-2026-11-29`, label `llm-v16-check`) test the mechanism
+      only: the user had other files open. The criteria K1–K6 for the campaign are in A39.
+  - **Agent v15** (branch `nfr-v15`, since 2026-11-23; A35): **v14 on 750m pods with at most 5 pods**,
     retrained; agent, prompt, tools, detector, verification and the model's method unchanged.
     - Pod size from the pod-size study ("Pod sizing" below).
     - Capacity = the mean of 3 runs: safe 58.7 / 116.2 / 173.6 / 232.4 / 271.1 rps for 1-5 pods.
@@ -439,7 +458,7 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
   - At the end it runs `compare_results.py TAG` (→ `comparison_nfr.md` + timelines, **this campaign's runs only**) and
     `campaign_report.py TAG` (→ `<TAG>.md`: per agent run, right action at the first wake-up after the fault, recovery,
     fallback use, guard refusals, wake-ups before the fault, wake-ups without a finished agent run, provenance check).
-  - Stop: `pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh`.
+  - Stop: `pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh; pkill -f "k6 run .*4-load-testing/k6/"` (bash runs the run's cleanup trap only after k6 ends; the k6 pattern was broken until 2026-11-29).
 - **`detector_validation.sh` + `analyze_validation.py`:** scripted dry-run validation, phases A–I.
 - **`replay_model.py [TAG]`:** the current health model, verification rule and minimum pod count replayed offline on
   the three live A–I validations (23/10 v9, 26/10 v10, 27/10 v11) and on a campaign's recorded runs (`series.json`,

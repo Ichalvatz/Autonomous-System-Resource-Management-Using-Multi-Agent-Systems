@@ -13,7 +13,7 @@
 #   FAULT_RUNS=4     runs per method and fault (default 4)
 #   MAX_WAIT_H=8     how long to wait for the LLM once only agent runs are left
 #   AGENT_METHOD=llm the agent's strategy in run_experiment.sh (svmhpa for v16, A39: the SVM's count applied by an HPA)
-# Stop:  pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh
+# Stop:  pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh; pkill -f "k6 run .*4-load-testing/k6/"  (bash runs its trap only after k6 ends)
 #
 # Protocol: agent fault runs with AIOPS_MEMORY=off (diagnosis without hints), normal-load runs with memory on,
 # as in phase 1. The incident memory (ChromaDB collection incidents_nfr) is emptied at the start, so nothing

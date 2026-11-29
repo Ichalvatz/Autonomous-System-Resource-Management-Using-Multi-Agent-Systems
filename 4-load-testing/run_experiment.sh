@@ -77,7 +77,7 @@ cleanup(){
   kubectl delete scaledobject aiops-backend-svm --ignore-not-found >/dev/null 2>&1
   [ -n "$CTRL_PID" ] && kill -TERM "$CTRL_PID" 2>/dev/null && wait "$CTRL_PID" 2>/dev/null
   kubectl delete hpa aiops-backend-hpa --ignore-not-found >/dev/null 2>&1
-  pkill -f "k6 run 4-load-testing/" 2>/dev/null
+  pkill -f "k6 run .*4-load-testing/k6/" 2>/dev/null   # (until 2026-11-29 "k6 run 4-load-testing/", which never matched: the command has --summary-export first)
   [ -n "${INJECT_PID:-}" ] && { pkill -P "$INJECT_PID" 2>/dev/null; kill "$INJECT_PID" 2>/dev/null; }
 }
 trap cleanup EXIT
