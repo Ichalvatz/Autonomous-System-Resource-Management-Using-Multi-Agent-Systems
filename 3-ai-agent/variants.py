@@ -10,6 +10,10 @@ in campaign-v15-2026-11-26; each variant changes one thing.
                              reads the detector's /desired, 3-ai-agent/svm_scaledobject.yaml): a confirmed anomaly with the
                              load outside the current count's healthy band is capacity (the detector asks for the model's
                              minimum), inside it the agent is woken; the agent's tools and prompt as after-hpa
+  AIOPS_CAPACITY_STREAK=<n>  svm-hpa only (A39.1, 2026-11-29 13:40, declared before its run): the anomalous readings in a
+                             row before a capacity request (default 3 = ANOMALY_STREAK_REQUIRED, A39 as declared). The
+                             agent is still woken only after 3. Added after the first check run: at 1->2 the 3 readings
+                             cost 20 s while one pod went from 58.8 to 70.8 rps (p95 0.25 -> 0.79 s)
   AIOPS_RULE_FIRST=on        code applies the prompt's step 2A (capacity -> scale to the minimum) with no LLM (4.3)
   AIOPS_PROMPT=no-minimum | no-table | examples | free
                              what the prompt says about the pod counts (4.4) and the freedom of the scale (4.5)
@@ -30,6 +34,7 @@ PROMPT = os.getenv("AIOPS_PROMPT", "v15").lower()
 MEMORY_EPISODE = os.getenv("AIOPS_MEMORY", "on").lower() == "episode"
 MODEL_PATH = os.getenv("AIOPS_MODEL") or None
 SCALE_DOC_MAX = os.getenv("AIOPS_SCALE_DOC", "v15").lower() == "max"
+CAPACITY_STREAK = int(os.getenv("AIOPS_CAPACITY_STREAK", "3"))   # svm-hpa: readings in a row before a capacity request
 PROMPTS = ("v15", "no-minimum", "no-table", "examples", "free")
 FREE_SCALE_DELTA = 4          # 4.5: "the table says +2, the agent may do +4": any count 1..5 in one call
 REACTION_MINUTES = 1.5        # = agent.REACTION_MINUTES
@@ -54,6 +59,8 @@ def describe():
         parts.append(f"model {MODEL_PATH}")
     if SCALE_DOC_MAX:
         parts.append(f"scale tool says 1 to {nfr_metrics.MAX_PODS}")
+    if ROLE == "svm-hpa":
+        parts.append(f"capacity request after {CAPACITY_STREAK} anomalous reading(s)")
     return "A38 variant: " + ", ".join(parts)
 
 

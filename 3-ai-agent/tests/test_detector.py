@@ -303,6 +303,22 @@ def test_svm_hpa_a_request_not_applied_within_90_s_is_reported(capsys):
     assert "HPA did not apply 2 pod(s)" in out and out.count("requested from the HPA") == 2
 
 
+def test_svm_hpa_capacity_streak_1_asks_at_the_first_reading_outside_the_band(capsys):
+    """A39.1: AIOPS_CAPACITY_STREAK=1 asks the HPA at the first anomalous reading with the load outside the band; an
+    anomaly inside the band still needs 3 readings before the agent."""
+    with mock.patch.object(ad.variants, "CAPACITY_STREAK", 1):
+        trigger = run_svm_hpa([N, OVER_A])
+        assert trigger.call_count == 0 and ad.DESIRED["replicas"] == 2
+        assert "1 -> 2 requested from the HPA" in capsys.readouterr().out
+        assert run_svm_hpa([N, A, A]).call_count == 0
+        assert run_svm_hpa([N, A, A, A]).call_count == 1
+
+
+def test_svm_hpa_default_capacity_streak_is_3():
+    assert ad.variants.CAPACITY_STREAK == ad.ANOMALY_STREAK_REQUIRED == 3
+    assert run_svm_hpa([N, OVER_A, OVER_A]).call_count == 0 and ad.DESIRED["replicas"] == 1
+
+
 def test_svm_hpa_dry_run_logs_the_count(tmp_path):
     path = tmp_path / "dry.csv"
     run_svm_hpa([N, OVER_A, OVER_A, OVER_A, OVER_A], dry_run=True, csv_path=path)

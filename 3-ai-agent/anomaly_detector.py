@@ -355,9 +355,10 @@ def run_monitor(dry_run=False):
             if follow is not None:
                 print(f"[{timestamp}] Pods changed to {replicas:.0f}: {follow}.")
 
-            if svm_hpa and anomaly_streak >= ANOMALY_STREAK_REQUIRED and not rewake_now:
+            if svm_hpa and anomaly_streak >= variants.CAPACITY_STREAK and not rewake_now:
                 # A39: a confirmed anomaly with the load outside the current count's band is capacity: the model's
-                # count goes to the HPA (no agent, no cooldown); inside the band it falls through to the agent below.
+                # count goes to the HPA (no agent, no cooldown); inside the band it falls through to the agent below,
+                # which still needs ANOMALY_STREAK_REQUIRED readings (A39.1: CAPACITY_STREAK may be smaller).
                 target = variants.capacity_target(bundle, reading, load_trend(history))
                 if target is not None:
                     if pending is not None:
