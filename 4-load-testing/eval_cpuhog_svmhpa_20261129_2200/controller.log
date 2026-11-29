@@ -1,0 +1,195 @@
+Loading anomaly detection model from: 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+Model: OneClassSVM-NFR-v11 (gamma 0.14), features ['throughput', 'latency_p95', 'error_rate', 'replicas'], trained 2026-11-27T14:36:17 on 916 readings
+A38 variant: role svm-hpa, prompt v15, LLM for every wake-up, memory as v15, model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl, capacity request after 1 anomalous reading(s)
+✅ Model loaded. Starting continuous monitoring...
+svm-hpa: the model's pod count is served at http://127.0.0.1:9464/desired (KEDA -> HPA).
+Metrics unavailable. Skipping ML prediction and remediation.
+Metrics unavailable. Skipping ML prediction and remediation.
+rps: 3.8 (3.8/pod), p95: 0.197s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:03:27]  Normal operation.
+rps: 10.8 (10.8/pod), p95: 0.295s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -0.268)
+[22:03:37] Anomalous reading 1/3 — waiting for confirmation.
+rps: 17.9 (17.9/pod), p95: 0.283s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.441)
+[22:03:47]  Normal operation.
+rps: 25.0 (25.0/pod), p95: 0.239s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:03:57]  Normal operation.
+rps: 32.0 (32.0/pod), p95: 0.234s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:04:08]  Normal operation.
+rps: 35.3 (35.3/pod), p95: 0.243s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:04:18]  Normal operation.
+rps: 35.1 (35.1/pod), p95: 0.219s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:04:28]  Normal operation.
+rps: 35.3 (35.3/pod), p95: 0.345s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -0.835)
+[22:04:38] Anomalous reading 1/3 — waiting for confirmation.
+rps: 35.1 (35.1/pod), p95: 0.383s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -1.176)
+[22:04:48] Anomalous reading 2/3 — waiting for confirmation.
+rps: 35.2 (35.2/pod), p95: 0.366s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -1.036)
+
+[22:04:58] ANOMALY DETECTED!
+Score -1.036: p95 latency 0.37 s is above the safe level 0.25 s (objective 0.35 s)
+[22:04:58] The agent works in the background; the detector goes on every 10s.
+
+🤖 [AIOps Agent] Agent woke up (v16)! Assigned Signature: State -> Pods:1 | Load:35rps (35/pod) | P95:0.37s | Errors:0.0%
+🧪 [A38 variant: role svm-hpa, prompt v15, LLM for every wake-up, memory as v15, model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl, capacity request after 1 anomalous reading(s)]
+🧠 [Memory] Incident memory disabled for this run.
+
+╭────────────────────────────────── New run ───────────────────────────────────╮
+│                                                                              │
+│ ## Incident at 22:04:58                                                      │
+│ The health monitor flagged the current state of the service as anomalous.    │
+│                                                                              │
+│ ### Reading (whole deployment, at the ingress, over the last minute)         │
+│ - Load: 35.2 rps on 1 pod(s) (35.2 per pod); trend over the last minute:     │
+│ rising, +2.7 rps per minute.                                                 │
+│ - p95 latency: 0.37 s. Errors: 0.0%.                                         │
+│ - Pods ready: 1 of 1. CPU: 0.47 cores per pod.                               │
+│                                                                              │
+│ ### Computed facts (from the health model and the reading; use them, do not  │
+│ recompute them)                                                              │
+│ - Health score -1.04 (0 to 1 = healthy, 1 = typical; below 0 = anomalous,    │
+│ the value is the distance from the nearest healthy state). Outside the       │
+│ healthy range: p95 latency 0.37 s is above the safe level 0.25 s (objective  │
+│ 0.35 s).                                                                     │
+│ - Minimum pod count the health model calls healthy for this load, and for    │
+│ the 39 rps the trend reaches in 90 s (the time until new pods serve): 1.     │
+│ Current: 1.                                                                  │
+│ - The healthy load band for 1 pod(s) is 1-56.9 rps: the load is inside it,   │
+│ so the load alone does not explain bad latency or errors.                    │
+│                                                                              │
+│ ### Your recent actions (last 15 minutes, with the verification's verdict)   │
+│ None in the last 15 minutes.                                                 │
+│                                                                              │
+│ ### Incident memory (similar verified past incidents)                        │
+│ Incident memory disabled for this run.                                       │
+│                                                                              │
+│ Classify this incident and act on it as your instructions say: one tool per  │
+│ step, decide only after you have read an observation, and at most one        │
+│ remediation action.                                                          │
+│                                                                              │
+╰─ RetryingLiteLLMModel - gemini/gemini-3.1-flash-lite ────────────────────────╯
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(get_pod_breakdown())                                                    
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+1 backend pod(s). Healthy reference (healthy traffic of the normal request mix):
+CPU per request ~0.009 core-s (max 0.019), p95 <= 0.25 s, event-loop lag p99 
+~0.1 s (max 0.41), throttling <= 45%. Below ~5 req/s per pod the process's idle 
+CPU inflates CPU per request. A pod that is not ready receives no traffic.
+- aiops-backend-deployment-548c79488c-8t55b | revision 598 | age 4m20s | ready |
+container restarts 0
+    CPU 0.48 cores (throttled 41.8%) | 35.4 req/s | CPU per request 0.014 core-s
+| p95 0.15 s | 5xx 0.00/s | event-loop lag p99 0.29 s | memory 212 MiB / 1024 
+MiB limit
+Deployment: revision 598 is current, created at 22:00:47 (4m20s ago); no earlier
+revision is kept.
+
+Out: None
+[Step 1: Duration 9.53 seconds| Input tokens: 1,943 | Output tokens: 62]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+rps: 35.0 (35.0/pod), p95: 0.389s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -1.227)
+[22:05:08] Anomalous reading 1/3 — waiting for confirmation.
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(get_kubernetes_logs())                                                  
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Logs of the last 10 min of every backend pod (or since it started). Times are 
+local; the application's own timestamps inside the lines are UTC.
+--- Pod aiops-backend-deployment-548c79488c-8t55b: 8364 lines from 22:00:54 to 
+22:05:09 ---
+Warnings and errors, 1 kind(s), in order of first appearance:
+- WARN x18, first 22:04:25, last 22:05:03 on POST /auth/login 18: High latency 
+detected: Request queued or CPU throttled | Duration: 543ms | Status: 200
+Rare requests: none; every endpoint called in the window (4170 requests) is part
+of the steady traffic.
+
+Out: None
+[Step 2: Duration 1.43 seconds| Input tokens: 4,292 | Output tokens: 160]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+rps: 35.2 (35.2/pod), p95: 0.442s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -1.628)
+[22:05:18] Anomalous reading 2/3 — waiting for confirmation.
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 2/3 in 15s
+rps: 34.1 (34.1/pod), p95: 1.248s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -4.754)
+[22:05:28] Anomaly inside the band; the agent is already working (30s), so it is not woken again.
+rps: 34.7 (34.7/pod), p95: 1.607s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.509)
+[22:05:38] Anomaly inside the band; the agent is already working (40s), so it is not woken again.
+rps: 34.9 (34.9/pod), p95: 1.645s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.580)
+[22:05:48] Anomaly inside the band; the agent is already working (50s), so it is not woken again.
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 3/3 in 30s
+rps: 35.2 (35.2/pod), p95: 1.635s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.562)
+[22:05:58] Anomaly inside the band; the agent is already working (60s), so it is not woken again.
+rps: 35.2 (35.2/pod), p95: 0.976s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -4.021)
+[22:06:14] Anomaly inside the band; the agent is already working (70s), so it is not woken again.
+rps: 24.8 (24.8/pod), p95: 1.114s, errors: 3.6%, replicas: 1 (ready 1), prediction: -1 (score -5.846)
+[22:06:25] Anomaly inside the band; the agent is already working (86s), so it is not woken again.
+rps: 25.5 (25.5/pod), p95: 10.000s, errors: 31.0%, replicas: 1 (ready 0), prediction: -1 (score -36.069)
+[22:06:36] Anomaly inside the band; the agent is already working (98s), so it is not woken again.
+rps: 27.6 (27.6/pod), p95: 10.000s, errors: 54.4%, replicas: 1 (ready 0), prediction: -1 (score -61.348)
+[22:06:47] Anomaly inside the band; the agent is already working (108s), so it is not woken again.
+rps: 29.8 (29.8/pod), p95: 10.000s, errors: 74.0%, replicas: 1 (ready 0), prediction: -1 (score -82.794)
+[22:06:58] Anomaly inside the band; the agent is already working (119s), so it is not woken again.
+rps: 38.1 (38.1/pod), p95: 10.000s, errors: 80.2%, replicas: 1 (ready 0), prediction: -1 (score -89.708)
+[22:07:09] Anomaly inside the band; the agent is already working (130s), so it is not woken again.
+rps: 42.3 (42.3/pod), p95: 10.000s, errors: 84.2%, replicas: 1 (ready 0), prediction: -1 (score -94.041)
+[22:07:20] Anomaly inside the band; the agent is already working (141s), so it is not woken again.
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] gemini/gemini-3.1-flash-lite still failing, switching to fallback gemini/gemini-2.5-flash
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(restart_kubernetes_deployment())                                        
+ ────────────────────────────────────────────────────────────────────────────── 
+[SAFETY] restart applied: deployment=aiops-backend-deployment namespace=default cooldown=60s
+Execution logs:
+✅ Rolling restart triggered for deployment 'aiops-backend-deployment'.
+
+Out: None
+[Step 3: Duration 138.38 seconds| Input tokens: 6,997 | Output tokens: 362]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 4 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  final_answer("Root cause: The application pods were experiencing request      
+  queuing and high latency warnings due to internal CPU throttling (41.8%       
+  utilization), despite being within normal operational parameters. Action:     
+  Triggered a rolling restart of the deployment to clear the accumulated        
+  process overhead.")                                                           
+ ────────────────────────────────────────────────────────────────────────────── 
+Final answer: Root cause: The application pods were experiencing request queuing
+and high latency warnings due to internal CPU throttling (41.8% utilization), 
+despite being within normal operational parameters. Action: Triggered a rolling 
+restart of the deployment to clear the accumulated process overhead.
+[Step 4: Duration 1.29 seconds| Input tokens: 9,981 | Output tokens: 471]
+[22:07:32] The agent finished after 152s: restart. The detector judges it once its rollout has converged.
+[22:07:32] 1 pod(s): waiting for 20s of data from after the change.
+[22:07:46] 1 pod(s): waiting for 20s of data from after the change.
+[22:07:59] 1 pod(s): waiting for 20s of data from after the change.
+
+⏹️ Monitoring stopped by user.
+
+--- Monitor summary (5.0 min) ---
+  Readings evaluated:          23
+  Anomalous readings:          17 (73.9%)
+  Woke the agent:              1 (11.9/hour)
+  Pod-count changes followed:  1 (0 readings waited, 0 ended UNSTABLE)
+  Waits for post-change data:  3 (readings before 20 s of data after a change)
+  Skipped readings:            low_traffic=0 missing_metrics=2
+  Capacity requests (svm-hpa): 0 (0 applied by the HPA, 0 not within 90s)
+  Agent busy (svm-hpa):        11 readings with an anomaly inside the band while the agent worked

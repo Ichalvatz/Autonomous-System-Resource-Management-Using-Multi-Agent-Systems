@@ -1,0 +1,12 @@
+[22:00:47] scenario=cpuhog strategy=svmhpa: reset to 1 replica(s)
+[22:00:47] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v16-a393
+[22:00:47] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[22:01:00] rollout history reset: 1 ReplicaSet(s) left
+[22:01:02] k6 token pool ready
+[22:03:02] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[22:03:09] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[22:03:14] k6 cpuhog.js started
+[22:07:14] inject cpuhog -> aiops-backend-deployment-548c79488c-8t55b: wget: can't connect to remote host (127.0.0.1): Connection refused
+command terminated with exit code 1
+[22:07:58] k6 finished (exit 105)
+[22:08:32] done

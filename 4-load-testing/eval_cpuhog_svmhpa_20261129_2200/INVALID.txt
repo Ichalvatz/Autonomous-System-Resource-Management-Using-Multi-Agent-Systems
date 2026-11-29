@@ -1,0 +1,5 @@
+INVALID (2026-11-29 22:08): League of Legends was open on the host (~2 cores). Before the fault, p95 rose to 0.35-0.38 s at
+35 rps on 1 pod; the agent woke for it (22:04:58) and restarted (a needless restart under host load). The cpuhog
+injection at 22:07:14 hit the terminating pod ("Connection refused"), so the run had no fault; the backend also had 2
+liveness restarts and 29% errors from the host load. Stopped at 22:07:58 (k6 killed). Not a result; the queue
+queue_v16_a393.sh was stopped too.
