@@ -378,8 +378,14 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
   - **The user's decision (2026-11-23):** at most **5 pods** of 750m. Growth is linear up to 4 pods; the 5th gives 93% of
     linear. The scenario is 1→…→5→…→1, with a peak of ~252 rps (v15). (Proposed before that:
     `MAX_PODS` 6 with scenarios up to 5 pods.) Why not 8:
-    - from 6 pods up, each pod adds ~8–9% (one ladder step), and k6 starts dropping requests at ~288 rps, so those counts
-      measure the laptop;
+    - from ~300 rps in total the same pod at the same ~50 rps gets slower: the wait for its event loop rises from 26–39 ms
+      to 55 ms (315 rps) and 80–120 ms (345 rps), its CPU per request from ~9 to ~11 ms, so the safe rate per pod falls to
+      48.7–52.5 (6 pods) and 45.5–49.3 (7). Measured from Prometheus on 2026-11-28
+      (`5-ml-training/pod_sizing/scale_750m_20261122_2131_machine.json`): not nginx (ingress p95 = upstream p95 within
+      1.9 ms), not the spread over pods (≤ 0.6%), not a full VM (≤ 4.6 of 8 cores busy, steal 0), not ingress /
+      monitoring CPU (≤ 0.12 / 0.07 core). The Mac-side cause was not measured. (Corrected 2026-11-29: the notes said "each
+      pod adds ~8–9%" (that was +8–9% of the total, one ladder step: the resolution of the measurement) and "k6 drops
+      requests at ~288 rps" (it dropped only where p95 had already risen; 0 dropped with 8 pods at 349 rps));
     - the 6–8 pod bands would nearly coincide (189–292 / 204–319 / 223–349 rps);
     - 8 pods fill the node, leaving no room for a rolling restart's surge pod.
 
