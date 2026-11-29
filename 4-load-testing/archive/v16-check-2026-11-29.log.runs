@@ -6,3 +6,269 @@
 [11:44:34] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
 [11:44:40] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
 [11:44:45] k6 baseline.js started
+[13:10:03] scenario=baseline strategy=svmhpa: reset to 1 replica(s)
+[13:10:03] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v16-check
+[13:10:03] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[13:10:16] rollout history reset: 1 ReplicaSet(s) left
+[13:10:18] k6 token pool ready
+[13:12:18] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[13:12:22] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[13:12:27] k6 baseline.js started
+[14:00:28] k6 finished (exit 0)
+                       label: llm-v16-check
+                       start: 2026-11-29 13:12:27
+                         end: 2026-11-29 14:00:28
+                duration_min: 48.0
+             nfr_violation_s: 130
+             slo_violation_s: 130
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.18
+                     p95_p99: 1.056
+             replica_minutes: 128.8
+                under_prov_s: 130
+                 over_prov_s: 410
+            correct_prov_pct: 81.1
+               scale_actions: 8
+             replica_changes: 08:00 1->2, 13:40 2->3, 20:00 3->4, 25:30 4->5, 31:30 5->4, 33:10 4->3, 38:30 3->2, 44:40 2->1
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340164
+                    k6_p95_s: 0.198
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: v16-check-2026-11-29
+                     run_dir: 4-load-testing/eval_svmhpa_20261129_1310
+[14:00:49] done
+[14:03:53] scenario=stuck strategy=svmhpa: reset to 1 replica(s)
+[14:03:53] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v16-check
+[14:03:53] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[14:04:01] rollout history reset: 1 ReplicaSet(s) left
+[14:04:03] k6 token pool ready
+[14:06:03] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[14:06:07] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[14:06:12] k6 stuck.js started
+[14:22:13] k6 finished (exit 0)
+                       label: llm-v16-check
+                       start: 2026-11-29 14:06:12
+                         end: 2026-11-29 14:22:13
+                duration_min: 16.0
+             nfr_violation_s: 240
+             slo_violation_s: 60
+                     error_s: 240
+                  errors_pct: 20.5
+                    p95_mean: 0.373
+                     p95_p99: 4.617
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 180
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.123
+               k6_failed_pct: 20.0
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 6
+                agent_s_mean: 156.2
+               agent_actions: 14:10 restart (STABLE)
+                       notes: v16-check-2026-11-29
+                     run_dir: 4-load-testing/eval_stuck_svmhpa_20261129_1403
+                fault_at_min: 4.0
+                  recovery_s: 250
+ nfr_violation_after_fault_s: 240
+    max_replicas_after_fault: 1
+[14:22:35] done
+[14:25:39] scenario=cpuhog strategy=svmhpa: reset to 1 replica(s)
+[14:25:39] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v16-check
+[14:25:39] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[14:25:47] rollout history reset: 1 ReplicaSet(s) left
+[14:25:49] k6 token pool ready
+[14:27:49] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[14:27:53] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[14:27:58] k6 cpuhog.js started
+[14:43:59] k6 finished (exit 0)
+                       label: llm-v16-check
+                       start: 2026-11-29 14:27:58
+                         end: 2026-11-29 14:43:59
+                duration_min: 16.0
+             nfr_violation_s: 120
+             slo_violation_s: 120
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.259
+                     p95_p99: 1.462
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.483
+               k6_failed_pct: 0.02
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 5
+                agent_s_mean: 31.4
+               agent_actions: 14:32 restart (STABLE)
+                       notes: v16-check-2026-11-29
+                     run_dir: 4-load-testing/eval_cpuhog_svmhpa_20261129_1425
+                fault_at_min: 4.0
+                  recovery_s: 140
+ nfr_violation_after_fault_s: 120
+    max_replicas_after_fault: 1
+[14:44:20] done
+[14:46:45] scenario=baseline strategy=svmhpa: reset to 1 replica(s)
+[14:46:45] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v16-check-hog
+[14:46:45] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[14:46:57] rollout history reset: 1 ReplicaSet(s) left
+[14:46:59] k6 token pool ready
+[14:48:59] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[14:49:03] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[14:49:08] k6 baseline.js started
+[15:37:09] k6 finished (exit 0)
+                       label: llm-v16-check-hog
+                       start: 2026-11-29 14:49:08
+                         end: 2026-11-29 15:37:09
+                duration_min: 48.0
+             nfr_violation_s: 230
+             slo_violation_s: 230
+                     error_s: 50
+                  errors_pct: 0.09
+                    p95_mean: 0.267
+                     p95_p99: 2.539
+             replica_minutes: 127.8
+                under_prov_s: 170
+                 over_prov_s: 390
+            correct_prov_pct: 80.4
+               scale_actions: 8
+             replica_changes: 09:00 1->2, 13:30 2->3, 19:30 3->4, 25:50 4->5, 31:30 5->4, 32:50 4->3, 38:20 3->2, 44:50 2->1
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340164
+                    k6_p95_s: 0.244
+               k6_failed_pct: 0.2
+                  k6_dropped: 0
+                   incidents: 2
+                      stable: 0
+                     rewakes: 1
+                   llm_calls: 6
+                agent_s_mean: 7.0
+               agent_actions: 14:55 restart (UNSTABLE); 14:57 none
+                       notes: v16-check-2026-11-29
+                     run_dir: 4-load-testing/eval_svmhpa_20261129_1446
+                fault_at_min: 6.0
+                  recovery_s: 250
+ nfr_violation_after_fault_s: 230
+    max_replicas_after_fault: 5
+[15:37:30] done
+[15:41:14] scenario=baseline strategy=svmhpa: reset to 1 replica(s)
+[15:41:14] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v16-check-hog-fix
+[15:41:14] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[15:41:22] rollout history reset: 1 ReplicaSet(s) left
+[15:41:24] k6 token pool ready
+[15:43:24] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[15:43:28] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[15:43:33] k6 baseline.js started
+[16:31:34] k6 finished (exit 0)
+                       label: llm-v16-check-hog-fix
+                       start: 2026-11-29 15:43:33
+                         end: 2026-11-29 16:31:34
+                duration_min: 48.0
+             nfr_violation_s: 130
+             slo_violation_s: 130
+                     error_s: 50
+                  errors_pct: 0.08
+                    p95_mean: 0.234
+                     p95_p99: 2.908
+             replica_minutes: 129.0
+                under_prov_s: 60
+                 over_prov_s: 350
+            correct_prov_pct: 85.7
+               scale_actions: 8
+             replica_changes: 07:40 1->2, 13:20 2->3, 19:20 3->4, 25:20 4->5, 31:10 5->4, 32:50 4->3, 38:10 3->2, 44:20 2->1
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340164
+                    k6_p95_s: 0.196
+               k6_failed_pct: 0.19
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 0
+                     rewakes: 1
+                   llm_calls: 4
+                agent_s_mean: 5.5
+               agent_actions: 15:50 restart (UNSTABLE)
+                       notes: v16-check-2026-11-29
+                     run_dir: 4-load-testing/eval_svmhpa_20261129_1541
+                fault_at_min: 6.0
+                  recovery_s: 139
+ nfr_violation_after_fault_s: 130
+    max_replicas_after_fault: 5
+[16:31:56] done
+[16:40:59] scenario=stuck strategy=svmhpa: reset to 1 replica(s)
+[16:40:59] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v16-check
+[16:40:59] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[16:41:11] rollout history reset: 1 ReplicaSet(s) left
+[16:41:13] k6 token pool ready
+[16:43:14] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[16:43:18] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[16:43:23] k6 stuck.js started
+[16:59:23] k6 finished (exit 0)
+                       label: llm-v16-check
+                       start: 2026-11-29 16:43:23
+                         end: 2026-11-29 16:59:23
+                duration_min: 16.0
+             nfr_violation_s: 100
+             slo_violation_s: 60
+                     error_s: 100
+                  errors_pct: 5.46
+                    p95_mean: 0.378
+                     p95_p99: 4.62
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 40
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.123
+               k6_failed_pct: 5.34
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 49.0
+               agent_actions: 16:47 restart (STABLE)
+                       notes: v16-check-2026-11-29
+                     run_dir: 4-load-testing/eval_stuck_svmhpa_20261129_1640
+                fault_at_min: 4.0
+                  recovery_s: 110
+ nfr_violation_after_fault_s: 100
+    max_replicas_after_fault: 1
+[16:59:45] done

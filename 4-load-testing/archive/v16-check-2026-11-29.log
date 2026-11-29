@@ -1,2 +1,33 @@
 [2026-11-29 11:40:14] queue v16-check-2026-11-29: git HEAD 4e90824, uncommitted 1
 [2026-11-29 11:40:14] start baseline (memory on)
+[2026-11-29 13:10:00] queue v16-check-2026-11-29: git HEAD 4048f31, uncommitted 0
+[2026-11-29 13:10:00] start baseline (memory on)
+[2026-11-29 14:00:50] end baseline (exit 0)
+[2026-11-29 14:03:50] start stuck (memory off)
+[2026-11-29 14:22:35] end stuck (exit 0)
+[2026-11-29 14:25:35] start cpuhog (memory off)
+[2026-11-29 14:44:21] end cpuhog (exit 0)
+baseline: 0 wake-ups, actions none, fenced replies 0
+  baseline (svm-hpa): αιτήματα χωρητικότητας 8 (13:19:53 1→2, 13:25:44 2→3, 13:31:55 3→4, 13:37:36 4→5, 13:43:37 5→4, 13:45:18 4→3, 13:50:39 3→2, 13:56:50 2→1); εφαρμόστηκαν 8 σε 10–30 s, όχι 0; κρίση των αλλαγών: 8 STABLE, 0 UNSTABLE
+stuck: 1 wake-ups, actions 14:10:48 restart (STABLE), fenced replies 0, recovery 250 s
+  stuck (svm-hpa): αιτήματα χωρητικότητας 0 (–); εφαρμόστηκαν 0, όχι 0; κρίση των αλλαγών: 0 STABLE, 0 UNSTABLE
+cpuhog: 1 wake-ups, actions 14:32:33 restart (STABLE), fenced replies 0, recovery 140 s
+  cpuhog (svm-hpa): αιτήματα χωρητικότητας 0 (–); εφαρμόστηκαν 0, όχι 0; κρίση των αλλαγών: 0 STABLE, 0 UNSTABLE
+smoke gate: pass
+[2026-11-29 14:44:21] queue done
+[2026-11-29 14:44:28] queue_v16_extra: git HEAD 27d9c75, uncommitted 11; calls since the daily reset: 22
+[14:46:41] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-29 14:46:41] start llm-v16-check-hog baseline + cpuhog at 6:00 (memory on)
+[2026-11-29 14:55:09] cpuhog injected into 4-load-testing/eval_svmhpa_20261129_1446
+[2026-11-29 15:37:53] end   llm-v16-check-hog (4-load-testing/eval_svmhpa_20261129_1446; its queue_v16_extra.sh was stopped at 14:59)
+[2026-11-29 15:37:55] queue_v16_extra2: git HEAD 593c2eb, uncommitted 12; calls since the daily reset: 28
+[15:41:11] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-29 15:41:11] start llm-v16-check-hog-fix baseline + cpuhog at 6:00 (AIOPS_CAPACITY_STREAK=1, A39.2, memory on)
+[2026-11-29 15:49:35] cpuhog injected into 4-load-testing/eval_svmhpa_20261129_1541
+[2026-11-29 16:31:56] end   llm-v16-check-hog-fix (exit 0; 4-load-testing/eval_svmhpa_20261129_1541)
+[16:35:40] llm_ready: gemini/gemini-3.1-flash-lite not ready (Timeout, try 3)
+[2026-11-29 16:35:40] LLM not ready: again in 5 min
+[16:40:55] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-29 16:40:56] start llm-v16-check stuck (memory off)
+[2026-11-29 16:59:45] end   llm-v16-check stuck (exit 0; 4-load-testing/eval_stuck_svmhpa_20261129_1640)
+[2026-11-29 16:59:47] queue_v16_extra2 done; calls since the daily reset: 36

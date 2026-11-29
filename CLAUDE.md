@@ -32,6 +32,25 @@ The comparison is against the native Kubernetes HPA.
       detector answered 503 and KEDA's fallback asked for 5 pods (first check, 29/11).
     - Checks of 29/11 (`archive/queue_v16_check.sh`, tag `v16-check-2026-11-29`, label `llm-v16-check`) test the mechanism
       only: the user had other files open. The criteria K1–K6 for the campaign are in A39.
+    - **The 4-hour session of 29/11 afternoon** (the user: "full autonomy, try things, make it good, record what you do").
+      Log: `archive/v16-session-2026-11-29.md`. Report: `archive/v16_check_report.py [TAG]` → `archive/<TAG>.md`.
+      Worklog: 29/11 afternoon.
+      - **The checks: `smoke_gate.py` pass.**
+        - Normal load: 1→2→3→4→5→4→3→2→1, 8/8 requests applied (≤ 15 s), 0 wake-ups, 0 LLM calls, cost 128.8, violation
+          130 s (70 s at 1→2).
+        - Stuck: restart STABLE, 250 s (two Gemini timeouts).
+        - Cpuhog: restart STABLE, 140 s, no scale.
+      - **A39.1:** `AIOPS_CAPACITY_STREAK` (default 3 = A39). A capacity request at the first reading with the load outside
+        the band. The band question depends only on the load, and offline it gave 0 extra requests in 42 runs.
+      - **A39.2 (in the svm-hpa code since 29/11 15:00, no flag):** the pod count does not wait for the agent.
+        - In svm-hpa the verification of a restart ends (UNSTABLE, "the pod count is the HPA's") at a reading with the
+          load outside the band.
+        - A re-wake asks the band question first.
+        - Found live: normal load + cpuhog at 6:00, the restart was right, but the 1→2 came ~100 s late. With A39.2 the
+          request came 10 s after the verification's first reading, and the time from the fault to healthy was 116 s.
+      - `agent.AGENT_VERSION` is "v16" under svm-hpa.
+      - Gotcha: never edit a bash script a running queue or run is executing. Bash reads it as it goes, so a change of
+        length shifts where it resumes. Start a new queue script instead.
   - **Agent v15** (branch `nfr-v15`, since 2026-11-23; A35): **v14 on 750m pods with at most 5 pods**,
     retrained; agent, prompt, tools, detector, verification and the model's method unchanged.
     - Pod size from the pod-size study ("Pod sizing" below).
@@ -674,7 +693,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (113, incl. the A38 variants in `test_variants.py`: detector loop, post-change readings and the follow of a
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (127, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.2): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
 - After changing the backend: `docker build -t aiops-backend:latest 2-target-app/software-backend/ && kind load docker-image aiops-backend:latest --name aiops-cluster && kubectl rollout restart deployment/aiops-backend-deployment`.
