@@ -12,6 +12,7 @@
 #   NORMAL_RUNS=4    runs per method on the normal load (default 4: one-sided exact permutation p >= 1/70)
 #   FAULT_RUNS=4     runs per method and fault (default 4)
 #   MAX_WAIT_H=8     how long to wait for the LLM once only agent runs are left
+#   AGENT_METHOD=llm the agent's strategy in run_experiment.sh (svmhpa for v16, A39: the SVM's count applied by an HPA)
 # Stop:  pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh
 #
 # Protocol: agent fault runs with AIOPS_MEMORY=off (diagnosis without hints), normal-load runs with memory on,
@@ -30,6 +31,7 @@ TAG=${1:-campaign-$(date +%Y-%m-%d)}
 NORMAL_RUNS=${NORMAL_RUNS:-4}
 FAULT_RUNS=${FAULT_RUNS:-4}
 MAX_WAIT_H=${MAX_WAIT_H:-8}
+AGENT_METHOD=${AGENT_METHOD:-llm}
 LOG=4-load-testing/${TAG}.log
 PY=.venv/bin/python3
 log(){ echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -40,11 +42,12 @@ fi
 caffeinate -dimsu -w $$ &
 
 # Provenance: the exact code, model, data and load this campaign measured.
-log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MAX_WAIT_H=$MAX_WAIT_H"
+log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD"
 log "git HEAD $(git rev-parse --short HEAD), uncommitted files: $(git status --porcelain | wc -l | tr -d ' ')"
 log "backend image $(kubectl get pods -l app=aiops-backend -o jsonpath='{.items[0].status.containerStatuses[0].imageID}')"
 shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_detector.py 3-ai-agent/health_model.py \
-  3-ai-agent/nfr_metrics.py 5-ml-training/health_model.pkl 5-ml-training/capacity_table.json \
+  3-ai-agent/nfr_metrics.py 3-ai-agent/variants.py 3-ai-agent/svm_scaledobject.yaml 5-ml-training/health_model.pkl \
+  5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl 5-ml-training/capacity_table.json \
   4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml 4-load-testing/k6/lib/mix.js \
   4-load-testing/k6/baseline.js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js >> "$LOG"
 $PY - >> "$LOG" 2>&1 <<'PYEOF'
@@ -67,9 +70,9 @@ wait_for_ac(){
 }
 llm_ready(){ $PY 4-load-testing/llm_ready.py >> "$LOG" 2>&1; }
 
-run(){  # run <scenario> <method>; method = llm | hpa
+run(){  # run <scenario> <method>; method = llm | hpa (llm = the agent's strategy, AGENT_METHOD)
   local scenario=$1 method=$2 memory=""
-  [ "$method" = llm ] && { memory=on; [ "$scenario" != baseline ] && memory=off; }
+  [ "$method" = llm ] && { method=$AGENT_METHOD; memory=on; [ "$scenario" != baseline ] && memory=off; }
   wait_for_ac
   log "start $scenario $method${memory:+ (memory $memory)}"
   if [ -n "$memory" ]; then

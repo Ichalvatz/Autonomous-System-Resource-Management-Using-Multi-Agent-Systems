@@ -300,7 +300,7 @@ SRE_TOOLS = [
     scale_kubernetes_deployment,
     restart_kubernetes_deployment,
 ]
-if variants.ROLE == "after-hpa":      # A38 4.1: the HPA scales; the agent investigates and restarts
+if variants.no_scale_tool():      # A38 4.1 / A39 (svm-hpa): the HPA scales; the agent investigates and restarts
     SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
 if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
     agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)

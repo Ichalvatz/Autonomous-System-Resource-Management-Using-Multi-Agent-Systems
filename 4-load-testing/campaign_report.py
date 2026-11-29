@@ -14,6 +14,10 @@ each run's controller.log (guard refusals) and the campaign log (provenance hash
   stuck        the first wake-up after the fault restarts the app and is verified STABLE; the NFRs recover
                (a wake-up before the fault is listed as a false wake, with what the agent did about it)
   cpuhog       the same
+v16 (svm-hpa, A39, 2026-11-29): the HPA applies the model's pod count, so on the normal load the path is the HPA's
+(read from the replica changes as before; a descent in steps of one, 5->4->3, is right too: the model with even
+overlaps has no load where 3 and 5 pods are both healthy), no restart may happen, and each run lists its capacity
+requests and their judgement from controller.log (svm_hpa_log.py).
 A run decided partly by the fallback model is flagged: that is a different agent. A wake-up in the controller log
 with no incident_log row (the agent was still running when the run ended, e.g. a stalled LLM call) is flagged too.
 (Phase 1's version, with rules / static / badconfig and the v8 comparison: git tag v8.1-campaign.)
@@ -24,6 +28,8 @@ import os
 import re
 import sys
 from datetime import datetime
+
+import svm_hpa_log
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -50,6 +56,19 @@ def baseline_path():
 
 
 BASELINE_PATH = baseline_path()
+
+
+def one_step_path(path):
+    """The same path with every descent of more than one pod taken one pod at a time (5->3 becomes 5->4, 4->3)."""
+    out = []
+    for c in path:
+        a, b = map(int, c.split("->"))
+        step = -1 if b < a else 1
+        out += [f"{x}->{x + step}" for x in range(a, b, step)] if b < a else [c]
+    return out
+
+
+ACCEPTED_PATHS = [BASELINE_PATH, one_step_path(BASELINE_PATH)]
 RIGHT_ACTION = {"baseline": "→".join([BASELINE_PATH[0].split("->")[0]] + [c.split("->")[1] for c in BASELINE_PATH]),
                 "stuck": "restart", "cpuhog": "restart"}
 STAMP = "%Y-%m-%d %H:%M:%S"
@@ -116,9 +135,12 @@ def agent_checks(scenario, right, rec_col, row, inc):
     if scenario == "baseline":
         stable = all(i["verification"] == "STABLE" for i in acted)
         path = [c.strip().split(" ")[1] for c in (row.get("replica_changes") or "").replace(" | ", ", ").split(", ") if c]
-        ok = stable and path == BASELINE_PATH
+        restarts = [i for i in acted if "restart" in i["actions"]]
+        ok = stable and path in ACCEPTED_PATHS and not (svm_hpa_log.is_svm_hpa(row.get("run_dir")) and restarts)
         if not stable:
             notes.append("μη STABLE ενέργεια")
+        if restarts:
+            notes.append("restart στο κανονικό φορτίο")
         return ok, stable, notes
     fault = fault_time(row)
     before = [i for i in inc if fault and datetime.strptime(i["woke_at"], STAMP) < fault]
@@ -222,6 +244,8 @@ def main():
         out += [f"### {title}, {r['start']} (`{r.get('run_dir', '')}`)", "",
                 f"Σωστά στην 1η αφύπνιση{' μετά το fault' if fault_time(r) else ''}: **{'ναι' if c[0] else 'όχι'}** · "
                 f"ανέκαμψε: **{'ναι' if c[1] else 'όχι'}** · {ref_txt}", ""]
+        if svm_hpa_log.is_svm_hpa(r.get("run_dir")):
+            out += [f"- svm-hpa: {svm_hpa_log.describe(r.get('run_dir'))}"]
         for t, warnings in unlogged_wakes(r, incidents_in(r, incidents)):
             out.append(f"- {t} αφύπνιση χωρίς γραμμή στο incident_log: ο agent έτρεχε ακόμα στο τέλος του run "
                        f"({warnings} προειδοποιήσεις [LLM] στο controller.log μετά από αυτήν)")

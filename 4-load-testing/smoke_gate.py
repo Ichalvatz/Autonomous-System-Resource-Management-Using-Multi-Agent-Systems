@@ -5,6 +5,8 @@ The runs tagged TAG (results_nfr*.csv, notes = TAG, label = AGENT_LABEL, default
   - one per scenario (baseline, stuck, cpuhog), none on battery;
   - every agent action verified STABLE, no agent run that crashed (incident_log.csv, agent_error empty);
   - the faults recovered (recovery_s present) by a restart.
+v16 (svm-hpa, A39): on the normal load the scale is the HPA's, so instead of an agent action: at least one capacity
+request, every one applied by the HPA within 90 s, and no restart (svm_hpa_log.py reads controller.log).
 With --first, the first run of each scenario is judged (the first round of a campaign, A34 2026-11-08), and the exit
 code is 2 while a scenario has no run yet.
 Read-only. Usage (repo root):  .venv/bin/python3 4-load-testing/smoke_gate.py smoke-v14-2026-11-07
@@ -14,6 +16,8 @@ import csv
 import os
 import sys
 from datetime import datetime
+
+import svm_hpa_log
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LT = os.path.join(ROOT, "4-load-testing")
@@ -51,7 +55,18 @@ def main(tag, first=False):
         print(line)
         if float(run.get("on_battery_s") or 0) > 0:
             problems.append(f"{scenario}: {run['on_battery_s']} s on battery")
-        if not acted:
+        svm_hpa = svm_hpa_log.is_svm_hpa(run.get("run_dir"))
+        if svm_hpa:
+            print(f"  {scenario} (svm-hpa): {svm_hpa_log.describe(run.get('run_dir'))}")
+        if svm_hpa and scenario == "baseline":
+            cap = svm_hpa_log.capacity(run.get("run_dir"))
+            if not cap["requests"]:
+                problems.append(f"{scenario}: no capacity request")
+            if cap["not_applied"]:
+                problems.append(f"{scenario}: {len(cap['not_applied'])} capacity request(s) the HPA did not apply")
+            if any("restart" in i["actions"] for i in acted):
+                problems.append(f"{scenario}: a restart on the normal load")
+        elif not acted:
             problems.append(f"{scenario}: no agent action")
         problems += [f"{scenario} {i['woke_at'][11:]}: {i['actions']} not STABLE ({i['verification']})"
                      for i in acted if i["verification"] != "STABLE"]

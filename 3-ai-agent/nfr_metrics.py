@@ -83,6 +83,16 @@ def _query(promql, at=None):
     return None if math.isnan(value) or math.isinf(value) else value
 
 
+def fetch_replicas():
+    """The deployment's desired pod count alone (kube-state-metrics), or None: svm-hpa's first count (A39), which must
+    exist before there is traffic, when fetch_reading has no latency yet."""
+    try:
+        value = _query(queries()["replicas"])
+    except (requests.RequestException, KeyError, ValueError):
+        return None
+    return int(round(value)) if value is not None and value >= 1 else None
+
+
 def fetch_reading(window=WINDOW, at=None):
     """One reading of every metric (dict), or None if a required one is missing. `at`: unix time (default now)."""
     reading = {}

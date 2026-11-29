@@ -10,6 +10,11 @@
 #             comparison is "Kubernetes alone" vs "Kubernetes + agent".
 #   hybrid    A38 4.1 (2026-11-27): the HPA of `hpa` scales, and the detector + agent run with AIOPS_ROLE=after-hpa
 #             (woken only for anomalies capacity does not explain; no scale tool). Default label llm-v15-afterhpa.
+#   svmhpa    v16, A39 (2026-11-29): the health model decides the pod count and a Kubernetes HPA applies it (KEDA,
+#             3-ai-agent/svm_scaledobject.yaml, reading the detector's /desired); the detector + agent run with
+#             AIOPS_ROLE=svm-hpa (the agent woken only for anomalies with the load inside the band; no scale tool) and
+#             AIOPS_MODEL = the model with even overlaps (data_study/candidates/p025_d0.5, the user's choice) unless set.
+#             Default label llm-v16.
 #   (rules, rules-v2, static-1 and static-3 were the phase-1 baselines; removed 2026-10-22: git tag v8.1-campaign.)
 #
 # SCENARIO=baseline (default): normal traffic, 1 -> 2 -> 3 -> 2 -> 1 pods needed; scored by SLO violation,
@@ -33,6 +38,9 @@ SCENARIO=${SCENARIO:-baseline}
 DEFAULT_LABEL=$STRATEGY
 [ "$STRATEGY" = "llm" ] && DEFAULT_LABEL=llm-v15
 [ "$STRATEGY" = "hybrid" ] && DEFAULT_LABEL=llm-v15-afterhpa
+[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v16
+SVM_SCALEDOBJECT=3-ai-agent/svm_scaledobject.yaml
+V16_MODEL=5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
 LABEL=${LABEL:-$DEFAULT_LABEL}
 # Phase 2 results go to new files: their metrics are measured at the ingress, not comparable with phase 1's
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
@@ -50,6 +58,9 @@ DEPLOY=deploy/aiops-backend-deployment
 log(){ echo "[$(date +%H:%M:%S)] $*" | tee -a "$OUT/experiment.log"; }
 
 stop_all_controllers(){
+  # A leftover ScaledObject (svmhpa) would keep scaling through its HPA in the next run: deleted first, before its
+  # detector, so KEDA's fallback (5 pods) never fires.
+  kubectl delete scaledobject aiops-backend-svm --ignore-not-found >/dev/null 2>&1
   pkill -TERM -f "3-ai-agent/anomaly_detector.py" 2>/dev/null
   kubectl delete hpa aiops-backend-hpa --ignore-not-found >/dev/null 2>&1
   sleep 3
@@ -63,6 +74,7 @@ stop_all_controllers(){
 }
 CTRL_PID=""
 cleanup(){
+  kubectl delete scaledobject aiops-backend-svm --ignore-not-found >/dev/null 2>&1
   [ -n "$CTRL_PID" ] && kill -TERM "$CTRL_PID" 2>/dev/null && wait "$CTRL_PID" 2>/dev/null
   kubectl delete hpa aiops-backend-hpa --ignore-not-found >/dev/null 2>&1
   pkill -f "k6 run 4-load-testing/" 2>/dev/null
@@ -81,7 +93,7 @@ stop_all_controllers
 START_REPLICAS=1
 log "scenario=$SCENARIO strategy=$STRATEGY: reset to $START_REPLICAS replica(s)"
 log "env: AIOPS_MEMORY=${AIOPS_MEMORY:-on} AIOPS_ACT_GUARD=${AIOPS_ACT_GUARD:-on} LABEL=$LABEL"
-log "env (A37 / A38 variants): AIOPS_MODEL=${AIOPS_MODEL:-v15} AIOPS_RULE_FIRST=${AIOPS_RULE_FIRST:-off} AIOPS_PROMPT=${AIOPS_PROMPT:-v15} AIOPS_ROLE=${AIOPS_ROLE:-agent-first}"
+log "env (A37 / A38 variants): AIOPS_MODEL=${AIOPS_MODEL:-v15} AIOPS_RULE_FIRST=${AIOPS_RULE_FIRST:-off} AIOPS_PROMPT=${AIOPS_PROMPT:-v15} AIOPS_ROLE=${AIOPS_ROLE:-agent-first} (hybrid / svmhpa set the role of their detector)"
 # Fresh pods for every run: a pod left stuck or hogged by an earlier run (by a strategy that never restarts)
 # stays that way. Until 2026-10-22 00:55 only fault runs restarted, so the normal-load HPA run of
 # campaign-2026-10-21 (21:48) inherited the cpuhog pod of the run before it (relabelled hpa-INVALID).
@@ -117,6 +129,19 @@ case "$STRATEGY" in
     fi
     kubectl apply -f 4-load-testing/baselines/hpa.yaml > "$OUT/hpa_apply.txt" 2>&1
     AIOPS_ROLE=after-hpa PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$! ;;
+  svmhpa)
+    if [ -z "${GEMINI_API_KEY:-}" ]; then
+      GEMINI_API_KEY=$(grep '^GEMINI_API_KEY=' .env | head -1 | cut -d= -f2- | tr -d "\"'"); export GEMINI_API_KEY
+    fi
+    export AIOPS_MODEL=${AIOPS_MODEL:-$V16_MODEL}
+    log "svmhpa: model $AIOPS_MODEL"
+    AIOPS_ROLE=svm-hpa PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$!
+    # KEDA only after the detector serves a count (else its fallback would set 5 pods)
+    for _ in $(seq 1 30); do curl -sf http://127.0.0.1:${AIOPS_DESIRED_PORT:-9464}/desired >/dev/null 2>&1 && break; sleep 2; done
+    curl -sf http://127.0.0.1:${AIOPS_DESIRED_PORT:-9464}/desired > "$OUT/desired_at_start.json" \
+      || { log "the detector does not serve /desired:"; tail -5 "$OUT/controller.log"; exit 1; }
+    kubectl apply -f $SVM_SCALEDOBJECT > "$OUT/hpa_apply.txt" 2>&1
+    log "svmhpa: ScaledObject applied, the detector asks $(cat "$OUT/desired_at_start.json")" ;;
   *) log "unknown strategy $STRATEGY"; exit 1 ;;
 esac
 sleep 5
@@ -138,6 +163,8 @@ log "k6 finished (exit $?)"
 date "+%Y-%m-%d %H:%M:%S" >> "$OUT/window.txt"
 [ "$STRATEGY" = "hpa" ] && kubectl get hpa aiops-backend-hpa >> "$OUT/controller.log" 2>&1
 [ "$STRATEGY" = "hybrid" ] && kubectl get hpa aiops-backend-hpa >> "$OUT/hpa_apply.txt" 2>&1
+[ "$STRATEGY" = "svmhpa" ] && { kubectl get scaledobject aiops-backend-svm; kubectl get hpa; \
+  kubectl describe hpa keda-hpa-aiops-backend-svm | tail -25; } >> "$OUT/hpa_apply.txt" 2>&1
 # Native recoveries are part of the result: restarts done by the liveness probe, readiness changes.
 kubectl get pods -l app=aiops-backend -o wide > "$OUT/pods_at_end.txt" 2>&1
 kubectl get events --sort-by=.lastTimestamp 2>/dev/null | grep -E "aiops-backend|Unhealthy|Killing|Scaled" | tail -60 > "$OUT/events.txt"

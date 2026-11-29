@@ -1,0 +1,50 @@
+"""v16 (A39, 2026-11-29): what a svm-hpa run's controller.log says about capacity, for smoke_gate.py and
+campaign_report.py. In svm-hpa the detector asks the HPA (through KEDA) for the model's pod count and follows each
+change, so the scale decisions are not agent actions and are not in incident_log.csv.
+
+    is_svm_hpa(run_dir)    -> the run's detector ran with AIOPS_ROLE=svm-hpa
+    capacity(run_dir)      -> {"requests": [(time, from, to)], "applied": [(time, n, seconds)], "not_applied": [...],
+                               "follow": [(time, pods, verdict)]}
+"""
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SERVED = "svm-hpa: the model's pod count is served"
+REQUEST = re.compile(r"\[(\d\d:\d\d:\d\d)\] Capacity: .* (\d+) -> (\d+) requested from the HPA")
+APPLIED = re.compile(r"\[(\d\d:\d\d:\d\d)\] The HPA set (\d+) pod\(s\), (\d+)s after the request")
+NOT_APPLIED = re.compile(r"\[(\d\d:\d\d:\d\d)\] ⚠️ HPA did not apply (\d+) pod")
+FOLLOW = re.compile(r"\[(\d\d:\d\d:\d\d)\] Pods changed to (\d+): (UNSTABLE[^.]*)")
+SETTLED = re.compile(r"\[(\d\d:\d\d:\d\d)\]  Normal operation\. The change to (\d+) pod\(s\) is healthy")
+
+
+def _log(run_dir):
+    path = os.path.join(ROOT, run_dir or "", "controller.log")
+    return open(path, errors="replace").read() if run_dir and os.path.exists(path) else ""
+
+
+def is_svm_hpa(run_dir):
+    return SERVED in _log(run_dir)
+
+
+def capacity(run_dir):
+    text = _log(run_dir)
+    return {
+        "requests": [(t, int(a), int(b)) for t, a, b in REQUEST.findall(text)],
+        "applied": [(t, int(n), int(s)) for t, n, s in APPLIED.findall(text)],
+        "not_applied": [(t, int(n)) for t, n in NOT_APPLIED.findall(text)],
+        "follow": [(t, int(n), "STABLE") for t, n in SETTLED.findall(text)]
+                  + [(t, int(n), v.strip()) for t, n, v in FOLLOW.findall(text)],
+    }
+
+
+def describe(run_dir):
+    """One line for the reports."""
+    c = capacity(run_dir)
+    secs = [s for _, _, s in c["applied"]]
+    unstable = [f for f in c["follow"] if f[2] != "STABLE"]
+    return (f"αιτήματα χωρητικότητας {len(c['requests'])} "
+            f"({', '.join(f'{t} {a}→{b}' for t, a, b in c['requests']) or '–'}); εφαρμόστηκαν {len(c['applied'])}"
+            f"{f' σε {min(secs)}–{max(secs)} s' if secs else ''}, όχι {len(c['not_applied'])}; "
+            f"κρίση των αλλαγών: {sum(f[2] == 'STABLE' for f in c['follow'])} STABLE, {len(unstable)} UNSTABLE"
+            f"{' (' + '; '.join(f'{t} {n} pods: {v}' for t, n, v in unstable) + ')' if unstable else ''}")

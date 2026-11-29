@@ -6,6 +6,10 @@ in campaign-v15-2026-11-26; each variant changes one thing.
   AIOPS_MODEL=<path>         another health_model.pkl (its window_noise.json next to it): the SVM candidates of A37
   AIOPS_ROLE=after-hpa       the HPA scales; the detector wakes the agent only for anomalies capacity does not explain;
                              the agent has no scale tool and a prompt without step 2A (4.1, 4.2)
+  AIOPS_ROLE=svm-hpa         v16 (A39, 2026-11-29): the SVM decides the pod count and the Kubernetes HPA applies it (KEDA
+                             reads the detector's /desired, 3-ai-agent/svm_scaledobject.yaml): a confirmed anomaly with the
+                             load outside the current count's healthy band is capacity (the detector asks for the model's
+                             minimum), inside it the agent is woken; the agent's tools and prompt as after-hpa
   AIOPS_RULE_FIRST=on        code applies the prompt's step 2A (capacity -> scale to the minimum) with no LLM (4.3)
   AIOPS_PROMPT=no-minimum | no-table | examples | free
                              what the prompt says about the pod counts (4.4) and the freedom of the scale (4.5)
@@ -30,10 +34,16 @@ PROMPTS = ("v15", "no-minimum", "no-table", "examples", "free")
 FREE_SCALE_DELTA = 4          # 4.5: "the table says +2, the agent may do +4": any count 1..5 in one call
 REACTION_MINUTES = 1.5        # = agent.REACTION_MINUTES
 
-if ROLE not in ("agent-first", "after-hpa"):
-    raise SystemExit(f"AIOPS_ROLE={ROLE}: expected agent-first or after-hpa")
+ROLES = ("agent-first", "after-hpa", "svm-hpa")
+if ROLE not in ROLES:
+    raise SystemExit(f"AIOPS_ROLE={ROLE}: expected one of {ROLES}")
 if PROMPT not in PROMPTS:
     raise SystemExit(f"AIOPS_PROMPT={PROMPT}: expected one of {PROMPTS}")
+
+
+def no_scale_tool():
+    """after-hpa and svm-hpa: the HPA scales; the agent investigates and restarts (no scale tool, no step 2A)."""
+    return ROLE in ("after-hpa", "svm-hpa")
 
 
 def describe():
@@ -61,6 +71,25 @@ def capacity_explains(bundle, reading, trend):
     bad = (float(reading["latency_p95"]) > nfr_metrics.SAFE_P95
            or float(reading.get("error_rate") or 0.0) > nfr_metrics.SAFE_ERRORS)
     return not (need <= int(round(float(reading["replicas"]))) and bad)
+
+
+def load_in_band(bundle, throughput, replicas):
+    """svm-hpa (A39): would the model call this load healthy on this pod count with latency and errors at the safe
+    level? The same probe as health_model.min_healthy_pods, so "inside the band" and "the minimum" never disagree."""
+    probe = {"throughput": float(throughput), "latency_p95": 0.0, "error_rate": 0.0, "replicas": float(replicas)}
+    return float(health_model.decision(bundle, [probe])[0]) >= 0
+
+
+def capacity_target(bundle, reading, trend, max_delta=2):
+    """svm-hpa (A39): the pod count the detector asks the HPA for after a confirmed anomaly, or None when the load is
+    inside the current count's band (then capacity does not explain it: the agent is woken). Outside the band: the
+    model's minimum for the load and a rising trend 1.5 min ahead (the same number v15's agent got as a fact), at most
+    max_delta (v15's guard) from now, within 1..MAX_PODS. Equal to the current count only above every band on MAX_PODS."""
+    reps = int(round(float(reading["replicas"])))
+    if load_in_band(bundle, reading["throughput"], reps):
+        return None
+    need = minimum_pods(bundle, float(reading["throughput"]), trend)
+    return max(1, min(nfr_metrics.MAX_PODS, reps + max(-max_delta, min(max_delta, need - reps))))
 
 
 # ---- The system prompt of each variant: exact replacements in v15's prompt (agent.SYSTEM_PROMPT), so every word that
@@ -129,6 +158,12 @@ _AFTER_HPA_DECIDE = (
     "the current one, and latency or errors are above the safe level.\n"
     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
     "system refuses a restart until you have used both), then act on the cause.\n")
+_SVM_HPA_DECIDE = (
+    "1. Capacity is not your job here: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model asks "
+    "for. The monitor wakes you only when the load is inside the healthy band of the current pod count and latency or "
+    "errors are still bad, so the pods should be enough.\n"
+    "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
+    "system refuses a restart until you have used both), then act on the cause.\n")
 _AFTER_HPA_CAPACITY = "   - If it turns out to be capacity, scale as in 2A.\n"
 _AFTER_HPA_CAPACITY_NEW = ("   - If it turns out to be capacity after all, take no action: answer \"No action taken: "
                            "capacity, left to the autoscaler\".\n")
@@ -143,12 +178,12 @@ def _replace_once(text, old, new):
 def system_prompt(v15_prompt, table):
     """The system prompt of this process's variant, from v15's (identical for the default)."""
     p = v15_prompt
-    if ROLE == "after-hpa":
+    if no_scale_tool():
         decide_start = p.index("1. Classify the incident with the computed facts you are given.\n")
         decide_end = p.index("2B. Something else: ")
         rest = p[decide_end:]
         rest = rest[rest.index("\n") + 1:]          # drop the 2B header line: step 2 above replaces it
-        p = p[:decide_start] + _AFTER_HPA_DECIDE + rest
+        p = p[:decide_start] + (_SVM_HPA_DECIDE if ROLE == "svm-hpa" else _AFTER_HPA_DECIDE) + rest
         p = _replace_once(p, _AFTER_HPA_CAPACITY, _AFTER_HPA_CAPACITY_NEW)
         p = _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
                           "If you did not call restart_kubernetes_deployment")
@@ -167,7 +202,7 @@ def system_prompt(v15_prompt, table):
 
 def facts_show_minimum():
     """Whether the computed facts state the minimum pod count (4.4: not in no-minimum / no-table / examples)."""
-    return ROLE == "after-hpa" or PROMPT in ("v15", "free")
+    return no_scale_tool() or PROMPT in ("v15", "free")
 
 
 def max_scale_delta(default):

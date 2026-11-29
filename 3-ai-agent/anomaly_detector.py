@@ -3,9 +3,11 @@ import csv
 import json
 import os
 import signal
+import threading
 import time
 from collections import deque
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import health_model
 import nfr_metrics
@@ -48,6 +50,40 @@ TREND_WINDOW_SECONDS = 60
 # The columns of the dry-run CSV (the NFR reading; CPU per pod for reference only, not a model input).
 LOGGED_METRICS = ["throughput", "rps_per_pod", "latency_p95", "error_rate", "replicas", "ready_replicas",
                   "avg_cpu_per_pod"]
+# svm-hpa (v16, A39, 2026-11-29): the pod count the model asks for, served to KEDA (3-ai-agent/svm_scaledobject.yaml),
+# which hands it to a Kubernetes HPA (target 1 per pod, so replicas = this number). The kind pods reach it as
+# host.docker.internal (Docker Desktop forwards to the Mac's loopback; checked 2026-11-29). 503 until the first reading.
+DESIRED_PORT = int(os.getenv("AIOPS_DESIRED_PORT", "9464"))
+DESIRED = {"replicas": None}
+
+
+class _DesiredHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        value = DESIRED["replicas"]
+        if self.path.split("?")[0] != "/desired":
+            self.send_response(404)
+            self.end_headers()
+            return
+        if value is None:
+            self.send_response(503)
+            self.end_headers()
+            return
+        body = json.dumps({"replicas": value}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):      # KEDA asks every ~15 s: keep the controller log readable
+        pass
+
+
+def start_desired_server(port=DESIRED_PORT):
+    """The /desired endpoint in a daemon thread; returns the server (shutdown() at the end)."""
+    server = ThreadingHTTPServer(("127.0.0.1", port), _DesiredHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 def read_metrics(window=nfr_metrics.WINDOW):
@@ -79,6 +115,9 @@ def print_summary(stats, started_at, dry_run):
         f"  Skipped readings:            low_traffic={stats['skipped_low_traffic']} "
         f"missing_metrics={stats['skipped_missing']}"
     )
+    if "capacity_requests" in stats:
+        print(f"  Capacity requests (svm-hpa): {stats['capacity_requests']} ({stats['capacity_applied']} applied by the "
+              f"HPA, {stats['capacity_not_applied']} not within {health_model.ROLLOUT_WAIT_SECONDS}s)")
     if stats["agent_errors"]:
         print(f"  Agent runs that raised:      {stats['agent_errors']} (see the log above)")
     if dry_run:
@@ -147,7 +186,7 @@ def run_monitor(dry_run=False):
         csv_writer = csv.DictWriter(
             csv_file,
             fieldnames=["timestamp", *LOGGED_METRICS, "window", "prediction", "score", "streak", "follow",
-                        "would_trigger"],
+                        "would_trigger", "desired"],
         )
         csv_writer.writeheader()
     else:
@@ -160,6 +199,22 @@ def run_monitor(dry_run=False):
         "followed": 0, "follow_waits": 0, "follow_unstable": 0, "no_clean_data": 0,
         "skipped_low_traffic": 0, "skipped_missing": 0, "agent_errors": 0,
     }
+    svm_hpa = variants.ROLE == "svm-hpa"
+    server = None
+    if svm_hpa:
+        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0)
+        # The count at the start, from the deployment itself: with no traffic yet there is no reading, and KEDA must
+        # not get a 503 (its fallback would ask for 5 pods; seen in the first check, 2026-11-29).
+        DESIRED["replicas"] = None
+        for _ in range(30):
+            DESIRED["replicas"] = nfr_metrics.fetch_replicas()
+            if DESIRED["replicas"] is not None or dry_run:
+                break
+            time.sleep(2)
+        if not dry_run:
+            server = start_desired_server()
+            print(f"svm-hpa: the model's pod count is served at http://127.0.0.1:{DESIRED_PORT}/desired (KEDA -> HPA).")
+    pending = None       # svm-hpa: {"target", "at"}, a count asked of the HPA and not yet seen in the readings
     started_at = time.monotonic()
     anomaly_streak = 0
     last_replicas = None
@@ -189,6 +244,19 @@ def run_monitor(dry_run=False):
             replicas = reading["replicas"]
             throughput = reading["throughput"]
             timestamp = datetime.now().strftime("%H:%M:%S")
+            if svm_hpa:
+                if DESIRED["replicas"] is None:
+                    DESIRED["replicas"] = int(round(replicas))     # the count at the start: nothing to change yet
+                if pending is not None and int(round(replicas)) == pending["target"]:
+                    stats["capacity_applied"] += 1
+                    print(f"[{timestamp}] The HPA set {pending['target']} pod(s), "
+                          f"{now - pending['at']:.0f}s after the request.")
+                    pending = None
+                elif pending is not None and now - pending["at"] >= health_model.ROLLOUT_WAIT_SECONDS:
+                    stats["capacity_not_applied"] += 1
+                    print(f"[{timestamp}] ⚠️ HPA did not apply {pending['target']} pod(s) within "
+                          f"{health_model.ROLLOUT_WAIT_SECONDS}s (still {replicas:.0f}).")
+                    pending = None
 
             # A pod-count change no verification watched (A32): followed with the verification's rule on post-change
             # data, from the reading that shows its pods ready (or after ROLLOUT_WAIT_SECONDS: a pod may never become
@@ -268,6 +336,7 @@ def run_monitor(dry_run=False):
                     "streak": anomaly_streak,
                     "follow": follow or "",
                     "would_trigger": should_trigger,
+                    "desired": DESIRED["replicas"] if svm_hpa else "",
                 })
                 csv_file.flush()
 
@@ -286,6 +355,26 @@ def run_monitor(dry_run=False):
             if follow is not None:
                 print(f"[{timestamp}] Pods changed to {replicas:.0f}: {follow}.")
 
+            if svm_hpa and anomaly_streak >= ANOMALY_STREAK_REQUIRED and not rewake_now:
+                # A39: a confirmed anomaly with the load outside the current count's band is capacity: the model's
+                # count goes to the HPA (no agent, no cooldown); inside the band it falls through to the agent below.
+                target = variants.capacity_target(bundle, reading, load_trend(history))
+                if target is not None:
+                    if pending is not None:
+                        print(f"[{timestamp}] Capacity: {pending['target']} pod(s) asked "
+                              f"{now - pending['at']:.0f}s ago, waiting for the HPA.")
+                    elif target != int(round(replicas)):
+                        DESIRED["replicas"] = target
+                        pending = {"target": target, "at": now}
+                        stats["capacity_requests"] += 1
+                        anomaly_streak = 0
+                        print(f"[{timestamp}] Capacity: {throughput:.1f} rps is outside the healthy band of "
+                              f"{replicas:.0f} pod(s): {replicas:.0f} -> {target} requested from the HPA.")
+                    else:
+                        print(f"[{timestamp}] Capacity: {throughput:.1f} rps is above every band and "
+                              f"{replicas:.0f} pod(s) is the maximum; nothing to add.")
+                    time.sleep(INTERVAL_SECONDS)
+                    continue
             if (should_trigger and not rewake_now and variants.ROLE == "after-hpa"
                     and variants.capacity_explains(bundle, reading, load_trend(history))):
                 # A38 4.1: over- or under-provisioning is the HPA's job; the streak goes on, no cooldown starts
@@ -370,6 +459,8 @@ def run_monitor(dry_run=False):
         print("\n⏹️ Monitoring stopped by user.")
     finally:
         print_summary(stats, started_at, dry_run)
+        if server is not None:
+            server.shutdown()
         if dry_run:
             csv_file.close()
 

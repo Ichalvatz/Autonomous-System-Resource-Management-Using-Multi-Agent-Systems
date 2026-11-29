@@ -1,0 +1,48 @@
+# v16 (A39, 2026-11-29): the Kubernetes HPA applies the pod count the health model (One-Class SVM) asks for.
+# The detector (anomaly_detector.py, AIOPS_ROLE=svm-hpa) serves {"replicas": N} at 127.0.0.1:9464/desired on the Mac;
+# the kind pods reach it as host.docker.internal. KEDA's metrics-api trigger hands N to the HPA it creates
+# (keda-hpa-aiops-backend-svm) as an external metric of type AverageValue with target 1, so replicas = ceil(N / 1) = N.
+# - 1-5 pods, as the agent's guard and the CPU HPA of the comparison (baselines/hpa.yaml);
+# - no stabilization window either way: N changes only after 3 anomalous readings in a row, and the overlap of the
+#   model's bands already holds the pods (the CPU HPA's 120 s exist because CPU is noisy and has no hysteresis);
+# - at most 2 pods per 30 s, v15's guard (+-2) and scale cooldown (30 s);
+# - fallback: 5 pods after 3 failed reads of the endpoint (the detector died): the NFRs before the cost.
+# run_experiment.sh svmhpa starts the detector, waits for /desired, then applies this; at the end deletes it first.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: aiops-backend-svm
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: aiops-backend-deployment
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  fallback:
+    failureThreshold: 3
+    replicas: 5
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 30
+        scaleDown:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 30
+  triggers:
+    - type: metrics-api
+      metricType: AverageValue
+      metadata:
+        url: "http://host.docker.internal:9464/desired"
+        format: "json"
+        valueLocation: "replicas"
+        targetValue: "1"

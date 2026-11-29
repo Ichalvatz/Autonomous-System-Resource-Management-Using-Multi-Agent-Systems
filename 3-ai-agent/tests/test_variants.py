@@ -94,3 +94,39 @@ def test_episode_chain_and_recent_unstable():
         assert not agent._recent_unstable(now) and agent._episode(now) == []
     finally:
         agent.RECENT_ACTIONS[:] = saved
+
+
+def test_svm_hpa_load_in_band_asks_the_model_at_the_safe_level():
+    """A39: "inside the band" is the model's own decision for the reading's load on this count with latency and errors
+    at the safe level (the probe of health_model.min_healthy_pods)."""
+    with mock.patch.object(variants.health_model, "decision", return_value=[0.1]) as d:
+        assert variants.load_in_band({}, 35.0, 1)
+        probe = d.call_args.args[1][0]
+        assert probe == {"throughput": 35.0, "latency_p95": 0.0, "error_rate": 0.0, "replicas": 1.0}
+    with mock.patch.object(variants.health_model, "decision", return_value=[-0.2]):
+        assert not variants.load_in_band({}, 62.0, 1)
+
+
+def test_svm_hpa_capacity_target():
+    with mock.patch.object(variants, "load_in_band", return_value=True):
+        assert variants.capacity_target({}, m(1, 35, p95=1.4), 0.0) is None           # cpuhog in the band: agent
+    with mock.patch.object(variants, "load_in_band", return_value=False):
+        with mock.patch.object(variants, "minimum_pods", return_value=2):
+            assert variants.capacity_target({}, m(1, 62, p95=0.3), 10.0) == 2          # above the band: 1 -> 2
+        with mock.patch.object(variants, "minimum_pods", return_value=4):
+            assert variants.capacity_target({}, m(1, 130, p95=0.6), 40.0) == 3         # the +-2 guard
+            assert variants.capacity_target({}, m(5, 187, p95=0.09), -37.6) == 4       # waste: 5 -> 4
+        with mock.patch.object(variants, "minimum_pods", return_value=5):
+            assert variants.capacity_target({}, m(5, 290, p95=0.5), 0.0) == 5          # above every band on 5 pods
+
+
+def test_svm_hpa_prompt_and_tools():
+    import agent
+    base, table = agent.SYSTEM_PROMPT, agent._capacity_table()
+    with mock.patch.object(variants, "ROLE", "svm-hpa"):
+        assert variants.no_scale_tool() and variants.facts_show_minimum()
+        p = variants.system_prompt(base, table)
+        assert "sets the pod count the health model asks for" in p and "2A." not in p
+        assert "capacity, left to the autoscaler" in p
+    assert not variants.no_scale_tool()                                                # v15 keeps its scale tool
+    assert agent.scale_kubernetes_deployment in agent.SRE_TOOLS

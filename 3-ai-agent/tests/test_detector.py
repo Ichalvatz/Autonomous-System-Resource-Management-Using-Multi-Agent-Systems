@@ -252,3 +252,80 @@ def test_the_agent_gets_the_load_trend():
     trigger = run([N, N, N] + ramp)
     sent = json.loads(trigger.call_args.args[0])
     assert sent["load_trend_rps_per_min"] > 0
+
+
+# v16 (A39, 2026-11-29): AIOPS_ROLE=svm-hpa. A confirmed anomaly with the load outside the current count's band is
+# capacity: the detector asks the HPA (through /desired) for the model's count and does not wake the agent; inside the
+# band the agent is woken as before. The model's rule is replaced by "outside the band of 1 pod above 80 rps -> 2 pods".
+OVER_A = reading(p95=1.0, rps=95.0)      # anomalous and outside the band
+AT2 = reading(p95=0.1, rps=95.0, reps=2)
+
+
+def fake_target(_bundle, r, _trend):
+    return None if r["throughput"] <= 80 else 2
+
+
+def run_svm_hpa(readings, **kw):
+    with mock.patch.object(ad.variants, "ROLE", "svm-hpa"), \
+         mock.patch.object(ad.variants, "capacity_target", side_effect=fake_target), \
+         mock.patch.object(ad, "start_desired_server", return_value=mock.Mock()), \
+         mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=1):
+        return run(readings, **kw)
+
+
+def test_svm_hpa_capacity_goes_to_the_hpa_not_the_agent(capsys):
+    trigger = run_svm_hpa([N, OVER_A, OVER_A, OVER_A])
+    assert trigger.call_count == 0 and ad.DESIRED["replicas"] == 2
+    assert "1 -> 2 requested from the HPA" in capsys.readouterr().out
+
+
+def test_svm_hpa_an_anomaly_inside_the_band_wakes_the_agent():
+    trigger = run_svm_hpa([N, A, A, A])
+    assert trigger.call_count == 1 and ad.DESIRED["replicas"] == 1
+
+
+def test_svm_hpa_one_request_until_the_hpa_applies_it(capsys):
+    run_svm_hpa([N] + [OVER_A] * 7)
+    out = capsys.readouterr().out
+    assert out.count("requested from the HPA") == 1 and "waiting for the HPA" in out
+
+
+def test_svm_hpa_the_hpa_change_is_seen_and_followed(capsys):
+    run_svm_hpa([N, OVER_A, OVER_A, OVER_A, AT2, AT2, AT2, AT2])
+    out = capsys.readouterr().out
+    assert "The HPA set 2 pod(s), 10s after the request." in out
+    assert "The change to 2 pod(s) is healthy." in out
+
+
+def test_svm_hpa_a_request_not_applied_within_90_s_is_reported(capsys):
+    run_svm_hpa([N] + [OVER_A] * 14)
+    out = capsys.readouterr().out
+    assert "HPA did not apply 2 pod(s)" in out and out.count("requested from the HPA") == 2
+
+
+def test_svm_hpa_dry_run_logs_the_count(tmp_path):
+    path = tmp_path / "dry.csv"
+    run_svm_hpa([N, OVER_A, OVER_A, OVER_A, OVER_A], dry_run=True, csv_path=path)
+    rows = list(csv.DictReader(open(path)))
+    assert [r["desired"] for r in rows] == ["1", "1", "1", "1", "2"]
+
+
+def test_the_desired_endpoint():
+    import urllib.error
+    import urllib.request
+    server = ad.start_desired_server(port=0)
+    port = server.server_address[1]
+    try:
+        ad.DESIRED["replicas"] = None
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/desired", timeout=5)
+        assert e.value.code == 503                              # before the first reading: KEDA must not act on it
+        ad.DESIRED["replicas"] = 3
+        body = urllib.request.urlopen(f"http://127.0.0.1:{port}/desired", timeout=5).read()
+        assert json.loads(body) == {"replicas": 3}
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/other", timeout=5)
+        assert e.value.code == 404
+    finally:
+        server.shutdown()
+        ad.DESIRED["replicas"] = None
