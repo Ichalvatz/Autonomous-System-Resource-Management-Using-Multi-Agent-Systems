@@ -227,7 +227,8 @@ def _capacity_table():
 # (A24) otherwise: one One-Class SVM on the NFR metrics measured at the ingress wakes it; it scales or restarts the
 # whole app; code verifies the result by the model's score. v12: git tag v12-campaign; v11: v11-campaign; v10:
 # v10-campaign; v9: v9-campaign; v8.1 and earlier: v8.1-campaign.
-AGENT_VERSION = "v15"
+# v16 (A39) runs as AIOPS_ROLE=svm-hpa until its campaign decides; its first stuck check (29/11 14:10) still logged "v15".
+AGENT_VERSION = "v16" if variants.ROLE == "svm-hpa" else "v15"
 _DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up, memory as v15"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
