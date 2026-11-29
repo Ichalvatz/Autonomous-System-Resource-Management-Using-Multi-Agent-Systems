@@ -59,6 +59,9 @@ The comparison is against the native Kubernetes HPA.
         - Busy agent + an anomaly inside the band → logged only.
         - agent-first / after-hpa stay synchronous (`trigger_ai_agent` = start + verification + finish).
         - Checks: `archive/queue_v16_a393.sh` (tag `v16-a393-<date>`).
+        - Measured 29/11 evening: the hog on a ramp healthy in 104 s, with the request while the agent worked; stuck
+          STABLE; cpuhog INVALID (host load). Open items, the PhD student's feedback and 2 small bugs: the worklog's last
+          section «29/11 (βράδυ, τέλος)».
       - The mix is a stated assumption (the user, 29/11: "no other mix"): the bands are learned for `k6/lib/mix.js`; a new
         mix, app or pod size means rerunning the pipeline. `thesis_notes/defense_qa.md` §Ε has the v16 answers.
       - Gotcha: never edit a bash script a running queue or run is executing. Bash reads it as it goes, so a change of
