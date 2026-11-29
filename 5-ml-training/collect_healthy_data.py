@@ -20,7 +20,15 @@ LOW_END_LEVELS down and back up, each held LOW_END_HOLD_S, with readings only on
 
 Writes baseline_metrics_healthy.csv: one row per reading (time, replicas, segment "ramp" or "low-end hold", direction,
 the k6 target rate, the NFR metrics, and CPU per pod for reference only).
+
+The training-data study (2026-11-27, design_decisions.md A37; the supervisors' meeting: repeat the collection, train
+~5% below the NFR, better overlap between the bands) collects a superset of the bands, repeated:
+  python 5-ml-training/collect_healthy_data.py --run N --starts 1,29.4,81.3,121.5,162.7 --tops 63.7,133.7,192.4,247.4,289.9
+      -> data_study/healthy_run<N>.csv: each count's ramp from its start up to its top and back, at the same ramp speed
+      as the default collection (the default band is the part between its bottom and its safe rate), so every
+      candidate band (safe level, overlap) is a cut of the same readings. The default run is unchanged.
 """
+import argparse
 import json
 import subprocess
 import sys
@@ -47,12 +55,18 @@ LOW_END_LEVELS = [4.0, 3.0, 2.0, 1.5, 1.0]   # rps; 1.0 = LOW_RPS = the detector
 LOW_END_HOLD_S = 120   # per level: readings from WARMUP_S + 5 s, once the 1 m windows hold only this level
 
 
-def stages_for(replicas, lo, hi):
-    """(start rate, [(target, seconds), ...]): up and back down, ~16 min; the 1-pod low end slower."""
+def stages_for(replicas, lo, hi, start=None, top=None):
+    """(start rate, [(target, seconds), ...]): up and back down, ~16 min; the 1-pod low end slower. A study run
+    (start / top, A37) ramps from start to top at the speed of the default ramp lo -> hi; with start = lo and
+    top = hi it is the default ramp."""
+    start = lo if start is None else start
+    top = hi if top is None else top
     if replicas == 1:
         knee = lo + 0.25 * (hi - lo)
-        return lo, [(knee, 240), (hi, 300), (knee, 300), (lo, 240)]
-    return lo, [(hi, 480), (lo, 480)]
+        upper = round(300 * (top - knee) / (hi - knee))
+        return start, [(knee, 240), (top, upper), (knee, upper), (start, 240)]
+    seconds = round(480 * (top - start) / (hi - lo))
+    return start, [(top, seconds), (start, seconds)]
 
 
 def low_end_stages():
@@ -103,11 +117,12 @@ def run_series(replicas, start_rate, stages, rows, segment, settled, direction_a
                   f"errors {100 * reading['error_rate']:.2f}%", flush=True)
 
 
-def collect(replicas, lo, hi, rows):
-    print(f"\n=== {replicas} pod(s): band {lo:.1f} -> {hi:.1f} rps and back ===", flush=True)
+def collect(replicas, lo, hi, rows, start=None, top=None):
+    start_rate, stages = stages_for(replicas, lo, hi, start, top)
+    print(f"\n=== {replicas} pod(s): band {lo:.1f} -> {hi:.1f} rps; ramp {start_rate:.1f} -> {stages[0 if replicas > 1 else 1][0]:.1f} "
+          f"rps and back, {sum(s for _, s in stages)} s ===", flush=True)
     restart_and_wait(replicas)
     time.sleep(IDLE_AFTER_SCALE_S)
-    start_rate, stages = stages_for(replicas, lo, hi)
     run_series(replicas, start_rate, stages, rows, "ramp", settled=lambda t: t >= WARMUP_S,
                direction_at=lambda t: target_at(start_rate, stages, t)[1])
 
@@ -124,10 +139,25 @@ def collect_low_end(rows):
 
 
 def main():
+    global OUTPUT_CSV, RUN_LOG
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--low-end-only", action="store_true")
+    parser.add_argument("--run", type=int, help="a study run (A37): write data_study/healthy_run<N>.csv")
+    parser.add_argument("--starts", help="per count 1..MAX_PODS, comma-separated: the ramp's start (rps)")
+    parser.add_argument("--tops", help="per count 1..MAX_PODS, comma-separated: the ramp's top (rps)")
+    args = parser.parse_args()
+    per_count = lambda s: dict(zip(REPLICA_RANGE, (float(x) for x in s.split(",")))) if s else {}
+    starts, tops = per_count(args.starts), per_count(args.tops)
+    if args.run:
+        (HERE / "data_study").mkdir(exist_ok=True)
+        OUTPUT_CSV = HERE / "data_study" / f"healthy_run{args.run}.csv"
+        RUN_LOG = HERE / "runs" / f"collect_study_run{args.run}_{datetime.now():%Y%m%d_%H%M}.k6.log"
+        if OUTPUT_CSV.exists():
+            sys.exit(f"{OUTPUT_CSV} exists; not overwriting")
     RUN_LOG.parent.mkdir(exist_ok=True)
-    print(f"collection started {time.time():.0f} ({datetime.now():%Y-%m-%d %H:%M:%S})", flush=True)
+    print(f"collection started {time.time():.0f} ({datetime.now():%Y-%m-%d %H:%M:%S}) -> {OUTPUT_CSV}", flush=True)
     make_token_pool()
-    if "--low-end-only" in sys.argv:
+    if args.low_end_only:
         rows = pd.read_csv(OUTPUT_CSV).to_dict("records")
         for r in rows:
             if not isinstance(r.get("segment"), str):
@@ -138,7 +168,7 @@ def main():
         rows = []
         for replicas in REPLICA_RANGE:
             lo = LOW_RPS if replicas == 1 else OVERLAP * table[replicas - 1]["max_safe_rps"]
-            collect(replicas, lo, table[replicas]["max_safe_rps"], rows)
+            collect(replicas, lo, table[replicas]["max_safe_rps"], rows, starts.get(replicas), tops.get(replicas))
         collect_low_end(rows)
     restart_and_wait(1)
     print(f"\n{len(rows)} readings -> {OUTPUT_CSV}")

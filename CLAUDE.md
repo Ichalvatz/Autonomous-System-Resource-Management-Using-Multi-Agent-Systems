@@ -9,8 +9,8 @@ The comparison is against the native Kubernetes HPA.
 
 **Two phases.**
 - **Phase 2** (since 2026-10-22, after a meeting with the supervisors): NFRs, request mix, one SVM, HPA-only comparison.
-  Decisions and results: `thesis_notes/design_decisions.md` A24–A34. Log: `thesis_notes/phase2_worklog.md`. One-page
-  summaries: `thesis_notes/results_summary.md` (v14, the current version); older versions in `thesis_notes/history/<version>/`. **Reading
+  Decisions and results: `thesis_notes/design_decisions.md` A24–A38. Log: `thesis_notes/phase2_worklog.md`. One-page
+  summaries: `thesis_notes/results_summary.md` (v15, the current version); older versions in `thesis_notes/history/<version>/`. **Reading
   order and the version map: `thesis_notes/README.md`** (the files at the top of `thesis_notes/` always describe the
   current version; superseded ones go to `thesis_notes/history/`).
   - **Agent v15 is the current code** (branch `nfr-v15`, since 2026-11-23; A35): **v14 on 750m pods with at most 5 pods**,
@@ -21,10 +21,51 @@ The comparison is against the native Kubernetes HPA.
       between 0.1 and 0.2 with the same rule. Held-out wakes 4 > 2, all at band tops (ramp lag).
     - Healthy pod reference recalibrated (throttling ≤ 45%).
     - Scenarios 1->2->3->4->5->3->2->1 (48 min) and faults at 35.2 rps.
-    - Measured in ONE round (`campaign-v15-2026-11-23`, 1 run per scenario and method; results below). A full 4 + 4 campaign
-      is still to do.
+    - Measured in ONE round (`campaign-v15-2026-11-23`, tag `v15-round`) and then in the **full 4 + 4 campaign
+      `campaign-v15-2026-11-26`** (git HEAD `edd3d29`; results below).
+    - The SVM input study (A36, `5-ml-training/svm_inputs/`: `fetch_memory.py`, `study.py stage-a|stage-b`): all 63
+      combinations of throughput, latency, errors, CPU, RAM and pods under a rule declared first; the current T, L, E, P
+      ranks first, CPU and RAM add false wakes, and CPU per READY pod (the live query) blinds the detector in stuck.
     - The v14 model files are in `5-ml-training/v14/`.
-  - **Agent v14 is the last version with a full campaign** (branch `nfr-v14`, since 2026-11-03; tag `v14-campaign` =
+    - **The remaining meeting topics (2026-11-27, A37 / A38; rules declared before any result):**
+      - A37 (training data): `5-ml-training/data_study/` (`capacity_levels.py`: the capacity table at another safe
+        level from the 3 recorded runs; `collect_3x.sh`: 3 superset collections via `collect_healthy_data.py --run N
+        --starts --tops`; `study.py`: candidates safe level 0.25 / 0.3325 s × overlap r 0.7 / 0.8 / 0.9, d 0.3 / 0.5,
+        saved to `data_study/candidates/<name>/`). k6 answered in `4-load-testing/archive/k6_open_model_check.md`
+        (open model: VUs wait, the rate does not).
+      - A38 (role, memory): `3-ai-agent/variants.py`, every variant off by default (v15's prompt byte-identical):
+        `AIOPS_MODEL=<pkl>`, `AIOPS_ROLE=after-hpa` (with `run_experiment.sh hybrid`: the HPA scales, the agent is woken
+        only for what capacity does not explain, no scale tool), `AIOPS_RULE_FIRST=on` (step 2A by code),
+        `AIOPS_PROMPT=no-minimum|no-table|examples|free`, `AIOPS_MEMORY=episode`, `AIOPS_SCALE_DOC=max`. Offline: `4-load-testing/archive/`
+        `v15_wakeups.py`, `rule_first_replay.py`, `hpa_first_replay.py`, `prompt_first_step.py`, `memory_first_step.py`;
+        live: `archive/queue_a37_a38.sh`, reported by `archive/a37_a38_report.py [TAG]` (uses
+        `violation_split_v15.split_run`).
+      - Known: the scale tool's docstring still says "1 to 3 replicas" (from v14); the system prompt and the guard say
+        5. Left as measured in v15 (its table shows 1-5 pods, so it never mattered there); `AIOPS_SCALE_DOC=max` makes it
+        say 1 to `MAX_PODS` with v15's ±2, `AIOPS_PROMPT=free` 1 to `MAX_PODS` with ±4. **Without the table it
+        matters:** the live `examples` run never scaled above 3 pods (630 s violation). The next version must say
+        `MAX_PODS`.
+      - **Live results (tag `a37-a38-2026-11-27`, 27/11 15:46 → 28/11 01:21, all on AC; 175 agent calls; n = 1-2 per
+        variant, checks, not a campaign; summary in `thesis_notes/results_summary.md` §3):**
+        - A37: `p025_d0.5` (the only candidate passing offline) cost 130.8 ± 2.1 vs 129.8, 1 UNSTABLE → not proposed;
+          `p03325_d0.5` cost 124.3 but 140 s violation, woken with the NFR already broken → rejected by L1. v15's model
+          stays.
+        - **The backend's `http_request_duration_seconds` p95 is handler time only**: 0.097 s with 1 pod at 72 rps
+          (above the 71 rps break) while the ingress read 0.44 s. So "backend p95 > 0.25 s" attributes nothing, and A35's
+          "ingress slowdowns" reading holds only for the capacity-enough readings. `a37_a38_report.py` reports "over
+          capacity + after a change" instead (v15 0 / 100 / 70 / 90 / 40 s).
+        - after-hpa (`hybrid`): normal 137.5 replica-min (= HPA), 0 s, 0 calls; stuck 110 s, cpuhog 100 s (the HPA never
+          scaled); the round 8 calls vs 23.
+        - rule-first: normal 7/7 by code, 0 calls, 129.2, 0 s; with cpuhog at 6:00 (`rulehog`, run by
+          `archive/queue_a38_rulehog.sh`) the same wrong 1→2 as the LLM in 0.1 s → UNSTABLE → LLM restart, 127 s, 4 calls.
+        - memory as an episode, normal load + cpuhog at 6:00 × 2: 1→2 UNSTABLE then restart both times (148 / 180 s); the
+          episode was 1.2 away (similar ≤ 0.37). Offline (`memory_first_step.py`, arms as recorded / disabled / "as
+          similar", `--report` rebuilds the md): 5/5 / 5/5 scale, 3/5 investigate. **Root cause:** the facts say both
+          "minimum 2" (from the trend) and "load inside the 1-pod band", and category A wins. Proposal (β) for the next
+          version: no category A when the load is inside the current count's band (would change 7 wakes).
+        - `examples` with `AIOPS_SCALE_DOC=max` (`archive/queue_a38_promptdoc.sh`, label
+          `llm-v15-prompt-examples-doc5`): v15's path, 7/7 STABLE, 129.5, 110 s (at 1→2 and 2→3), 14 calls.
+  - **Agent v14** (branch `nfr-v14`, since 2026-11-03; tag `v14-campaign` =
     measured code `a46ea82`; A33, A34): v13 with the final prompt (our
     own system prompt, the incident as its own message, one code format), every LLM call cut after 60 s, bare code
     fenced in code, the healthy event-loop lag in `get_pod_breakdown`, and (A34, 2026-11-08, the user's decision) the
@@ -422,6 +463,35 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
 
 ## Results of the phase-2 campaigns (A35 / A34 / A31 / A30 / A29 / A27, `thesis_notes/results_summary.md`)
 
+**`campaign-v15-2026-11-26` (agent v15, 4 + 4 runs per scenario; 2026-11-26 11:27 → 2026-11-27 05:14; code unchanged by
+sha256; smoke gate pass):**
+
+| | HPA | Agent v15 |
+|---|---|---|
+| Normal load (1→5→1, 48 min): NFR violation | 30 ± 54 s (0 / 0 / 110 / 10) | 112 ± 76 s (100 / 220 / 90 / 40), HPA < agent p = 0.057 (not significant) |
+| Normal load: cost | 137.8 replica-min | 129.8 (−5.8%, permutation p = 0.014) |
+| Normal load: correct provisioning | 72.9% | 85.0% |
+| Stuck: recovery | never (0/4), 74.4% failed | 4/4, restart, 125 ± 39 s (120 / 90 / 180 / 110), 7.2% failed |
+| Cpuhog: recovery | never (0/4), scaled to 2 pods (27.6 replica-min) | 4/4, restart, 142 ± 48 s (100 / 140 / 210 / 120; 16.2 replica-min) |
+| Faults pooled | 0/8 | 8/8 (Fisher p = 0.00008) |
+
+- **Battery:** the charger dropped 6 times at 100% charge; 4 normal-load runs touched battery, were relabelled
+  `hpa-INVALID` / `llm-v15-INVALID` (each with `INVALID.txt`) and repeated 01:39 → 05:11
+  (`archive/campaign_followup_2026-11-26.sh`). One of them (18:42) also had a host slowdown (an app playing audio) with
+  the first UNSTABLE verdicts of v15 (4→5, a needless restart).
+- **Agent decisions (valid runs):** 38 wake-ups, 36 actions (28 scale, 8 restart), all right at the first wake-up and STABLE;
+  2 correct "No action taken" in ingress slowdowns; 0 re-wakes; 96 LLM calls, 2 retries, 0 fallback; agent median 5.1 s,
+  max 103 s (the 180 / 210 s recoveries are the two runs with an LLM retry); root cause right in 8/8 faults; memory found a
+  similar incident at 24/30 normal-load wake-ups.
+- **The normal-load violation is not a finding for either method** (`archive/violation_split_v15.py` → `.md`): all of it came
+  from 23:06 on 26/11, for both methods (the 2 daytime HPA runs and the round: 0 s), and all 4 valid agent runs fell in
+  that period; the backend's own p95 never exceeded 0.25 s in a violating reading (ingress slowdowns, as on 1/11; but that
+  p95 is handler time only, A37, so this holds only for the capacity-enough readings). Agent:
+  60 s over capacity (scale-up at the band top, A31), 240 s within 60 s of a pod change, 150 s with enough pods (1 pod at
+  36–46 rps, p95 0.37–0.42 s). HPA: 110 of 120 s within 60 s of a pod change. Cause not found (ingress-nginx steady, no
+  steal, Low Power Mode off).
+- 159 LLM calls from the 10:00 reset of 26/11 (invalid runs and `llm_ready` included).
+
 **`campaign-v15-2026-11-23` (agent v15, 750m pods, 1-5 pods; ONE round, 1 run per scenario and method; 04:34 → 07:50,
 AC power, code unchanged by sha256, smoke gate pass; tag `v15-round` = `f4bb82d`):**
 
@@ -439,9 +509,8 @@ AC power, code unchanged by sha256, smoke gate pass; tag `v15-round` = `f4bb82d`
 - **Caveats:**
   - The round's `incident_log.csv` rows say "v14": `AGENT_VERSION` was fixed after the round.
   - `campaign_report.py` now reads the expected normal-load path from `k6/baseline.js`.
-- **Next:** the full 4 + 4 campaign (~14 h).
 
-**`campaign-v14-2026-11-08` (agent v14, the current and last measured version):** 4 + 4 runs per scenario, 2026-11-08 13:16
+**`campaign-v14-2026-11-08` (agent v14):** 4 + 4 runs per scenario, 2026-11-08 13:16
 → 2026-11-09 01:08; one battery-touched agent run (18:24) relabelled `llm-v14-INVALID` and repeated 01:12–01:53
 (`archive/campaign_followup_2026-11-08.sh`); all others on AC power.
 
@@ -580,7 +649,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (107: detector loop, post-change readings and the follow of a
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (113, incl. the A38 variants in `test_variants.py`: detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
 - After changing the backend: `docker build -t aiops-backend:latest 2-target-app/software-backend/ && kind load docker-image aiops-backend:latest --name aiops-cluster && kubectl rollout restart deployment/aiops-backend-deployment`.

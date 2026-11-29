@@ -1,0 +1,6 @@
+Excluded from the results (2026-11-27 01:38): the laptop ran on battery for part of this run (pmset log: battery
+16:02:46-16:03:01, in the scored window 15:30:07-16:18:07, during the agent's 5->3 at 16:02:21; power.log: 1 BATTERY
+sample, on_battery_s 30). The protocol requires AC power for every run. The run's 30 s NFR violation (15:37:47-15:38:07,
+right after the 1->2) came 25 min before the battery, and its 7 actions were all STABLE, but it is excluded anyway, as
+eval_llm_20261108_1822 was, and repeated after the campaign (archive/campaign_followup_2026-11-26.sh). Label in
+results_nfr.csv: llm-v15-INVALID.

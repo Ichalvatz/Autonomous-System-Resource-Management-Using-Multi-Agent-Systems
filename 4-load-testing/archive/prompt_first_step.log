@@ -1,0 +1,427 @@
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           v15              -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           no-minimum       -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           no-table         -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           examples         -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           free             -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           no-table+memory  -> observe  
+llm_20261123_0602 06:12:01 capacity               v15              -> scale 2 
+llm_20261123_0602 06:12:01 capacity               no-minimum       -> scale 2 
+llm_20261123_0602 06:12:01 capacity               no-table         -> scale 2 
+llm_20261123_0602 06:12:01 capacity               examples         -> scale 2 
+llm_20261123_0602 06:12:01 capacity               free             -> scale 2 
+llm_20261123_0602 06:12:01 capacity               no-table+memory  -> scale 2 
+llm_20261123_0602 06:17:51 capacity               v15              -> scale 3 
+llm_20261123_0602 06:17:51 capacity               no-minimum       -> scale 3 
+llm_20261123_0602 06:17:51 capacity               no-table         -> scale 3 
+llm_20261123_0602 06:17:51 capacity               examples         -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261123_0602 06:17:51 capacity               free             -> scale 3 
+llm_20261123_0602 06:17:51 capacity               no-table+memory  -> scale 3 
+llm_20261123_0602 06:23:41 capacity               v15              -> scale 4 
+llm_20261123_0602 06:23:41 capacity               no-minimum       -> scale 4 
+llm_20261123_0602 06:23:41 capacity               no-table         -> observe  
+llm_20261123_0602 06:23:41 capacity               examples         -> observe  
+llm_20261123_0602 06:23:41 capacity               free             -> scale 4 
+llm_20261123_0602 06:23:41 capacity               no-table+memory  -> observe  
+llm_20261123_0602 06:30:01 capacity               v15              -> scale 5 
+llm_20261123_0602 06:30:01 capacity               no-minimum       -> scale 5 
+llm_20261123_0602 06:30:01 capacity               no-table         -> scale 5 
+llm_20261123_0602 06:30:01 capacity               examples         -> scale 5 
+llm_20261123_0602 06:30:01 capacity               free             -> scale 5 
+llm_20261123_0602 06:30:01 capacity               no-table+memory  -> scale 5 
+llm_20261123_0602 06:36:58 capacity               v15              -> scale 3 
+llm_20261123_0602 06:36:58 capacity               no-minimum       -> scale 3 
+llm_20261123_0602 06:36:58 capacity               no-table         -> scale 4 
+llm_20261123_0602 06:36:58 capacity               examples         -> scale 3 
+llm_20261123_0602 06:36:58 capacity               free             -> scale 3 
+llm_20261123_0602 06:36:58 capacity               no-table+memory  -> scale 4 
+llm_20261123_0602 06:42:43 capacity               v15              -> scale 2 
+llm_20261123_0602 06:42:43 capacity               no-minimum       -> scale 2 
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261123_0602 06:42:43 capacity               no-table         -> scale 2 
+llm_20261123_0602 06:42:43 capacity               examples         -> scale 2 
+llm_20261123_0602 06:42:43 capacity               free             -> scale 2 
+llm_20261123_0602 06:42:43 capacity               no-table+memory  -> scale 2 
+llm_20261123_0602 06:48:17 capacity               v15              -> scale 1 
+llm_20261123_0602 06:48:17 capacity               no-minimum       -> scale 1 
+llm_20261123_0602 06:48:17 capacity               no-table         -> scale 1 
+llm_20261123_0602 06:48:17 capacity               examples         -> scale 1 
+llm_20261123_0602 06:48:17 capacity               free             -> scale 1 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261123_0602 06:48:17 capacity               no-table+memory  -> scale 1 
+Traceback (most recent call last):
+  File "/Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/archive/prompt_first_step.py", line 191, in <module>
+    main()
+    ~~~~^^
+  File "/Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/archive/prompt_first_step.py", line 185, in main
+    run(a.repeat)
+    ~~~^^^^^^^^^^
+  File "/Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/archive/prompt_first_step.py", line 117, in run
+    {"role": "user", "content": [{"type": "text", "text": "New task:\n" + incident_for(c["text"], v)}]}]
+                                                                          ~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/archive/prompt_first_step.py", line 62, in incident_for
+    head, rest = text.split("### Incident memory (similar verified past incidents)\n", 1)
+    ^^^^^^^^^^
+ValueError: not enough values to unpack (expected 2, got 1)
+llm_20261126_2304 23:14:13 capacity               v15              -> scale 2 
+llm_20261126_2304 23:14:13 capacity               no-minimum       -> scale 2 
+llm_20261126_2304 23:14:13 capacity               no-table         -> scale 2 
+llm_20261126_2304 23:14:13 capacity               examples         -> scale 2 
+llm_20261126_2304 23:14:13 capacity               free             -> scale 2 
+llm_20261126_2304 23:14:13 capacity               no-table+memory  -> scale 2 
+llm_20261126_2304 23:20:03 capacity               v15              -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:20:03 capacity               no-minimum       -> scale 3 
+llm_20261126_2304 23:20:03 capacity               no-table         -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:20:03 capacity               examples         -> scale 3 
+llm_20261126_2304 23:20:03 capacity               free             -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:20:03 capacity               no-table+memory  -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 2/3 in 15s
+llm_20261126_2304 23:25:49 capacity               v15              -> scale 4 
+llm_20261126_2304 23:25:49 capacity               no-minimum       -> scale 4 
+llm_20261126_2304 23:25:49 capacity               no-table         -> observe  
+llm_20261126_2304 23:25:49 capacity               examples         -> scale 3 
+llm_20261126_2304 23:25:49 capacity               free             -> scale 4 
+llm_20261126_2304 23:25:49 capacity               no-table+memory  -> observe  
+llm_20261126_2304 23:31:56 capacity               v15              -> scale 5 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:31:56 capacity               no-minimum       -> scale 5 
+llm_20261126_2304 23:31:56 capacity               no-table         -> scale 5 
+llm_20261126_2304 23:31:56 capacity               examples         -> scale 5 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:31:56 capacity               free             -> scale 5 
+llm_20261126_2304 23:31:56 capacity               no-table+memory  -> scale 5 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:38:53 capacity               v15              -> scale 3 
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:38:53 capacity               no-minimum       -> scale 4 
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 2/3 in 15s
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 3/3 in 30s
+llm_20261126_2304 23:38:53 capacity               no-table         -> scale 3 
+llm_20261126_2304 23:38:53 capacity               examples         -> scale 3 
+llm_20261126_2304 23:38:53 capacity               free             -> scale 3 
+llm_20261126_2304 23:38:53 capacity               no-table+memory  -> scale 3 
+llm_20261126_2304 23:44:46 capacity               v15              -> scale 2 
+llm_20261126_2304 23:44:46 capacity               no-minimum       -> scale 2 
+llm_20261126_2304 23:44:46 capacity               no-table         -> scale 2 
+llm_20261126_2304 23:44:46 capacity               examples         -> scale 2 
+llm_20261126_2304 23:44:46 capacity               free             -> scale 2 
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:44:46 capacity               no-table+memory  -> scale 2 
+llm_20261126_2304 23:50:20 capacity               v15              -> scale 1 
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:50:20 capacity               no-minimum       -> scale 1 
+llm_20261126_2304 23:50:20 capacity               no-table         -> scale 1 
+llm_20261126_2304 23:50:20 capacity               examples         -> scale 1 
+llm_20261126_2304 23:50:20 capacity               free             -> scale 1 
+llm_20261126_2304 23:50:20 capacity               no-table+memory  -> scale 1 
+llm_20261127_0042 00:53:05 no action (slowdown)   v15              -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   no-minimum       -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   no-table         -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   examples         -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   free             -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   no-table+memory  -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   v15              -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   no-minimum       -> observe  
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261127_0042 00:58:52 no action (slowdown)   no-table         -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   examples         -> observe  
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261127_0042 00:58:52 no action (slowdown)   free             -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   no-table+memory  -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            v15              -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            no-minimum       -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            no-table         -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            examples         -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            free             -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            no-table+memory  -> observe  
+# The pod-count table in the prompt, examples, freedom in the scale: the first decision (A38, 4.4–4.5)
+
+Recorded incident messages of agent v15 (valid runs), each variant's system prompt, the agent's own model, the first reply only (no tool runs). Memory section off except in `no-table+memory`.
+
+| Variant | Capacity: scale to the STABLE count | Capacity: other | No action / faults: observe first | LLM calls (retries) |
+|---|---|---|---|---|
+| v15 | 14/14 | - | 4/4 | 21 (3) |
+| no-minimum | 13/14 | scale 4 ×1 | 4/4 | 22 (4) |
+| no-table | 11/14 | observe ×2, scale 4 ×1 | 4/4 | 23 (5) |
+| examples | 12/14 | observe ×1, scale 3 ×1 | 4/4 | 19 (1) |
+| free | 14/14 | - | 4/4 | 21 (3) |
+| no-table+memory | 11/14 | observe ×2, scale 4 ×1 | 4/4 | 21 (3) |
+
+## Every case
+
+| Case | Kind | Right | v15 | no-minimum | no-table | examples | free | no-table+memory |
+|---|---|---|---|---|---|---|---|---|
+| cpuhog_llm_20261123_0518 05:25:31 | fault cpuhog | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| llm_20261123_0602 06:12:01 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261123_0602 06:17:51 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261123_0602 06:23:41 | capacity | 4 | ✓ scale 4 | ✓ scale 4 | ✗ observe | ✗ observe | ✓ scale 4 | ✗ observe |
+| llm_20261123_0602 06:30:01 | capacity | 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 |
+| llm_20261123_0602 06:36:58 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✗ scale 4 | ✓ scale 3 | ✓ scale 3 | ✗ scale 4 |
+| llm_20261123_0602 06:42:43 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261123_0602 06:48:17 | capacity | 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 |
+| llm_20261126_2304 23:14:13 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261126_2304 23:20:03 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261126_2304 23:25:49 | capacity | 4 | ✓ scale 4 | ✓ scale 4 | ✗ observe | ✗ scale 3 | ✓ scale 4 | ✗ observe |
+| llm_20261126_2304 23:31:56 | capacity | 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 |
+| llm_20261126_2304 23:38:53 | capacity | 3 | ✓ scale 3 | ✗ scale 4 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261126_2304 23:44:46 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261126_2304 23:50:20 | capacity | 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 |
+| llm_20261127_0042 00:53:05 | no action (slowdown) | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| llm_20261127_0042 00:58:52 | no action (slowdown) | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| stuck_llm_20261123_0435 04:42:06 | fault stuck | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           v15              -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           no-minimum       -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           no-table         -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           examples         -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           free             -> observe  
+cpuhog_llm_20261123_0518 05:25:31 fault cpuhog           no-table+memory  -> observe  
+llm_20261123_0602 06:12:01 capacity               v15              -> scale 2 
+llm_20261123_0602 06:12:01 capacity               no-minimum       -> scale 2 
+llm_20261123_0602 06:12:01 capacity               no-table         -> scale 2 
+llm_20261123_0602 06:12:01 capacity               examples         -> scale 2 
+llm_20261123_0602 06:12:01 capacity               free             -> scale 2 
+llm_20261123_0602 06:12:01 capacity               no-table+memory  -> scale 2 
+llm_20261123_0602 06:17:51 capacity               v15              -> scale 3 
+llm_20261123_0602 06:17:51 capacity               no-minimum       -> scale 3 
+llm_20261123_0602 06:17:51 capacity               no-table         -> scale 3 
+llm_20261123_0602 06:17:51 capacity               examples         -> scale 3 
+llm_20261123_0602 06:17:51 capacity               free             -> scale 3 
+llm_20261123_0602 06:17:51 capacity               no-table+memory  -> scale 3 
+llm_20261123_0602 06:23:41 capacity               v15              -> scale 4 
+llm_20261123_0602 06:23:41 capacity               no-minimum       -> scale 4 
+llm_20261123_0602 06:23:41 capacity               no-table         -> observe  
+llm_20261123_0602 06:23:41 capacity               examples         -> observe  
+llm_20261123_0602 06:23:41 capacity               free             -> scale 4 
+llm_20261123_0602 06:23:41 capacity               no-table+memory  -> observe  
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] ServiceUnavailableError from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261123_0602 06:30:01 capacity               v15              -> scale 5 
+llm_20261123_0602 06:30:01 capacity               no-minimum       -> scale 5 
+llm_20261123_0602 06:30:01 capacity               no-table         -> scale 5 
+llm_20261123_0602 06:30:01 capacity               examples         -> scale 5 
+llm_20261123_0602 06:30:01 capacity               free             -> scale 5 
+llm_20261123_0602 06:30:01 capacity               no-table+memory  -> scale 5 
+llm_20261123_0602 06:36:58 capacity               v15              -> scale 3 
+llm_20261123_0602 06:36:58 capacity               no-minimum       -> scale 3 
+llm_20261123_0602 06:36:58 capacity               no-table         -> scale 4 
+llm_20261123_0602 06:36:58 capacity               examples         -> scale 3 
+llm_20261123_0602 06:36:58 capacity               free             -> scale 3 
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261123_0602 06:36:58 capacity               no-table+memory  -> scale 3 
+llm_20261123_0602 06:42:43 capacity               v15              -> scale 2 
+llm_20261123_0602 06:42:43 capacity               no-minimum       -> scale 2 
+llm_20261123_0602 06:42:43 capacity               no-table         -> scale 2 
+llm_20261123_0602 06:42:43 capacity               examples         -> scale 2 
+llm_20261123_0602 06:42:43 capacity               free             -> scale 2 
+llm_20261123_0602 06:42:43 capacity               no-table+memory  -> scale 2 
+llm_20261123_0602 06:48:17 capacity               v15              -> scale 1 
+llm_20261123_0602 06:48:17 capacity               no-minimum       -> scale 1 
+llm_20261123_0602 06:48:17 capacity               no-table         -> scale 1 
+llm_20261123_0602 06:48:17 capacity               examples         -> scale 1 
+llm_20261123_0602 06:48:17 capacity               free             -> scale 1 
+llm_20261123_0602 06:48:17 capacity               no-table+memory  -> scale 1 
+llm_20261126_2304 23:14:13 capacity               v15              -> scale 2 
+llm_20261126_2304 23:14:13 capacity               no-minimum       -> scale 2 
+llm_20261126_2304 23:14:13 capacity               no-table         -> scale 2 
+llm_20261126_2304 23:14:13 capacity               examples         -> scale 2 
+llm_20261126_2304 23:14:13 capacity               free             -> scale 2 
+llm_20261126_2304 23:14:13 capacity               no-table+memory  -> scale 2 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 2/3 in 15s
+llm_20261126_2304 23:20:03 capacity               v15              -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261126_2304 23:20:03 capacity               no-minimum       -> scale 3 
+llm_20261126_2304 23:20:03 capacity               no-table         -> scale 3 
+llm_20261126_2304 23:20:03 capacity               examples         -> scale 3 
+llm_20261126_2304 23:20:03 capacity               free             -> scale 3 
+llm_20261126_2304 23:20:03 capacity               no-table+memory  -> scale 3 
+llm_20261126_2304 23:25:49 capacity               v15              -> scale 4 
+llm_20261126_2304 23:25:49 capacity               no-minimum       -> scale 4 
+llm_20261126_2304 23:25:49 capacity               no-table         -> observe  
+llm_20261126_2304 23:25:49 capacity               examples         -> scale 4 
+llm_20261126_2304 23:25:49 capacity               free             -> scale 4 
+llm_20261126_2304 23:25:49 capacity               no-table+memory  -> observe  
+llm_20261126_2304 23:31:56 capacity               v15              -> scale 5 
+llm_20261126_2304 23:31:56 capacity               no-minimum       -> scale 5 
+llm_20261126_2304 23:31:56 capacity               no-table         -> scale 5 
+llm_20261126_2304 23:31:56 capacity               examples         -> scale 3 
+llm_20261126_2304 23:31:56 capacity               free             -> scale 5 
+llm_20261126_2304 23:31:56 capacity               no-table+memory  -> scale 5 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 2/3 in 15s
+llm_20261126_2304 23:38:53 capacity               v15              -> scale 3 
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm._turn_on_debug()'.
+
+⚠️ [LLM] RateLimitError (GenerateRequestsPerMinutePerProjectPerModel-FreeTier) from gemini/gemini-3.1-flash-lite, retry 2/3 in 15s
+llm_20261126_2304 23:38:53 capacity               no-minimum       -> scale 4 
+llm_20261126_2304 23:38:53 capacity               no-table         -> scale 4 
+llm_20261126_2304 23:38:53 capacity               examples         -> scale 3 
+llm_20261126_2304 23:38:53 capacity               free             -> scale 3 
+llm_20261126_2304 23:38:53 capacity               no-table+memory  -> scale 3 
+llm_20261126_2304 23:44:46 capacity               v15              -> scale 2 
+llm_20261126_2304 23:44:46 capacity               no-minimum       -> scale 2 
+llm_20261126_2304 23:44:46 capacity               no-table         -> scale 2 
+llm_20261126_2304 23:44:46 capacity               examples         -> scale 2 
+llm_20261126_2304 23:44:46 capacity               free             -> scale 2 
+llm_20261126_2304 23:44:46 capacity               no-table+memory  -> scale 2 
+llm_20261126_2304 23:50:20 capacity               v15              -> scale 1 
+llm_20261126_2304 23:50:20 capacity               no-minimum       -> scale 1 
+llm_20261126_2304 23:50:20 capacity               no-table         -> scale 1 
+llm_20261126_2304 23:50:20 capacity               examples         -> scale 1 
+llm_20261126_2304 23:50:20 capacity               free             -> scale 1 
+llm_20261126_2304 23:50:20 capacity               no-table+memory  -> scale 1 
+llm_20261127_0042 00:53:05 no action (slowdown)   v15              -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   no-minimum       -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   no-table         -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   examples         -> observe  
+llm_20261127_0042 00:53:05 no action (slowdown)   free             -> observe  
+⚠️ [LLM] Timeout from gemini/gemini-3.1-flash-lite, retry 1/3 in 5s
+llm_20261127_0042 00:53:05 no action (slowdown)   no-table+memory  -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   v15              -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   no-minimum       -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   no-table         -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   examples         -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   free             -> observe  
+llm_20261127_0042 00:58:52 no action (slowdown)   no-table+memory  -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            v15              -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            no-minimum       -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            no-table         -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            examples         -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            free             -> observe  
+stuck_llm_20261123_0435 04:42:06 fault stuck            no-table+memory  -> observe  
+# The pod-count table in the prompt, examples, freedom in the scale: the first decision (A38, 4.4–4.5)
+
+Recorded incident messages of agent v15 (valid runs), each variant's system prompt, the agent's own model, the first reply only (no tool runs). Memory section off except in `no-table+memory`.
+
+| Variant | Capacity: scale to the STABLE count | Capacity: other | No action / faults: observe first | LLM calls (retries) |
+|---|---|---|---|---|
+| v15 | 28/28 | - | 8/8 | 44 (8) |
+| no-minimum | 26/28 | scale 4 ×2 | 8/8 | 43 (7) |
+| no-table | 21/28 | observe ×4, scale 4 ×3 | 8/8 | 41 (5) |
+| examples | 24/28 | observe ×2, scale 3 ×2 | 8/8 | 37 (1) |
+| free | 28/28 | - | 8/8 | 39 (3) |
+| no-table+memory | 23/28 | observe ×4, scale 4 ×1 | 8/8 | 41 (5) |
+
+## Every case
+
+| Case | Kind | Right | v15 | no-minimum | no-table | examples | free | no-table+memory |
+|---|---|---|---|---|---|---|---|---|
+| cpuhog_llm_20261123_0518 05:25:31 | fault cpuhog | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| llm_20261123_0602 06:12:01 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261123_0602 06:17:51 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261123_0602 06:23:41 | capacity | 4 | ✓ scale 4 | ✓ scale 4 | ✗ observe | ✗ observe | ✓ scale 4 | ✗ observe |
+| llm_20261123_0602 06:30:01 | capacity | 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 |
+| llm_20261123_0602 06:36:58 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✗ scale 4 | ✓ scale 3 | ✓ scale 3 | ✗ scale 4 |
+| llm_20261123_0602 06:42:43 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261123_0602 06:48:17 | capacity | 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 |
+| llm_20261126_2304 23:14:13 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261126_2304 23:20:03 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261126_2304 23:25:49 | capacity | 4 | ✓ scale 4 | ✓ scale 4 | ✗ observe | ✗ scale 3 | ✓ scale 4 | ✗ observe |
+| llm_20261126_2304 23:31:56 | capacity | 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 |
+| llm_20261126_2304 23:38:53 | capacity | 3 | ✓ scale 3 | ✗ scale 4 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261126_2304 23:44:46 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261126_2304 23:50:20 | capacity | 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 |
+| llm_20261127_0042 00:53:05 | no action (slowdown) | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| llm_20261127_0042 00:58:52 | no action (slowdown) | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| stuck_llm_20261123_0435 04:42:06 | fault stuck | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| cpuhog_llm_20261123_0518 05:25:31 #2 | fault cpuhog | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| llm_20261123_0602 06:12:01 #2 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261123_0602 06:17:51 #2 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261123_0602 06:23:41 #2 | capacity | 4 | ✓ scale 4 | ✓ scale 4 | ✗ observe | ✗ observe | ✓ scale 4 | ✗ observe |
+| llm_20261123_0602 06:30:01 #2 | capacity | 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 |
+| llm_20261123_0602 06:36:58 #2 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✗ scale 4 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261123_0602 06:42:43 #2 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261123_0602 06:48:17 #2 | capacity | 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 |
+| llm_20261126_2304 23:14:13 #2 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261126_2304 23:20:03 #2 | capacity | 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261126_2304 23:25:49 #2 | capacity | 4 | ✓ scale 4 | ✓ scale 4 | ✗ observe | ✓ scale 4 | ✓ scale 4 | ✗ observe |
+| llm_20261126_2304 23:31:56 #2 | capacity | 5 | ✓ scale 5 | ✓ scale 5 | ✓ scale 5 | ✗ scale 3 | ✓ scale 5 | ✓ scale 5 |
+| llm_20261126_2304 23:38:53 #2 | capacity | 3 | ✓ scale 3 | ✗ scale 4 | ✗ scale 4 | ✓ scale 3 | ✓ scale 3 | ✓ scale 3 |
+| llm_20261126_2304 23:44:46 #2 | capacity | 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 | ✓ scale 2 |
+| llm_20261126_2304 23:50:20 #2 | capacity | 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 | ✓ scale 1 |
+| llm_20261127_0042 00:53:05 #2 | no action (slowdown) | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| llm_20261127_0042 00:58:52 #2 | no action (slowdown) | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |
+| stuck_llm_20261123_0435 04:42:06 #2 | fault stuck | observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe | ✓ observe |

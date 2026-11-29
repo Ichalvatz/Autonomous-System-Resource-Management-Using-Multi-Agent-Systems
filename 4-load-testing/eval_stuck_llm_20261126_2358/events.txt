@@ -1,0 +1,52 @@
+56m         Normal    Scheduled           pod/aiops-backend-deployment-5bb68ddbb-z2n55     Successfully assigned default/aiops-backend-deployment-5bb68ddbb-z2n55 to aiops-cluster-control-plane
+56m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-5bb68ddbb from 2 to 3
+56m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-5bb68ddbb    Created pod: aiops-backend-deployment-5bb68ddbb-z2n55
+56m         Normal    Started             pod/aiops-backend-deployment-5bb68ddbb-z2n55     Container started
+56m         Normal    Created             pod/aiops-backend-deployment-5bb68ddbb-z2n55     Container created
+56m         Normal    Pulled              pod/aiops-backend-deployment-5bb68ddbb-z2n55     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+50m         Normal    Created             pod/aiops-backend-deployment-5bb68ddbb-k6drr     Container created
+50m         Normal    Pulled              pod/aiops-backend-deployment-5bb68ddbb-k6drr     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+50m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-5bb68ddbb from 3 to 4
+50m         Normal    Started             pod/aiops-backend-deployment-5bb68ddbb-k6drr     Container started
+50m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-5bb68ddbb    Created pod: aiops-backend-deployment-5bb68ddbb-k6drr
+50m         Normal    Scheduled           pod/aiops-backend-deployment-5bb68ddbb-k6drr     Successfully assigned default/aiops-backend-deployment-5bb68ddbb-k6drr to aiops-cluster-control-plane
+44m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-5bb68ddbb from 4 to 5
+44m         Normal    Started             pod/aiops-backend-deployment-5bb68ddbb-qgtdd     Container started
+44m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-5bb68ddbb    Created pod: aiops-backend-deployment-5bb68ddbb-qgtdd
+44m         Normal    Created             pod/aiops-backend-deployment-5bb68ddbb-qgtdd     Container created
+44m         Normal    Pulled              pod/aiops-backend-deployment-5bb68ddbb-qgtdd     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+44m         Normal    Scheduled           pod/aiops-backend-deployment-5bb68ddbb-qgtdd     Successfully assigned default/aiops-backend-deployment-5bb68ddbb-qgtdd to aiops-cluster-control-plane
+37m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5bb68ddbb from 5 to 3
+37m         Normal    Killing             pod/aiops-backend-deployment-5bb68ddbb-k6drr     Stopping container aiops-backend-container
+37m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5bb68ddbb    Deleted pod: aiops-backend-deployment-5bb68ddbb-qgtdd
+37m         Normal    Killing             pod/aiops-backend-deployment-5bb68ddbb-qgtdd     Stopping container aiops-backend-container
+37m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5bb68ddbb    Deleted pod: aiops-backend-deployment-5bb68ddbb-k6drr
+37m         Warning   Unhealthy           pod/aiops-backend-deployment-5bb68ddbb-qgtdd     Readiness probe failed: Get "http://10.244.0.78:3001/ready": dial tcp 10.244.0.78:3001: connect: connection refused
+37m         Warning   Unhealthy           pod/aiops-backend-deployment-5bb68ddbb-k6drr     Readiness probe failed: Get "http://10.244.0.77:3001/ready": dial tcp 10.244.0.77:3001: connect: connection refused
+31m         Normal    Killing             pod/aiops-backend-deployment-5bb68ddbb-pcxzk     Stopping container aiops-backend-container
+31m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5bb68ddbb from 3 to 2
+31m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5bb68ddbb    Deleted pod: aiops-backend-deployment-5bb68ddbb-pcxzk
+31m         Warning   Unhealthy           pod/aiops-backend-deployment-5bb68ddbb-pcxzk     Readiness probe failed: Get "http://10.244.0.75:3001/ready": dial tcp 10.244.0.75:3001: connect: connection refused
+26m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5bb68ddbb    Deleted pod: aiops-backend-deployment-5bb68ddbb-z2n55
+26m         Normal    Killing             pod/aiops-backend-deployment-5bb68ddbb-z2n55     Stopping container aiops-backend-container
+26m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5bb68ddbb from 2 to 1
+25m         Warning   Unhealthy           pod/aiops-backend-deployment-5bb68ddbb-z2n55     Readiness probe failed: Get "http://10.244.0.76:3001/ready": dial tcp 10.244.0.76:3001: connect: connection refused
+18m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-54b894db4b   Created pod: aiops-backend-deployment-54b894db4b-k4h8h
+18m         Normal    Started             pod/aiops-backend-deployment-54b894db4b-k4h8h    Container started
+18m         Normal    Created             pod/aiops-backend-deployment-54b894db4b-k4h8h    Container created
+18m         Normal    Scheduled           pod/aiops-backend-deployment-54b894db4b-k4h8h    Successfully assigned default/aiops-backend-deployment-54b894db4b-k4h8h to aiops-cluster-control-plane
+18m         Normal    Pulled              pod/aiops-backend-deployment-54b894db4b-k4h8h    Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+18m         Normal    Killing             pod/aiops-backend-deployment-5bb68ddbb-cczt6     Stopping container aiops-backend-container
+18m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5bb68ddbb    Deleted pod: aiops-backend-deployment-5bb68ddbb-cczt6
+17m         Warning   Unhealthy           pod/aiops-backend-deployment-5bb68ddbb-cczt6     Readiness probe failed: Get "http://10.244.0.74:3001/ready": dial tcp 10.244.0.74:3001: connect: connection refused
+11m         Normal    Scheduled           pod/aiops-backend-deployment-755bbff74-f6vd8     Successfully assigned default/aiops-backend-deployment-755bbff74-f6vd8 to aiops-cluster-control-plane
+11m         Normal    Started             pod/aiops-backend-deployment-755bbff74-f6vd8     Container started
+11m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-755bbff74    Created pod: aiops-backend-deployment-755bbff74-f6vd8
+11m         Normal    Created             pod/aiops-backend-deployment-755bbff74-f6vd8     Container created
+11m         Normal    Pulled              pod/aiops-backend-deployment-755bbff74-f6vd8     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+11m         Warning   Unhealthy           pod/aiops-backend-deployment-755bbff74-f6vd8     Readiness probe failed: Get "http://10.244.0.80:3001/ready": dial tcp 10.244.0.80:3001: connect: connection refused
+11m         Warning   Unhealthy           pod/aiops-backend-deployment-54b894db4b-k4h8h    Readiness probe failed: HTTP probe failed with statuscode: 503
+11m         Normal    Killing             pod/aiops-backend-deployment-54b894db4b-k4h8h    Stopping container aiops-backend-container
+11m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              (combined from similar events): Scaled down replica set aiops-backend-deployment-54b894db4b from 1 to 0
+11m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-54b894db4b   Deleted pod: aiops-backend-deployment-54b894db4b-k4h8h
+10m         Warning   Unhealthy           pod/aiops-backend-deployment-54b894db4b-k4h8h    Readiness probe failed: Get "http://10.244.0.79:3001/ready": dial tcp 10.244.0.79:3001: connect: connection refused

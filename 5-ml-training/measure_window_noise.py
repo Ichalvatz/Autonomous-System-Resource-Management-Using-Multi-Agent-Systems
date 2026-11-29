@@ -18,6 +18,8 @@ Prometheus keeps 10 days, so every reading used is kept in window_noise_readings
 Run it again after retraining the model: the score is the model's.
 
 Usage (repo root):  .venv/bin/python3 5-ml-training/measure_window_noise.py   -> 5-ml-training/window_noise.json
+          .venv/bin/python3 5-ml-training/measure_window_noise.py --model <dir>/health_model.pkl   -> <dir>/window_noise.json
+          (another bundle, e.g. a candidate of the training-data study, A37; the readings come from the same cache)
 """
 import glob
 import json
@@ -57,7 +59,12 @@ def runs():
 
 
 def main():
-    bundle = hm.load(os.path.join(HERE, "health_model.pkl"), window_noise=False)
+    global OUT
+    model = os.path.join(HERE, "health_model.pkl")
+    if "--model" in sys.argv:
+        model = os.path.abspath(sys.argv[sys.argv.index("--model") + 1])
+        OUT = os.path.join(os.path.dirname(model), "window_noise.json")
+    bundle = hm.load(model, window_noise=False)
     cache = json.load(open(READINGS)) if os.path.exists(READINGS) else {}
     step = {t: [] for t in OFFSETS[1:]}
     span = {t: [] for t in OFFSETS[SPAN_READINGS:]}

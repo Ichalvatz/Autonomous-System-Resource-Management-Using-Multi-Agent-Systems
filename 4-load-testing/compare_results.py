@@ -17,6 +17,7 @@ the smoke runs before a campaign ran earlier code and are left out. Without one,
 """
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from itertools import combinations
@@ -76,6 +77,17 @@ FAULTS = [
      "A never-ending job blocks the event loop 600 ms at a time: it looks like CPU overload at a fraction of the "
      "capacity; only a restart stops it. Measured at the ingress, the queueing behind the blocked loop is visible."),
 ]
+
+
+def baseline_needs():
+    """The pod counts the normal load needs, as k6/baseline.js states them (make_profiles.py writes the line):
+    v15 1 -> 2 -> 3 -> 4 -> 5 -> 3 -> 2 -> 1; v14 1 -> 2 -> 3 -> 2 -> 1. Until 2026-11-26 the heading was fixed
+    text (v14's path), so the comparison of the v15 round (campaign-v15-2026-11-23) shows v14's path in its heading."""
+    try:
+        text = open(os.path.join(HERE, "k6", "baseline.js")).read()
+        return re.search(r"the load needs ([\d >-]+?) pods", text).group(1)
+    except (OSError, AttributeError):
+        return "?"
 
 
 def table(df, columns):
@@ -214,7 +226,7 @@ def main():
           + (f" from the runs of campaign `{tag}` only" if tag else " from every valid run") + ". Both strategies "
           "on the same deployment with the same readiness and liveness probes. Lower is better except correct "
           "provisioning.", "",
-          "# Normal load (k6/baseline.js: 1 -> 2 -> 3 -> 2 -> 1 pods needed)", "", f"{len(df)} runs from `results_nfr.csv`.",
+          f"# Normal load (k6/baseline.js: {baseline_needs()} pods needed)", "", f"{len(df)} runs from `results_nfr.csv`.",
           "", table(df, COLUMNS), ""]
     frames = []
     for name, heading, explanation in FAULTS:

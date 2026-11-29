@@ -1,0 +1,51 @@
+50m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-bf795946b from 0 to 1
+50m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-bf795946b    Created pod: aiops-backend-deployment-bf795946b-ptx68
+50m         Normal    Created             pod/aiops-backend-deployment-bf795946b-ptx68     Container created
+50m         Normal    Pulled              pod/aiops-backend-deployment-bf795946b-ptx68     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+50m         Normal    Scheduled           pod/aiops-backend-deployment-bf795946b-ptx68     Successfully assigned default/aiops-backend-deployment-bf795946b-ptx68 to aiops-cluster-control-plane
+50m         Normal    Started             pod/aiops-backend-deployment-bf795946b-ptx68     Container started
+50m         Warning   Unhealthy           pod/aiops-backend-deployment-bf795946b-ptx68     Readiness probe failed: Get "http://10.244.0.176:3001/ready": dial tcp 10.244.0.176:3001: connect: connection refused
+50m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-64b59d89d7 from 1 to 0
+50m         Normal    Killing             pod/aiops-backend-deployment-64b59d89d7-trww9    Stopping container aiops-backend-container
+50m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-64b59d89d7   Deleted pod: aiops-backend-deployment-64b59d89d7-trww9
+49m         Warning   Unhealthy           pod/aiops-backend-deployment-64b59d89d7-trww9    Readiness probe failed: Get "http://10.244.0.171:3001/ready": dial tcp 10.244.0.171:3001: connect: connection refused
+40m         Normal    Pulled              pod/aiops-backend-deployment-bf795946b-vc67v     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+40m         Normal    Scheduled           pod/aiops-backend-deployment-bf795946b-vc67v     Successfully assigned default/aiops-backend-deployment-bf795946b-vc67v to aiops-cluster-control-plane
+40m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-bf795946b from 1 to 2
+40m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-bf795946b    Created pod: aiops-backend-deployment-bf795946b-vc67v
+40m         Normal    Started             pod/aiops-backend-deployment-bf795946b-vc67v     Container started
+40m         Normal    Created             pod/aiops-backend-deployment-bf795946b-vc67v     Container created
+34m         Normal    Scheduled           pod/aiops-backend-deployment-bf795946b-chpz7     Successfully assigned default/aiops-backend-deployment-bf795946b-chpz7 to aiops-cluster-control-plane
+34m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-bf795946b from 2 to 3
+34m         Normal    Started             pod/aiops-backend-deployment-bf795946b-chpz7     Container started
+34m         Normal    Pulled              pod/aiops-backend-deployment-bf795946b-chpz7     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+34m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-bf795946b    Created pod: aiops-backend-deployment-bf795946b-chpz7
+34m         Normal    Created             pod/aiops-backend-deployment-bf795946b-chpz7     Container created
+27m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-bf795946b from 3 to 4
+27m         Normal    Scheduled           pod/aiops-backend-deployment-bf795946b-8pdjr     Successfully assigned default/aiops-backend-deployment-bf795946b-8pdjr to aiops-cluster-control-plane
+27m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-bf795946b    Created pod: aiops-backend-deployment-bf795946b-8pdjr
+27m         Normal    Started             pod/aiops-backend-deployment-bf795946b-8pdjr     Container started
+27m         Normal    Created             pod/aiops-backend-deployment-bf795946b-8pdjr     Container created
+27m         Normal    Pulled              pod/aiops-backend-deployment-bf795946b-8pdjr     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+21m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-bf795946b    Created pod: aiops-backend-deployment-bf795946b-x48dd
+21m         Normal    Started             pod/aiops-backend-deployment-bf795946b-x48dd     Container started
+21m         Normal    Created             pod/aiops-backend-deployment-bf795946b-x48dd     Container created
+21m         Normal    Pulled              pod/aiops-backend-deployment-bf795946b-x48dd     Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+21m         Normal    Scheduled           pod/aiops-backend-deployment-bf795946b-x48dd     Successfully assigned default/aiops-backend-deployment-bf795946b-x48dd to aiops-cluster-control-plane
+21m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled up replica set aiops-backend-deployment-bf795946b from 4 to 5
+17m         Normal    Killing             pod/aiops-backend-deployment-bf795946b-x48dd     Stopping container aiops-backend-container
+17m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-bf795946b from 5 to 4
+17m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-bf795946b    Deleted pod: aiops-backend-deployment-bf795946b-x48dd
+16m         Warning   Unhealthy           pod/aiops-backend-deployment-bf795946b-x48dd     Readiness probe failed: Get "http://10.244.0.180:3001/ready": dial tcp 10.244.0.180:3001: connect: connection refused
+15m         Normal    Killing             pod/aiops-backend-deployment-bf795946b-8pdjr     Stopping container aiops-backend-container
+15m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-bf795946b    Deleted pod: aiops-backend-deployment-bf795946b-8pdjr
+15m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-bf795946b from 4 to 3
+15m         Warning   Unhealthy           pod/aiops-backend-deployment-bf795946b-8pdjr     Readiness probe failed: Get "http://10.244.0.179:3001/ready": dial tcp 10.244.0.179:3001: connect: connection refused
+10m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-bf795946b    Deleted pod: aiops-backend-deployment-bf795946b-vc67v
+10m         Normal    Killing             pod/aiops-backend-deployment-bf795946b-vc67v     Stopping container aiops-backend-container
+10m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-bf795946b from 3 to 2
+10m         Warning   Unhealthy           pod/aiops-backend-deployment-bf795946b-vc67v     Readiness probe failed: Get "http://10.244.0.177:3001/ready": dial tcp 10.244.0.177:3001: connect: connection refused
+3m45s       Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-bf795946b    Deleted pod: aiops-backend-deployment-bf795946b-chpz7
+3m45s       Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              (combined from similar events): Scaled down replica set aiops-backend-deployment-bf795946b from 2 to 1
+3m45s       Normal    Killing             pod/aiops-backend-deployment-bf795946b-chpz7     Stopping container aiops-backend-container
+3m19s       Warning   Unhealthy           pod/aiops-backend-deployment-bf795946b-chpz7     Readiness probe failed: Get "http://10.244.0.178:3001/ready": dial tcp 10.244.0.178:3001: connect: connection refused

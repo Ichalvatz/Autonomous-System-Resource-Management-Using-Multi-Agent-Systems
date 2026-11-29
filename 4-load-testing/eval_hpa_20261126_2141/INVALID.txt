@@ -1,0 +1,5 @@
+Excluded from the results (2026-11-27 01:38): the laptop ran on battery for part of this run (pmset log: battery
+22:29:03-23:04:13, charger unplugged, i.e. the last 3.3 min of the scored window 21:44:17-22:32:18, the final 1-pod hold;
+power.log: 7 BATTERY samples). The protocol requires AC power for every run. The run's 30 s NFR violation (21:51:27-21:51:47, 2 pods at 61-68 rps) came 38 min before the battery, but it is excluded anyway, as eval_llm_20261108_1822 was, and
+repeated after the campaign (archive/campaign_followup_2026-11-26.sh). Label in results_nfr.csv: hpa-INVALID.
+The campaign itself waited for AC before the next run (22:41:20-23:04:21).

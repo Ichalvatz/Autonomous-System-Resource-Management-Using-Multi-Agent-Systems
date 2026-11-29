@@ -1,0 +1,1142 @@
+[11:27:38] scenario=stuck strategy=hpa: reset to 1 replica(s)
+[11:27:38] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[11:27:51] rollout history reset: 1 ReplicaSet(s) left
+[11:27:53] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[11:29:58] k6 stuck.js started
+[11:45:59] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 11:29:58
+                         end: 2026-11-26 11:45:59
+                duration_min: 16.0
+             nfr_violation_s: 710
+             slo_violation_s: 60
+                     error_s: 710
+                  errors_pct: 74.5
+                    p95_mean: 0.326
+                     p95_p99: 4.598
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 710
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.076
+               k6_failed_pct: 75.02
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_hpa_20261126_1127
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 710
+    max_replicas_after_fault: 1
+[11:46:20] done
+[11:49:38] scenario=stuck strategy=llm: reset to 1 replica(s)
+[11:49:38] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[11:49:51] rollout history reset: 1 ReplicaSet(s) left
+[11:49:53] k6 token pool ready
+[11:51:58] k6 stuck.js started
+[12:07:58] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 11:51:58
+                         end: 2026-11-26 12:07:58
+                duration_min: 16.0
+             nfr_violation_s: 110
+             slo_violation_s: 60
+                     error_s: 110
+                  errors_pct: 6.6
+                    p95_mean: 0.385
+                     p95_p99: 4.601
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 50
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.133
+               k6_failed_pct: 6.46
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 34.2
+               agent_actions: 11:56 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_llm_20261126_1149
+                fault_at_min: 4.0
+                  recovery_s: 120
+ nfr_violation_after_fault_s: 110
+    max_replicas_after_fault: 1
+[12:08:19] done
+[12:11:22] scenario=cpuhog strategy=hpa: reset to 1 replica(s)
+[12:11:22] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[12:11:30] rollout history reset: 1 ReplicaSet(s) left
+[12:11:32] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[12:13:37] k6 cpuhog.js started
+[12:29:38] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 12:13:37
+                         end: 2026-11-26 12:29:38
+                duration_min: 16.0
+             nfr_violation_s: 720
+             slo_violation_s: 720
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.576
+                     p95_p99: 1.273
+             replica_minutes: 27.7
+                under_prov_s: 0
+                 over_prov_s: 690
+            correct_prov_pct: 28.1
+               scale_actions: 1
+             replica_changes: 04:40 1->2
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.624
+               k6_failed_pct: 0.01
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_hpa_20261126_1211
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 720
+    max_replicas_after_fault: 2
+[12:29:59] done
+[12:33:34] scenario=baseline strategy=hpa: reset to 1 replica(s)
+[12:33:34] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[12:33:46] rollout history reset: 1 ReplicaSet(s) left
+[12:33:48] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[12:35:53] k6 baseline.js started
+[13:23:53] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 12:35:53
+                         end: 2026-11-26 13:23:53
+                duration_min: 48.0
+             nfr_violation_s: 0
+             slo_violation_s: 0
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.142
+                     p95_p99: 0.236
+             replica_minutes: 136.2
+                under_prov_s: 0
+                 over_prov_s: 710
+            correct_prov_pct: 75.1
+               scale_actions: 8
+             replica_changes: 06:50 1->2, 12:50 2->3, 18:00 3->4, 24:50 4->5, 32:00 5->4, 34:00 4->3, 39:30 3->2, 45:00 2->1
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340164
+                    k6_p95_s: 0.161
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_hpa_20261126_1233
+[13:24:14] done
+[13:27:38] scenario=stuck strategy=hpa: reset to 1 replica(s)
+[13:27:38] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[13:27:50] rollout history reset: 1 ReplicaSet(s) left
+[13:27:52] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[13:29:57] k6 stuck.js started
+[13:45:57] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 13:29:57
+                         end: 2026-11-26 13:45:57
+                duration_min: 16.0
+             nfr_violation_s: 720
+             slo_violation_s: 60
+                     error_s: 720
+                  errors_pct: 74.36
+                    p95_mean: 0.324
+                     p95_p99: 4.606
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 710
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.079
+               k6_failed_pct: 74.99
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_hpa_20261126_1327
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 720
+    max_replicas_after_fault: 1
+[13:46:18] done
+[13:50:07] scenario=cpuhog strategy=hpa: reset to 1 replica(s)
+[13:50:07] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[13:50:19] rollout history reset: 1 ReplicaSet(s) left
+[13:50:21] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[13:52:26] k6 cpuhog.js started
+[14:08:27] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 13:52:26
+                         end: 2026-11-26 14:08:27
+                duration_min: 16.0
+             nfr_violation_s: 720
+             slo_violation_s: 720
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.606
+                     p95_p99: 1.445
+             replica_minutes: 27.5
+                under_prov_s: 0
+                 over_prov_s: 680
+            correct_prov_pct: 29.2
+               scale_actions: 1
+             replica_changes: 04:50 1->2
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.702
+               k6_failed_pct: 0.05
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_hpa_20261126_1350
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 720
+    max_replicas_after_fault: 2
+[14:08:47] done
+[14:12:08] scenario=cpuhog strategy=llm: reset to 1 replica(s)
+[14:12:08] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[14:12:20] rollout history reset: 1 ReplicaSet(s) left
+[14:12:22] k6 token pool ready
+[14:14:27] k6 cpuhog.js started
+[14:30:27] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 14:14:27
+                         end: 2026-11-26 14:30:27
+                duration_min: 16.0
+             nfr_violation_s: 90
+             slo_violation_s: 90
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.214
+                     p95_p99: 1.353
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.228
+               k6_failed_pct: 0.03
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 20.5
+               agent_actions: 14:18 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_llm_20261126_1412
+                fault_at_min: 4.0
+                  recovery_s: 100
+ nfr_violation_after_fault_s: 90
+    max_replicas_after_fault: 1
+[14:30:48] done
+[14:33:52] scenario=baseline strategy=hpa: reset to 1 replica(s)
+[14:33:52] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[14:34:04] rollout history reset: 1 ReplicaSet(s) left
+[14:34:06] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[14:36:11] k6 baseline.js started
+[15:24:12] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 14:36:11
+                         end: 2026-11-26 15:24:12
+                duration_min: 48.0
+             nfr_violation_s: 30
+             slo_violation_s: 30
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.173
+                     p95_p99: 0.331
+             replica_minutes: 139.2
+                under_prov_s: 20
+                 over_prov_s: 870
+            correct_prov_pct: 68.9
+               scale_actions: 8
+             replica_changes: 07:30 1->2, 13:00 2->3, 18:30 3->4, 24:30 4->5, 32:40 5->4, 36:30 4->3, 39:40 3->2, 45:40 2->1
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 30
+                 k6_requests: 340163
+                    k6_p95_s: 0.212
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_hpa_20261126_1433
+[15:24:32] done
+[15:27:52] scenario=baseline strategy=llm: reset to 1 replica(s)
+[15:27:52] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v15
+[15:27:59] rollout history reset: 1 ReplicaSet(s) left
+[15:28:01] k6 token pool ready
+[15:30:07] k6 baseline.js started
+[16:18:07] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 15:30:07
+                         end: 2026-11-26 16:18:07
+                duration_min: 48.0
+             nfr_violation_s: 30
+             slo_violation_s: 30
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.154
+                     p95_p99: 0.345
+             replica_minutes: 133.3
+                under_prov_s: 80
+                 over_prov_s: 470
+            correct_prov_pct: 80.8
+               scale_actions: 7
+             replica_changes: 07:30 1->2, 13:20 2->3, 19:10 3->4, 25:50 4->5, 34:20 5->3, 38:40 3->2, 43:40 2->1
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 30
+                 k6_requests: 340163
+                    k6_p95_s: 0.18
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 7
+                      stable: 7
+                     rewakes: 0
+                   llm_calls: 19
+                agent_s_mean: 34.4
+               agent_actions: 15:37 scale 1->2 (STABLE); 15:43 scale 2->3 (STABLE); 15:49 scale 3->4 (STABLE); 15:55 scale 4->5 (STABLE); 16:02 scale 5->3 (STABLE); 16:08 scale 3->2 (STABLE); 16:13 scale 2->1 (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_llm_20261126_1527
+[16:18:28] done
+[16:21:32] scenario=stuck strategy=hpa: reset to 1 replica(s)
+[16:21:32] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[16:21:44] rollout history reset: 1 ReplicaSet(s) left
+[16:21:46] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[16:23:51] k6 stuck.js started
+[16:39:52] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 16:23:51
+                         end: 2026-11-26 16:39:52
+                duration_min: 16.0
+             nfr_violation_s: 710
+             slo_violation_s: 60
+                     error_s: 710
+                  errors_pct: 74.23
+                    p95_mean: 0.324
+                     p95_p99: 4.603
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 700
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.077
+               k6_failed_pct: 74.99
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_hpa_20261126_1621
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 710
+    max_replicas_after_fault: 1
+[16:40:12] done
+[16:43:30] scenario=stuck strategy=llm: reset to 1 replica(s)
+[16:43:30] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[16:43:38] rollout history reset: 1 ReplicaSet(s) left
+[16:43:40] k6 token pool ready
+[16:45:45] k6 stuck.js started
+[17:01:46] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 16:45:45
+                         end: 2026-11-26 17:01:46
+                duration_min: 16.0
+             nfr_violation_s: 80
+             slo_violation_s: 60
+                     error_s: 80
+                  errors_pct: 4.04
+                    p95_mean: 0.394
+                     p95_p99: 4.612
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 20
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.133
+               k6_failed_pct: 3.96
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 4.9
+               agent_actions: 16:50 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_llm_20261126_1643
+                fault_at_min: 4.0
+                  recovery_s: 90
+ nfr_violation_after_fault_s: 80
+    max_replicas_after_fault: 1
+[17:02:07] done
+[17:05:10] scenario=cpuhog strategy=hpa: reset to 1 replica(s)
+[17:05:10] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[17:05:22] rollout history reset: 1 ReplicaSet(s) left
+[17:05:24] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[17:07:30] k6 cpuhog.js started
+[17:23:31] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 17:07:30
+                         end: 2026-11-26 17:23:31
+                duration_min: 16.0
+             nfr_violation_s: 710
+             slo_violation_s: 710
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.595
+                     p95_p99: 1.431
+             replica_minutes: 27.7
+                under_prov_s: 0
+                 over_prov_s: 690
+            correct_prov_pct: 28.1
+               scale_actions: 1
+             replica_changes: 04:40 1->2
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.663
+               k6_failed_pct: 0.04
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_hpa_20261126_1705
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 710
+    max_replicas_after_fault: 2
+[17:23:51] done
+[17:27:15] scenario=cpuhog strategy=llm: reset to 1 replica(s)
+[17:27:15] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[17:27:23] rollout history reset: 1 ReplicaSet(s) left
+[17:27:25] k6 token pool ready
+[17:29:30] k6 cpuhog.js started
+[17:45:30] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 17:29:30
+                         end: 2026-11-26 17:45:30
+                duration_min: 16.0
+             nfr_violation_s: 120
+             slo_violation_s: 120
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.262
+                     p95_p99: 1.467
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.476
+               k6_failed_pct: 0.02
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 32.4
+               agent_actions: 17:34 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_llm_20261126_1727
+                fault_at_min: 4.0
+                  recovery_s: 140
+ nfr_violation_after_fault_s: 120
+    max_replicas_after_fault: 1
+[17:45:51] done
+[17:48:55] scenario=baseline strategy=hpa: reset to 1 replica(s)
+[17:48:55] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[17:49:03] rollout history reset: 1 ReplicaSet(s) left
+[17:49:05] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[17:51:10] k6 baseline.js started
+[18:39:11] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 17:51:10
+                         end: 2026-11-26 18:39:11
+                duration_min: 48.0
+             nfr_violation_s: 0
+             slo_violation_s: 0
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.145
+                     p95_p99: 0.288
+             replica_minutes: 138.0
+                under_prov_s: 0
+                 over_prov_s: 770
+            correct_prov_pct: 73.1
+               scale_actions: 8
+             replica_changes: 06:50 1->2, 12:40 2->3, 18:40 3->4, 25:10 4->5, 32:30 5->4, 35:40 4->3, 39:30 3->2, 45:30 2->1
+                   unready_s: 20
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340163
+                    k6_p95_s: 0.165
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_hpa_20261126_1748
+[18:39:31] done
+[18:42:49] scenario=baseline strategy=llm: reset to 1 replica(s)
+[18:42:49] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v15
+[18:43:01] rollout history reset: 1 ReplicaSet(s) left
+[18:43:04] k6 token pool ready
+[18:45:09] k6 baseline.js started
+[19:33:09] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 18:45:09
+                         end: 2026-11-26 19:33:09
+                duration_min: 48.0
+             nfr_violation_s: 830
+             slo_violation_s: 830
+                     error_s: 160
+                  errors_pct: 1.54
+                    p95_mean: 1.288
+                     p95_p99: 10.0
+             replica_minutes: 129.8
+                under_prov_s: 90
+                 over_prov_s: 480
+            correct_prov_pct: 80.1
+               scale_actions: 7
+             replica_changes: 07:40 1->2, 13:30 2->3, 19:30 3->4, 25:00 4->5, 32:30 5->3, 38:30 3->2, 43:50 2->1
+                   unready_s: 320
+           liveness_restarts: 11
+                on_battery_s: 1170
+                 k6_requests: 337354
+                    k6_p95_s: 9.029
+               k6_failed_pct: 1.74
+                  k6_dropped: 2809
+                   incidents: 13
+                      stable: 6
+                     rewakes: 2
+                   llm_calls: 35
+                agent_s_mean: 28.5
+               agent_actions: 18:52 scale 1->2 (STABLE); 18:55 none; 18:58 scale 2->3 (STABLE); 19:02 none; 19:03 scale 3->4 (STABLE); 19:05 none; 19:09 scale 4->5 (UNSTABLE); 19:11 restart (UNSTABLE); 19:16 none; 19:17 scale 5->3 (STABLE); 19:19 none; 19:23 scale 3->2 (STABLE); 19:28 scale 2->1 (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_llm_20261126_1842
+[19:33:30] done
+[20:14:35] scenario=stuck strategy=hpa: reset to 1 replica(s)
+[20:14:35] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[20:14:47] rollout history reset: 1 ReplicaSet(s) left
+[20:14:50] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[20:16:55] k6 stuck.js started
+[20:32:55] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 20:16:55
+                         end: 2026-11-26 20:32:55
+                duration_min: 16.0
+             nfr_violation_s: 720
+             slo_violation_s: 60
+                     error_s: 720
+                  errors_pct: 74.41
+                    p95_mean: 0.323
+                     p95_p99: 4.585
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 710
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.074
+               k6_failed_pct: 74.98
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_hpa_20261126_2014
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 720
+    max_replicas_after_fault: 1
+[20:33:16] done
+[20:36:34] scenario=stuck strategy=llm: reset to 1 replica(s)
+[20:36:34] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[20:36:46] rollout history reset: 1 ReplicaSet(s) left
+[20:36:48] k6 token pool ready
+[20:38:53] k6 stuck.js started
+[20:54:54] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 20:38:53
+                         end: 2026-11-26 20:54:54
+                duration_min: 16.0
+             nfr_violation_s: 160
+             slo_violation_s: 60
+                     error_s: 160
+                  errors_pct: 12.51
+                    p95_mean: 0.398
+                     p95_p99: 4.603
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 100
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.141
+               k6_failed_pct: 12.16
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 5
+                agent_s_mean: 70.5
+               agent_actions: 20:43 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_llm_20261126_2036
+                fault_at_min: 4.0
+                  recovery_s: 180
+ nfr_violation_after_fault_s: 160
+    max_replicas_after_fault: 1
+[20:55:15] done
+[20:58:19] scenario=cpuhog strategy=hpa: reset to 1 replica(s)
+[20:58:19] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[20:58:26] rollout history reset: 1 ReplicaSet(s) left
+[20:58:28] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[21:00:34] k6 cpuhog.js started
+[21:16:35] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 21:00:34
+                         end: 2026-11-26 21:16:35
+                duration_min: 16.0
+             nfr_violation_s: 710
+             slo_violation_s: 710
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.61
+                     p95_p99: 1.537
+             replica_minutes: 27.5
+                under_prov_s: 0
+                 over_prov_s: 680
+            correct_prov_pct: 28.4
+               scale_actions: 1
+             replica_changes: 04:50 1->2
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.696
+               k6_failed_pct: 0.03
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_hpa_20261126_2058
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 710
+    max_replicas_after_fault: 2
+[21:16:55] done
+[21:20:12] scenario=cpuhog strategy=llm: reset to 1 replica(s)
+[21:20:12] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[21:20:24] rollout history reset: 1 ReplicaSet(s) left
+[21:20:27] k6 token pool ready
+[21:22:32] k6 cpuhog.js started
+[21:38:32] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 21:22:32
+                         end: 2026-11-26 21:38:32
+                duration_min: 16.0
+             nfr_violation_s: 190
+             slo_violation_s: 190
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.394
+                     p95_p99: 1.834
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.875
+               k6_failed_pct: 0.02
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 5
+                agent_s_mean: 103.1
+               agent_actions: 21:27 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_llm_20261126_2120
+                fault_at_min: 4.0
+                  recovery_s: 210
+ nfr_violation_after_fault_s: 190
+    max_replicas_after_fault: 1
+[21:38:53] done
+[21:41:57] scenario=baseline strategy=hpa: reset to 1 replica(s)
+[21:41:57] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[21:42:09] rollout history reset: 1 ReplicaSet(s) left
+[21:42:12] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[21:44:17] k6 baseline.js started
+[22:32:18] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-26 21:44:17
+                         end: 2026-11-26 22:32:18
+                duration_min: 48.0
+             nfr_violation_s: 30
+             slo_violation_s: 30
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.157
+                     p95_p99: 0.341
+             replica_minutes: 137.5
+                under_prov_s: 0
+                 over_prov_s: 700
+            correct_prov_pct: 75.5
+               scale_actions: 8
+             replica_changes: 07:10 1->2, 12:40 2->3, 18:50 3->4, 23:50 4->5, 33:10 5->4, 34:20 4->3, 39:10 3->2, 45:10 2->1
+                   unready_s: 20
+           liveness_restarts: 0
+                on_battery_s: 180
+                 k6_requests: 340163
+                    k6_p95_s: 0.183
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_hpa_20261126_2141
+[22:32:38] done
+[23:04:24] scenario=baseline strategy=llm: reset to 1 replica(s)
+[23:04:24] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v15
+[23:04:36] rollout history reset: 1 ReplicaSet(s) left
+[23:04:38] k6 token pool ready
+[23:06:43] k6 baseline.js started
+[23:54:44] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-26 23:06:43
+                         end: 2026-11-26 23:54:44
+                duration_min: 48.0
+             nfr_violation_s: 100
+             slo_violation_s: 100
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.201
+                     p95_p99: 1.831
+             replica_minutes: 128.3
+                under_prov_s: 80
+                 over_prov_s: 290
+            correct_prov_pct: 87.0
+               scale_actions: 7
+             replica_changes: 07:40 1->2, 13:30 2->3, 19:10 3->4, 26:00 4->5, 32:20 5->3, 38:10 3->2, 43:40 2->1
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340163
+                    k6_p95_s: 0.214
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 7
+                      stable: 7
+                     rewakes: 0
+                   llm_calls: 14
+                agent_s_mean: 9.8
+               agent_actions: 23:14 scale 1->2 (STABLE); 23:20 scale 2->3 (STABLE); 23:25 scale 3->4 (STABLE); 23:31 scale 4->5 (STABLE); 23:38 scale 5->3 (STABLE); 23:44 scale 3->2 (STABLE); 23:50 scale 2->1 (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_llm_20261126_2304
+[23:55:05] done
+[23:58:25] scenario=stuck strategy=llm: reset to 1 replica(s)
+[23:58:25] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[23:58:33] rollout history reset: 1 ReplicaSet(s) left
+[23:58:35] k6 token pool ready
+[00:00:40] k6 stuck.js started
+[00:16:40] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-27 00:00:40
+                         end: 2026-11-27 00:16:40
+                duration_min: 16.0
+             nfr_violation_s: 100
+             slo_violation_s: 50
+                     error_s: 100
+                  errors_pct: 5.53
+                    p95_mean: 0.364
+                     p95_p99: 4.599
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.147
+               k6_failed_pct: 5.39
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 16.3
+               agent_actions: 00:05 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_stuck_llm_20261126_2358
+                fault_at_min: 4.0
+                  recovery_s: 110
+ nfr_violation_after_fault_s: 100
+    max_replicas_after_fault: 1
+[00:17:01] done
+[00:20:24] scenario=cpuhog strategy=llm: reset to 1 replica(s)
+[00:20:24] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v15
+[00:20:36] rollout history reset: 1 ReplicaSet(s) left
+[00:20:39] k6 token pool ready
+[00:22:44] k6 cpuhog.js started
+[00:38:44] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-27 00:22:44
+                         end: 2026-11-27 00:38:44
+                duration_min: 16.0
+             nfr_violation_s: 100
+             slo_violation_s: 100
+                     error_s: 60
+                  errors_pct: 0.41
+                    p95_mean: 0.257
+                     p95_p99: 1.763
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.353
+               k6_failed_pct: 0.43
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 5
+                agent_s_mean: 11.4
+               agent_actions: 00:27 restart (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_cpuhog_llm_20261127_0020
+                fault_at_min: 4.0
+                  recovery_s: 120
+ nfr_violation_after_fault_s: 100
+    max_replicas_after_fault: 1
+[00:39:05] done
+[00:42:36] scenario=baseline strategy=llm: reset to 1 replica(s)
+[00:42:36] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v15
+[00:42:44] rollout history reset: 1 ReplicaSet(s) left
+[00:42:46] k6 token pool ready
+[00:44:51] k6 baseline.js started
+[01:32:52] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-27 00:44:51
+                         end: 2026-11-27 01:32:52
+                duration_min: 48.0
+             nfr_violation_s: 220
+             slo_violation_s: 220
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.194
+                     p95_p99: 1.152
+             replica_minutes: 131.2
+                under_prov_s: 20
+                 over_prov_s: 400
+            correct_prov_pct: 85.3
+               scale_actions: 7
+             replica_changes: 06:40 1->2, 12:40 2->3, 19:20 3->4, 25:40 4->5, 32:30 5->3, 38:20 3->2, 44:00 2->1
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340163
+                    k6_p95_s: 0.185
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 9
+                      stable: 7
+                     rewakes: 0
+                   llm_calls: 19
+                agent_s_mean: 7.3
+               agent_actions: 00:51 scale 1->2 (STABLE); 00:53 none; 00:57 scale 2->3 (STABLE); 00:58 none; 01:03 scale 3->4 (STABLE); 01:10 scale 4->5 (STABLE); 01:17 scale 5->3 (STABLE); 01:22 scale 3->2 (STABLE); 01:28 scale 2->1 (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_llm_20261127_0042
+[01:33:13] done
+[01:39:14] scenario=baseline strategy=llm: reset to 1 replica(s)
+[01:39:14] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v15
+[01:39:22] rollout history reset: 1 ReplicaSet(s) left
+[01:39:24] k6 token pool ready
+[01:41:29] k6 baseline.js started
+[02:29:29] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-27 01:41:29
+                         end: 2026-11-27 02:29:29
+                duration_min: 48.0
+             nfr_violation_s: 90
+             slo_violation_s: 90
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.163
+                     p95_p99: 0.576
+             replica_minutes: 129.3
+                under_prov_s: 80
+                 over_prov_s: 330
+            correct_prov_pct: 85.7
+               scale_actions: 7
+             replica_changes: 07:40 1->2, 13:30 2->3, 19:20 3->4, 25:30 4->5, 32:30 5->3, 38:20 3->2, 43:50 2->1
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340163
+                    k6_p95_s: 0.183
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 7
+                      stable: 7
+                     rewakes: 0
+                   llm_calls: 14
+                agent_s_mean: 5.2
+               agent_actions: 01:48 scale 1->2 (STABLE); 01:54 scale 2->3 (STABLE); 02:00 scale 3->4 (STABLE); 02:06 scale 4->5 (STABLE); 02:13 scale 5->3 (STABLE); 02:19 scale 3->2 (STABLE); 02:25 scale 2->1 (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_llm_20261127_0139
+[02:29:50] done
+[02:32:54] scenario=baseline strategy=hpa: reset to 1 replica(s)
+[02:32:54] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[02:33:06] rollout history reset: 1 ReplicaSet(s) left
+[02:33:08] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[02:35:13] k6 baseline.js started
+[03:23:14] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-27 02:35:13
+                         end: 2026-11-27 03:23:14
+                duration_min: 48.0
+             nfr_violation_s: 110
+             slo_violation_s: 110
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.169
+                     p95_p99: 0.476
+             replica_minutes: 142.3
+                under_prov_s: 10
+                 over_prov_s: 980
+            correct_prov_pct: 65.3
+               scale_actions: 8
+             replica_changes: 07:20 1->2, 12:50 2->3, 15:20 3->4, 25:20 4->5, 32:50 5->4, 37:30 4->3, 39:20 3->2, 45:20 2->1
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340163
+                    k6_p95_s: 0.21
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_hpa_20261127_0232
+[03:23:35] done
+[03:26:53] scenario=baseline strategy=llm: reset to 1 replica(s)
+[03:26:53] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=llm-v15
+[03:27:00] rollout history reset: 1 ReplicaSet(s) left
+[03:27:02] k6 token pool ready
+[03:29:07] k6 baseline.js started
+[04:17:08] k6 finished (exit 0)
+                       label: llm-v15
+                       start: 2026-11-27 03:29:07
+                         end: 2026-11-27 04:17:08
+                duration_min: 48.0
+             nfr_violation_s: 40
+             slo_violation_s: 40
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.159
+                     p95_p99: 0.385
+             replica_minutes: 130.3
+                under_prov_s: 130
+                 over_prov_s: 390
+            correct_prov_pct: 81.8
+               scale_actions: 7
+             replica_changes: 07:40 1->2, 13:40 2->3, 19:50 3->4, 25:30 4->5, 33:20 5->3, 38:30 3->2, 43:40 2->1
+                   unready_s: 40
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340163
+                    k6_p95_s: 0.186
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 7
+                      stable: 7
+                     rewakes: 0
+                   llm_calls: 14
+                agent_s_mean: 16.3
+               agent_actions: 03:36 scale 1->2 (STABLE); 03:42 scale 2->3 (STABLE); 03:48 scale 3->4 (STABLE); 03:54 scale 4->5 (STABLE); 04:01 scale 5->3 (STABLE); 04:07 scale 3->2 (STABLE); 04:12 scale 2->1 (STABLE)
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_llm_20261127_0326
+[04:17:29] done
+[04:20:32] scenario=baseline strategy=hpa: reset to 1 replica(s)
+[04:20:32] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[04:20:45] rollout history reset: 1 ReplicaSet(s) left
+[04:20:47] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[04:22:52] k6 baseline.js started
+[05:10:53] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-11-27 04:22:52
+                         end: 2026-11-27 05:10:53
+                duration_min: 48.0
+             nfr_violation_s: 10
+             slo_violation_s: 10
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.15
+                     p95_p99: 0.29
+             replica_minutes: 134.8
+                under_prov_s: 20
+                 over_prov_s: 610
+            correct_prov_pct: 78.0
+               scale_actions: 8
+             replica_changes: 07:00 1->2, 13:30 2->3, 18:50 3->4, 25:20 4->5, 32:30 5->4, 34:00 4->3, 39:20 3->2, 45:30 2->1
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340164
+                    k6_p95_s: 0.172
+               k6_failed_pct: 0.11
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: campaign-v15-2026-11-26
+                     run_dir: 4-load-testing/eval_hpa_20261127_0420
+[05:11:13] done

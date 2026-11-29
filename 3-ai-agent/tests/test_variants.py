@@ -1,0 +1,96 @@
+"""
+The variants of A38 (variants.py, 2026-11-27): off by default (v15's prompt unchanged), the after-hpa filter of the
+detector, the rule-first action, and each prompt variant's text. Nothing touches the cluster or the LLM.
+
+Run from the repo root:  .venv/bin/python3 -m pytest 3-ai-agent/tests -q
+"""
+import os
+import sys
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("GEMINI_API_KEY", "dummy-for-tests")
+
+import variants  # noqa: E402
+
+
+def m(reps, rps, p95=0.12, err=0.0, ready=None):
+    return {"replicas": float(reps), "ready_replicas": float(reps if ready is None else ready), "throughput": rps,
+            "latency_p95": p95, "error_rate": err}
+
+
+def test_defaults_are_v15():
+    assert variants.ROLE == "agent-first" and variants.PROMPT == "v15" and not variants.RULE_FIRST
+    assert variants.system_prompt("anything", "table") == "anything"
+    assert variants.facts_show_minimum() and variants.max_scale_delta(2) == 2
+
+
+def test_after_hpa_filter():
+    with mock.patch.object(variants, "minimum_pods", return_value=1):
+        assert not variants.capacity_explains({}, m(1, 35, p95=1.4), 0.0)       # cpuhog on 1 pod: wake the agent
+        assert not variants.capacity_explains({}, m(1, 35, p95=0.02, err=1.0), 0.0)   # stuck: wake
+        assert variants.capacity_explains({}, m(1, 35, p95=0.12), 0.0)         # anomalous but NFR fine: waste, HPA's
+    with mock.patch.object(variants, "minimum_pods", return_value=3):
+        assert variants.capacity_explains({}, m(2, 130, p95=0.40), 20.0)       # overload: the HPA's job
+
+
+def test_rule_first_action():
+    assert variants.rule_first_action(m(1, 65, p95=0.28), 2, False, 2) == 2
+    assert variants.rule_first_action(m(5, 150, p95=0.09), 3, False, 2) == 3
+    assert variants.rule_first_action(m(5, 150, p95=0.09), 1, False, 2) == 3           # the +-2 guard
+    assert variants.rule_first_action(m(1, 35, p95=1.4), 1, False, 2) is None          # minimum = current: LLM
+    assert variants.rule_first_action(m(1, 35, p95=4.6, ready=0), 1, False, 2) is None  # not ready: LLM
+    assert variants.rule_first_action(m(5, 219, p95=10.0), 4, False, 2) is None        # scale-down, NFR broken: LLM
+    assert variants.rule_first_action(m(1, 65, p95=0.28), 2, True, 2) is None          # after UNSTABLE: LLM
+
+
+def test_prompt_variants_render():
+    import agent
+    base, table = agent.SYSTEM_PROMPT, agent._capacity_table()
+    for v in variants.PROMPTS[1:]:
+        with mock.patch.object(variants, "PROMPT", v):
+            p = variants.system_prompt(base, table)
+            assert p != base
+            assert ("Healthy load band (health model)" in p) == (v in ("no-minimum", "free"))
+    with mock.patch.object(variants, "ROLE", "after-hpa"):
+        p = variants.system_prompt(base, table)
+        assert "Capacity is not your job here" in p and "2A." not in p
+
+
+def test_scale_description_variants():
+    """AIOPS_SCALE_DOC=max (added after the live `examples` run): the tool says 1 to MAX_PODS with v15's +-2; free says
+    1 to MAX_PODS with +-4; the default is not touched (agent.py applies neither)."""
+    import agent
+    import nfr_metrics
+    assert not variants.SCALE_DOC_MAX
+    d = agent.scale_kubernetes_deployment.description
+    assert variants.SCALE_DOC_V15 in d
+    top = f"1 to {nfr_metrics.MAX_PODS} replicas"
+    with mock.patch.object(variants, "PROMPT", "examples"):
+        new = variants.scale_description(d)
+        assert "1 to 3" not in new and f"{top}, at most 2 more" in new
+    with mock.patch.object(variants, "PROMPT", "free"):
+        assert f"{top}, at most {variants.FREE_SCALE_DELTA} more" in variants.scale_description(d)
+
+
+def test_episode_chain_and_recent_unstable():
+    import time
+    import agent
+    saved = list(agent.RECENT_ACTIONS)
+    try:
+        agent.RECENT_ACTIONS.clear()
+        now = time.time()
+        agent.RECENT_ACTIONS += [
+            {"t": now - 600, "woke_at": "x 10:00:00", "actions": ["scale 2->1"], "verdict": "STABLE", "detail": "",
+             "error": "", "answer": "", "metrics": {"replicas": 2.0}},
+            {"t": now - 100, "woke_at": "x 10:08:20", "actions": ["scale 1->2"], "verdict": "UNSTABLE",
+             "detail": "UNSTABLE: not improving", "error": "", "answer": "", "metrics": {"replicas": 1.0}},
+        ]
+        assert agent._recent_unstable(now)
+        chain = agent._episode(now)
+        assert [r["actions"] for r in chain] == [["scale 1->2"]] and chain[0]["metrics"] == {"replicas": 1.0}
+        agent.RECENT_ACTIONS.append({"t": now - 10, "woke_at": "x", "actions": ["restart"], "verdict": "STABLE",
+                                     "detail": "", "error": "", "answer": "", "metrics": {}})
+        assert not agent._recent_unstable(now) and agent._episode(now) == []
+    finally:
+        agent.RECENT_ACTIONS[:] = saved

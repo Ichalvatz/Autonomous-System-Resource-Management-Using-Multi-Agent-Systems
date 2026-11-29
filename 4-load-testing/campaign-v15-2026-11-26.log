@@ -1,0 +1,107 @@
+[2026-11-26 11:27:20] campaign campaign-v15-2026-11-26: NORMAL_RUNS=4 FAULT_RUNS=4 MAX_WAIT_H=8
+[2026-11-26 11:27:20] git HEAD edd3d29, uncommitted files: 5
+[2026-11-26 11:27:20] backend image sha256:8951b616e46e4bccbdd9643ee0175e45848a56343427d043f6e73efb2ea0659a
+804eb7d70a0c22e27a86592500195587bd5759c9c9f20d40923b00016b3f4d0d  3-ai-agent/agent.py
+e624bd750d813a1d5cc4b831717b57fe7d599016fcd4758ccbb86afd0f90a798  3-ai-agent/agent_tools.py
+eff02fa458c3f086af40e4b50fc46845882d6aaa7b2d9ec5a7afbeffccbe7701  3-ai-agent/anomaly_detector.py
+2802a9083af8ab34a82910c9027e9395003688f75c740cbc99ba5aa545f0af98  3-ai-agent/health_model.py
+851fda0e5e348134fe08eb13d2c27f81c0d60e4ce0bc2472c41a8c8dc3635469  3-ai-agent/nfr_metrics.py
+973fa1ba83c698d99b3b6eb901ca045950e05b53ff0e9523515ed906fb757a83  5-ml-training/health_model.pkl
+2d71d29f3034344c09a2aac33db5a2f72538d144413fb23581b32dc9276998ee  5-ml-training/capacity_table.json
+6b0f875e9118d16a670ad15e3f3ab09c4a251ef660758a5f3820e6b92a276c7a  4-load-testing/baselines/hpa.yaml
+c1fd7f61c011501b16b3f7f7816eef232510fe7615ef412c70ef18cb812e146b  2-target-app/backend-deployment.yaml
+ac5520b4dcd61776688aa5ba0b921d28d0022b3a3c18a4016f8995b12e8fddc5  4-load-testing/k6/lib/mix.js
+f52619f4f39895fee8efce96699b821cf16cb8eafcdc76ff902a691094d207d0  4-load-testing/k6/baseline.js
+ea1de0cb98b28114612b58948fb6d4d6d610a8cf031cbd60cb80a7a159591a0c  4-load-testing/k6/stuck.js
+1c977c294e6dccd89e9a4bc4d6bb0c7d4edd2127154e219b24dc9ef04965dd58  4-load-testing/k6/cpuhog.js
+incident memory emptied (7 incidents from before the campaign)
+[11:27:35] llm_ready: gemini/gemini-3.1-flash-lite not ready (ServiceUnavailableError, try 3)
+[2026-11-26 11:27:35] start stuck hpa
+[2026-11-26 11:46:20] end   stuck hpa (exit 0)
+[11:49:35] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 11:49:35] start stuck llm (memory off)
+[2026-11-26 12:08:19] end   stuck llm (exit 0)
+[2026-11-26 12:11:19] start cpuhog hpa
+[2026-11-26 12:29:59] end   cpuhog hpa (exit 0)
+[12:33:30] llm_ready: gemini/gemini-3.1-flash-lite not ready (Timeout, try 1)
+[2026-11-26 12:33:30] start baseline hpa
+[2026-11-26 13:24:14] end   baseline hpa (exit 0)
+[13:27:34] llm_ready: gemini/gemini-3.1-flash-lite not ready (ServiceUnavailableError, try 3)
+[2026-11-26 13:27:34] start stuck hpa
+[2026-11-26 13:46:18] end   stuck hpa (exit 0)
+[13:50:04] llm_ready: gemini/gemini-3.1-flash-lite not ready (Timeout, try 3)
+[2026-11-26 13:50:04] start cpuhog hpa
+[2026-11-26 14:08:48] end   cpuhog hpa (exit 0)
+[14:12:04] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 14:12:04] start cpuhog llm (memory off)
+[2026-11-26 14:30:49] end   cpuhog llm (exit 0)
+[2026-11-26 14:33:49] start baseline hpa
+[2026-11-26 15:24:33] end   baseline hpa (exit 0)
+[15:27:48] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 15:27:48] start baseline llm (memory on)
+[2026-11-26 16:18:28] end   baseline llm (exit 0)
+[2026-11-26 16:21:28] start stuck hpa
+[2026-11-26 16:40:13] end   stuck hpa (exit 0)
+[16:43:27] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 16:43:27] start stuck llm (memory off)
+[2026-11-26 17:02:07] end   stuck llm (exit 0)
+[2026-11-26 17:05:07] start cpuhog hpa
+[2026-11-26 17:23:51] end   cpuhog hpa (exit 0)
+[17:27:12] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 17:27:12] start cpuhog llm (memory off)
+[2026-11-26 17:45:52] end   cpuhog llm (exit 0)
+[2026-11-26 17:48:52] start baseline hpa
+[2026-11-26 18:39:31] end   baseline hpa (exit 0)
+[18:42:45] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 18:42:46] start baseline llm (memory on)
+[2026-11-26 19:33:30] end   baseline llm (exit 0)
+[2026-11-26 19:36:30] on battery: waiting for AC power
+[2026-11-26 20:14:32] AC power back
+[2026-11-26 20:14:32] start stuck hpa
+[2026-11-26 20:33:16] end   stuck hpa (exit 0)
+[20:36:30] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 20:36:31] start stuck llm (memory off)
+[2026-11-26 20:55:15] end   stuck llm (exit 0)
+[2026-11-26 20:58:15] start cpuhog hpa
+[2026-11-26 21:16:55] end   cpuhog hpa (exit 0)
+[21:20:09] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 21:20:09] start cpuhog llm (memory off)
+[2026-11-26 21:38:53] end   cpuhog llm (exit 0)
+[2026-11-26 21:41:53] start baseline hpa
+[2026-11-26 22:32:38] end   baseline hpa (exit 0)
+[22:35:47] llm_ready: gemini/gemini-3.1-flash-lite not ready (ServiceUnavailableError, try 2)
+[22:35:55] llm_ready: gemini/gemini-3.1-flash-lite not ready (ServiceUnavailableError, try 2)
+[2026-11-26 22:35:55] only agent runs left and the primary model is unavailable: checking again in 5 min
+[22:41:19] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 22:41:20] on battery: waiting for AC power
+[2026-11-26 23:04:21] AC power back
+[2026-11-26 23:04:21] start baseline llm (memory on)
+[2026-11-26 23:55:05] end   baseline llm (exit 0)
+[23:58:21] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-26 23:58:21] start stuck llm (memory off)
+[2026-11-27 00:17:02] end   stuck llm (exit 0)
+[00:20:20] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-27 00:20:21] start cpuhog llm (memory off)
+[2026-11-27 00:39:05] end   cpuhog llm (exit 0)
+[00:42:33] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-27 00:42:33] start baseline llm (memory on)
+[2026-11-27 01:33:13] end   baseline llm (exit 0)
+[2026-11-27 01:36:13] all runs done: 12/12 agent, 12/12 baseline
+[2026-11-27 01:36:16] comparison_nfr.md and timelines regenerated
+[2026-11-27 01:36:16] report: 4-load-testing/campaign-v15-2026-11-26.md
+[2026-11-27 01:36:16] campaign done
+[2026-11-27 01:38:31] follow-up: 2 x baseline llm + 2 x baseline hpa (repeats of the 4 battery-touched runs)
+[01:39:10] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-27 01:39:11] start baseline llm (memory on) (follow-up)
+[2026-11-27 02:29:51] end   baseline llm (follow-up, exit 0)
+[2026-11-27 02:32:51] start baseline hpa (follow-up)
+[2026-11-27 03:23:35] end   baseline hpa (follow-up, exit 0)
+[03:26:49] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-11-27 03:26:49] start baseline llm (memory on) (follow-up)
+[2026-11-27 04:17:29] end   baseline llm (follow-up, exit 0)
+[2026-11-27 04:20:29] start baseline hpa (follow-up)
+[2026-11-27 05:11:13] end   baseline hpa (follow-up, exit 0)
+[2026-11-27 05:14:16] comparison_nfr.md and timelines regenerated
+[2026-11-27 05:14:16] report: 4-load-testing/campaign-v15-2026-11-26.md
+[2026-11-27 05:14:17] gate (exit 0): 4-load-testing/campaign-v15-2026-11-26_first_round_gate.txt
+[2026-11-27 05:14:17] follow-up done

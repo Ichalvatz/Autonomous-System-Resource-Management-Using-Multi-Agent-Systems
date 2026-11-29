@@ -11,6 +11,8 @@ import yaml
 from smolagents import CodeAgent, LiteLLMModel
 import health_model
 import nfr_metrics
+import agent_tools
+import variants
 from agent_tools import (
     _health_bundle,
     query_knowledge_base,
@@ -225,7 +227,8 @@ def _capacity_table():
 # (A24) otherwise: one One-Class SVM on the NFR metrics measured at the ingress wakes it; it scales or restarts the
 # whole app; code verifies the result by the model's score. v12: git tag v12-campaign; v11: v11-campaign; v10:
 # v10-campaign; v9: v9-campaign; v8.1 and earlier: v8.1-campaign.
-AGENT_VERSION = "v15"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
+AGENT_VERSION = "v15"
+_DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up, memory as v15"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
 # minimum pod count; capacity -> scale to it; anything else -> both observation tools, then act on the cause), in
@@ -282,6 +285,8 @@ Your tools:
 # final_answer template is used only if the agent runs out of steps.
 PROMPT_TEMPLATES = yaml.safe_load(
     importlib.resources.files("smolagents.prompts").joinpath("code_agent.yaml").read_text())
+# The variants of A38 (variants.py; off by default, so the prompt above is v15's as measured).
+SYSTEM_PROMPT = variants.system_prompt(SYSTEM_PROMPT, _capacity_table())
 PROMPT_TEMPLATES["system_prompt"] = SYSTEM_PROMPT
 
 # The LLM decides and acts; code does everything around it (memory lookup before
@@ -295,6 +300,13 @@ SRE_TOOLS = [
     scale_kubernetes_deployment,
     restart_kubernetes_deployment,
 ]
+if variants.ROLE == "after-hpa":      # A38 4.1: the HPA scales; the agent investigates and restarts
+    SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
+if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
+    agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)
+    scale_kubernetes_deployment.description = variants.scale_description(scale_kubernetes_deployment.description)
+    scale_kubernetes_deployment.inputs["replicas"]["description"] = (
+        f"The desired total number of replicas (1 to {nfr_metrics.MAX_PODS}).")
 
 
 def make_sre_agent(llm, tools=SRE_TOOLS):
@@ -366,9 +378,28 @@ RECENT_ACTIONS = []
 RECENT_WINDOW_SECONDS = 15 * 60
 
 
-def _remember_run(woke_at, actions, verdict, detail, agent_error, response):
+def _remember_run(woke_at, actions, verdict, detail, agent_error, response, metrics=None):
     RECENT_ACTIONS.append({"t": time.time(), "woke_at": woke_at, "actions": list(actions), "verdict": verdict,
-                           "detail": detail, "error": agent_error, "answer": response})
+                           "detail": detail, "error": agent_error, "answer": response, "metrics": metrics})
+
+
+def _recent_unstable(now=None):
+    """The last action of the last 15 minutes failed verification (A38 4.3: a re-wake goes to the LLM)."""
+    now = now or time.time()
+    acted = [r for r in RECENT_ACTIONS if now - r["t"] <= RECENT_WINDOW_SECONDS and r["actions"]]
+    return bool(acted) and str(acted[-1]["verdict"]).startswith("UNSTABLE")
+
+
+def _episode(now=None):
+    """A38 5: the runs of the last 15 minutes that end in this one: the UNSTABLE actions right before it (newest last).
+    Their first one's state is where the episode started."""
+    now = now or time.time()
+    chain = []
+    for r in reversed([r for r in RECENT_ACTIONS if now - r["t"] <= RECENT_WINDOW_SECONDS and r["actions"]]):
+        if not str(r["verdict"]).startswith("UNSTABLE"):
+            break
+        chain.insert(0, r)
+    return chain
 
 
 def _recent_actions_text(now=None):
@@ -464,13 +495,16 @@ def _computed_facts(metrics):
     except Exception:
         return "\n".join(lines + ["- Health model unavailable: no minimum pod count."])
     need, projected, covered = _minimum_pods(rps, trend)
-    beyond = ("" if covered else
+    if not variants.facts_show_minimum():     # A38 4.4: the LLM finds the count itself
+        need = None
+    beyond = "" if need is None else ("" if covered else
               " (the smallest count: the load is below every pod count's healthy band)" if need == min(bands) else
               " (the maximum allowed: no pod count is healthy for this load)")
     trend_note = (f", and for the {projected:.0f} rps the trend reaches in {REACTION_MINUTES * 60:.0f} s (the time "
                   "until new pods serve)") if projected > rps + 0.5 else ""
-    lines.append(f"- Minimum pod count the health model calls healthy for this load{trend_note}: {need}{beyond}. "
-                 f"Current: {reps}.")
+    if need is not None:
+        lines.append(f"- Minimum pod count the health model calls healthy for this load{trend_note}: {need}{beyond}. "
+                     f"Current: {reps}.")
     band = bands.get(reps)
     if band:
         lo, hi = band
@@ -524,6 +558,8 @@ def trigger_ai_agent(metrics_json):
     prompt = incident_message(metrics, memory, _recent_actions_text())
 
     print(f"\n🤖 [AIOps Agent] Agent woke up ({AGENT_VERSION})! Assigned Signature: {strict_signature}")
+    if variants.describe() != _DEFAULT_VARIANT:
+        print(f"🧪 [{variants.describe()}]")
     print(f"🧠 [Memory] {memory}\n")
 
     reset_run_outcome()
@@ -531,8 +567,23 @@ def trigger_ai_agent(metrics_json):
     response, agent_error = "", ""
     # AIOPS_ACT_GUARD=off disables the three guards (ablation); on by default.
     guard_start(enforce=os.getenv("AIOPS_ACT_GUARD", "on").lower() != "off")
+    rule_target = None
+    if variants.RULE_FIRST:          # A38 4.3: step 2A by code, no LLM
+        rps, trend = float(metrics.get("throughput") or 0.0), metrics.get("load_trend_rps_per_min")
+        rule_target = variants.rule_first_action(metrics, _minimum_pods(rps, trend)[0], _recent_unstable(),
+                                                 agent_tools.MAX_SCALE_DELTA)
     try:
-        response = str(sre_agent.run(prompt))
+        if rule_target is not None:
+            reps = int(round(float(metrics.get("replicas") or 0)))
+            result = scale_kubernetes_deployment(replicas=rule_target)
+            print(f"[A38 rule-first] capacity: {reps}->{rule_target} by code, no LLM: {result}")
+            response = (f"Root cause: capacity (deterministic rule, no LLM): {float(metrics.get('throughput') or 0):.1f} "
+                        f"rps on {reps} pod(s), the health model's minimum pod count is "
+                        f"{_minimum_pods(float(metrics.get('throughput') or 0), metrics.get('load_trend_rps_per_min'))[0]}. "
+                        f"Action: scaled {reps}->{rule_target}." if run_outcome["actions"] else
+                        f"No action taken: the rule's scale was refused: {result}")
+        else:
+            response = str(sre_agent.run(prompt))
     except Exception as e:
         # Actions already applied before the error are still verified below.
         agent_error = f"{type(e).__name__}: {e}"
@@ -558,6 +609,13 @@ def trigger_ai_agent(metrics_json):
         saved = (save_incident(metrics, actions, verdict, diagnosis, AGENT_VERSION)
                  if memory_on else "Not saved: memory disabled (AIOPS_MEMORY=off).")
         print(f"💾 [Memory] {saved}")
+        chain = _episode() if variants.MEMORY_EPISODE and resolved else []
+        if chain and chain[0].get("metrics"):
+            # A38 5: the episode under the state of its first wake-up, with every action and verdict, so the next
+            # time that state comes the memory shows what the first action led to and what resolved it
+            steps = [f"{'; '.join(r['actions'])} (verification: {(r.get('detail') or r['verdict']).split(chr(10), 1)[0]})"
+                     for r in chain] + [f"{'; '.join(actions)} (verification: STABLE)"]
+            print(f"💾 [Memory, episode] {save_incident(chain[0]['metrics'], [' then '.join(steps)], 'STABLE', diagnosis, AGENT_VERSION + '-episode')}")
         if resolved:
             print(f"\n [AIOps Agent] Actions {actions} verified STABLE.\nSummary: {response}")
         else:
@@ -570,7 +628,7 @@ def trigger_ai_agent(metrics_json):
             rewake = verdict == "UNSTABLE" and not rollback
         run_outcome.update(recovery_s=recovery_s, score_after=score_after)
 
-    _remember_run(woke_at, actions, verdict, detail, agent_error, response)
+    _remember_run(woke_at, actions, verdict, detail, agent_error, response, metrics)
     _log_incident({
         "woke_at": woke_at,
         "agent_version": AGENT_VERSION,

@@ -1,0 +1,10 @@
+Excluded from the results (2026-11-27 01:38): the laptop ran on battery for part of this run (pmset log: battery
+18:49:26-18:49:33, 18:51:09-18:51:11 and 19:13:39-20:14:13 (charger unplugged), i.e. the last 19.5 min of the scored
+window 18:45:09-19:33:09; power.log: 40 BATTERY samples, on_battery_s 1170). The protocol requires AC power for every run.
+The run is also not representative before the battery: from 18:55 the ingress p95 rose while the pods' own p95 stayed
+0.08-0.20 s (2.35 s at 19:02 with 3 pods at 141 rps; the one-machine slowdowns of campaign-2026-11-01). macOS shows an app
+playing audio 18:55:05-19:21:24 (coreaudiod assertions), i.e. the host was in use. 63 of the 83 violating 10 s readings
+(830 s violation, 1.54% errors, 2809 k6 iterations dropped) came before the battery. Agent: 13 wake-ups; 1->2, 2->3, 3->4,
+5->3, 3->2, 2->1 STABLE; 5 x "No action taken" (pods healthy); 4->5 UNSTABLE and a restart UNSTABLE (re-wakes), the
+first UNSTABLE verdicts of v15. Repeated after the campaign (archive/campaign_followup_2026-11-26.sh). Label in
+results_nfr.csv: llm-v15-INVALID.

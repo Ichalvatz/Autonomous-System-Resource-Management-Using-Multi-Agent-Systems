@@ -9,12 +9,14 @@ from datetime import datetime
 
 import health_model
 import nfr_metrics
+import variants
 
 INTERVAL_SECONDS = 10
 # Paths relative to this file (until 2026-10-11 relative to the working directory, so the detector
 # only worked when started from the repo root).
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_FILENAME = os.path.join(REPO_ROOT, "5-ml-training", "health_model.pkl")
+# AIOPS_MODEL (A37, 2026-11-27): another bundle, e.g. a candidate of the training-data study; default v15's.
+MODEL_FILENAME = os.getenv("AIOPS_MODEL") or os.path.join(REPO_ROOT, "5-ml-training", "health_model.pkl")
 DRY_RUN_CSV = os.path.join(REPO_ROOT, "5-ml-training", "dry_run_readings.csv")
 # Below this there isn't enough traffic for a meaningful evaluation (= the training filter's MIN_RPS).
 # Phase 2 (2026-10-22): throughput is counted at the ingress for every status, so an app that answers only
@@ -129,6 +131,7 @@ def run_monitor(dry_run=False):
         return
     print(f"Model: {bundle['model_type']} (gamma {bundle['gamma']}), features {bundle['features']}, "
           f"trained {bundle.get('trained_at', '?')} on {bundle.get('n_train', '?')} readings")
+    print(variants.describe())
 
     if dry_run:
         # No agent import: dry runs need no LLM key and never touch the cluster.
@@ -283,6 +286,15 @@ def run_monitor(dry_run=False):
             if follow is not None:
                 print(f"[{timestamp}] Pods changed to {replicas:.0f}: {follow}.")
 
+            if (should_trigger and not rewake_now and variants.ROLE == "after-hpa"
+                    and variants.capacity_explains(bundle, reading, load_trend(history))):
+                # A38 4.1: over- or under-provisioning is the HPA's job; the streak goes on, no cooldown starts
+                stats.setdefault("left_to_hpa", 0)
+                stats["left_to_hpa"] += 1
+                print(f"[{timestamp}] Anomaly confirmed, explained by capacity: left to the HPA "
+                      f"({reading['throughput']:.1f} rps on {replicas:.0f} pod(s), p95 {reading['latency_p95']:.2f} s).")
+                time.sleep(INTERVAL_SECONDS)
+                continue
             if not should_trigger:
                 if anomaly_streak >= ANOMALY_STREAK_REQUIRED:
                     print(f"[{timestamp}] Anomaly confirmed, but agent cooldown has {cooldown_left:.0f}s left.")

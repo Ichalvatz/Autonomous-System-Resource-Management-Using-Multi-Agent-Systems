@@ -7,3 +7,13 @@ stuck: 1 wake-ups, actions 04:42:06 restart (STABLE), fenced replies 0, recovery
 cpuhog: 1 wake-ups, actions 05:25:31 restart (STABLE), fenced replies 0, recovery 100 s
 smoke gate: pass
 [2026-11-23 07:49:50] v15 finish done: 4-load-testing/campaign-v15-2026-11-23.md, 4-load-testing/comparison_nfr.md
+[2026-11-26 11:27:19] v15 finish: git HEAD edd3d29; power: Now drawing from 'AC Power'; runs 4 + 4
+[2026-11-26 11:27:20] 1. the agent used ~0 of today's 500 requests, the campaign needs ~160: enough left
+[2026-11-26 11:27:20] 2. campaign-v15-2026-11-26 (progress: 4-load-testing/campaign-v15-2026-11-26.log)
+[2026-11-27 01:36:16] 3. gate (exit 1):
+baseline: 7 wake-ups, actions 15:37:27 scale 1->2 (STABLE); 15:43:19 scale 2->3 (STABLE); 15:49:09 scale 3->4 (STABLE); 15:55:41 scale 4->5 (STABLE); 16:02:21 scale 5->3 (STABLE); 16:08:24 scale 3->2 (STABLE); 16:13:39 scale 2->1 (STABLE), fenced replies 0
+stuck: 1 wake-ups, actions 11:56:27 restart (STABLE), fenced replies 0, recovery 120 s
+cpuhog: 1 wake-ups, actions 14:18:56 restart (STABLE), fenced replies 0, recovery 100 s
+PROBLEM: baseline: 30 s on battery
+smoke gate: FAIL
+[2026-11-27 01:36:16] v15 finish done: 4-load-testing/campaign-v15-2026-11-26.md, 4-load-testing/comparison_nfr.md

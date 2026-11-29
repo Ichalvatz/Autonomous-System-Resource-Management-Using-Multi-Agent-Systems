@@ -8,6 +8,8 @@
 #   hpa       Kubernetes HPA (4-load-testing/baselines/hpa.yaml, needs metrics-server): the native mechanism.
 #             Both strategies run on the same deployment, with the same readiness and liveness probes, so the
 #             comparison is "Kubernetes alone" vs "Kubernetes + agent".
+#   hybrid    A38 4.1 (2026-11-27): the HPA of `hpa` scales, and the detector + agent run with AIOPS_ROLE=after-hpa
+#             (woken only for anomalies capacity does not explain; no scale tool). Default label llm-v15-afterhpa.
 #   (rules, rules-v2, static-1 and static-3 were the phase-1 baselines; removed 2026-10-22: git tag v8.1-campaign.)
 #
 # SCENARIO=baseline (default): normal traffic, 1 -> 2 -> 3 -> 2 -> 1 pods needed; scored by SLO violation,
@@ -30,6 +32,7 @@ NOTES=${2:-}
 SCENARIO=${SCENARIO:-baseline}
 DEFAULT_LABEL=$STRATEGY
 [ "$STRATEGY" = "llm" ] && DEFAULT_LABEL=llm-v15
+[ "$STRATEGY" = "hybrid" ] && DEFAULT_LABEL=llm-v15-afterhpa
 LABEL=${LABEL:-$DEFAULT_LABEL}
 # Phase 2 results go to new files: their metrics are measured at the ingress, not comparable with phase 1's
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
@@ -78,6 +81,7 @@ stop_all_controllers
 START_REPLICAS=1
 log "scenario=$SCENARIO strategy=$STRATEGY: reset to $START_REPLICAS replica(s)"
 log "env: AIOPS_MEMORY=${AIOPS_MEMORY:-on} AIOPS_ACT_GUARD=${AIOPS_ACT_GUARD:-on} LABEL=$LABEL"
+log "env (A37 / A38 variants): AIOPS_MODEL=${AIOPS_MODEL:-v15} AIOPS_RULE_FIRST=${AIOPS_RULE_FIRST:-off} AIOPS_PROMPT=${AIOPS_PROMPT:-v15} AIOPS_ROLE=${AIOPS_ROLE:-agent-first}"
 # Fresh pods for every run: a pod left stuck or hogged by an earlier run (by a strategy that never restarts)
 # stays that way. Until 2026-10-22 00:55 only fault runs restarted, so the normal-load HPA run of
 # campaign-2026-10-21 (21:48) inherited the cpuhog pod of the run before it (relabelled hpa-INVALID).
@@ -107,6 +111,12 @@ case "$STRATEGY" in
     PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$! ;;
   hpa)
     kubectl apply -f 4-load-testing/baselines/hpa.yaml | tee "$OUT/controller.log" ;;
+  hybrid)
+    if [ -z "${GEMINI_API_KEY:-}" ]; then
+      GEMINI_API_KEY=$(grep '^GEMINI_API_KEY=' .env | head -1 | cut -d= -f2- | tr -d "\"'"); export GEMINI_API_KEY
+    fi
+    kubectl apply -f 4-load-testing/baselines/hpa.yaml > "$OUT/hpa_apply.txt" 2>&1
+    AIOPS_ROLE=after-hpa PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$! ;;
   *) log "unknown strategy $STRATEGY"; exit 1 ;;
 esac
 sleep 5
@@ -127,6 +137,7 @@ k6 run --summary-export "$OUT/k6_summary.json" -e TOKENS_FILE="$TOKENS" $K6_SCRI
 log "k6 finished (exit $?)"
 date "+%Y-%m-%d %H:%M:%S" >> "$OUT/window.txt"
 [ "$STRATEGY" = "hpa" ] && kubectl get hpa aiops-backend-hpa >> "$OUT/controller.log" 2>&1
+[ "$STRATEGY" = "hybrid" ] && kubectl get hpa aiops-backend-hpa >> "$OUT/hpa_apply.txt" 2>&1
 # Native recoveries are part of the result: restarts done by the liveness probe, readiness changes.
 kubectl get pods -l app=aiops-backend -o wide > "$OUT/pods_at_end.txt" 2>&1
 kubectl get events --sort-by=.lastTimestamp 2>/dev/null | grep -E "aiops-backend|Unhealthy|Killing|Scaled" | tail -60 > "$OUT/events.txt"

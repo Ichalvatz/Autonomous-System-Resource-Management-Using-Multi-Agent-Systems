@@ -1,0 +1,35 @@
+                       label: llm-v15-episode
+                       start: 2026-11-27 21:23:12
+                         end: 2026-11-27 22:11:12
+                duration_min: 48.0
+             nfr_violation_s: 240
+             slo_violation_s: 240
+                     error_s: 70
+                  errors_pct: 0.12
+                    p95_mean: 0.272
+                     p95_p99: 2.778
+             replica_minutes: 127.8
+                under_prov_s: 130
+                 over_prov_s: 320
+            correct_prov_pct: 84.3
+               scale_actions: 7
+             replica_changes: 06:50 1->2, 13:50 2->3, 19:30 3->4, 26:40 4->5, 32:20 5->3, 38:10 3->2, 43:40 2->1
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 340164
+                    k6_p95_s: 0.218
+               k6_failed_pct: 0.22
+                  k6_dropped: 0
+                   incidents: 8
+                      stable: 7
+                     rewakes: 1
+                   llm_calls: 20
+                agent_s_mean: 22.6
+               agent_actions: 21:29 scale 1->2 (UNSTABLE); 21:31 restart (STABLE); 21:36 scale 2->3 (STABLE); 21:42 scale 3->4 (STABLE); 21:48 scale 4->5 (STABLE); 21:55 scale 5->3 (STABLE); 22:01 scale 3->2 (STABLE); 22:06 scale 2->1 (STABLE)
+                       notes: a37-a38-2026-11-27
+                     run_dir: 4-load-testing/eval_llm_20261127_2120
+                fault_at_min: 6.0
+                  recovery_s: 209
+ nfr_violation_after_fault_s: 240
+    max_replicas_after_fault: 5

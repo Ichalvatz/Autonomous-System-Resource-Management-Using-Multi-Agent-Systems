@@ -673,7 +673,8 @@ def claim_final_answer_check(final_answer, memory, agent=None):
 # pod-count change no verification watched with the same rule (A32).
 # v9 judged a 30 s moving average of the bounded score; phase 1, fixed thresholds on CPU / throttling / p95.
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_PATH = os.path.join(REPO_ROOT, "5-ml-training", "health_model.pkl")
+# AIOPS_MODEL (A37, 2026-11-27): another bundle, e.g. a candidate of the training-data study; default v15's.
+MODEL_PATH = os.getenv("AIOPS_MODEL") or os.path.join(REPO_ROOT, "5-ml-training", "health_model.pkl")
 # A new pod is ready in ~10 s; a pod that never becomes ready again (e.g. the stuck one after a scale-up, whose
 # readiness probe keeps failing) would hold a longer wait for nothing, so the trajectory starts after 90 s at most.
 VERIFY_ROLLOUT_TIMEOUT = health_model.ROLLOUT_WAIT_SECONDS        # 90 s
