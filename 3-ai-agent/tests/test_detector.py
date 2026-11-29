@@ -314,6 +314,19 @@ def test_svm_hpa_capacity_streak_1_asks_at_the_first_reading_outside_the_band(ca
         assert run_svm_hpa([N, A, A, A]).call_count == 1
 
 
+def test_svm_hpa_a_rewake_with_the_load_outside_the_band_goes_to_the_hpa(capsys):
+    """A39.2: the agent's restart ended UNSTABLE and the load has left the band: the next reading asks the HPA at once
+    (no re-wake, no new streak); with the load inside the band the re-wake goes to the agent as before."""
+    outcome = {"resolved": False, "rewake": True, "verdict": "UNSTABLE: worse"}
+    trigger = mock.Mock(return_value=outcome)
+    run_svm_hpa([A, A, A, OVER_A], trigger=trigger)
+    assert trigger.call_count == 1 and ad.DESIRED["replicas"] == 2
+    out = capsys.readouterr().out
+    assert "capacity, not a re-wake" in out and "1 -> 2 requested from the HPA" in out
+    trigger = mock.Mock(side_effect=[outcome, {"resolved": True, "rewake": False}])
+    assert run_svm_hpa([A, A, A, A], trigger=trigger).call_count == 2
+
+
 def test_svm_hpa_default_capacity_streak_is_3():
     assert ad.variants.CAPACITY_STREAK == ad.ANOMALY_STREAK_REQUIRED == 3
     assert run_svm_hpa([N, OVER_A, OVER_A]).call_count == 0 and ad.DESIRED["replicas"] == 1

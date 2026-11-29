@@ -184,6 +184,19 @@ def test_verify_still_anomalous_after_the_time_limit_is_unstable():
     assert verdict == "UNSTABLE" and "still anomalous after 4 min" in text
 
 
+def test_verify_svm_hpa_ends_when_the_load_leaves_the_band():
+    """A39.2: in svm-hpa, a verification reading with the load outside the band ends the verification (UNSTABLE, the
+    pod count is the HPA's), instead of waiting while the score improves (29/11 14:55: 80 s of WAIT)."""
+    with mock.patch.object(agent_tools.variants, "ROLE", "svm-hpa"), \
+         mock.patch.object(agent_tools.variants, "load_in_band", return_value=False):
+        verdict, text = verify_scores(-8.0, [-8.0 + 1.0 * i for i in range(10)])
+    assert verdict == "UNSTABLE" and "outside the healthy band of 1 pod(s)" in text.splitlines()[0]
+    with mock.patch.object(agent_tools.variants, "ROLE", "svm-hpa"), \
+         mock.patch.object(agent_tools.variants, "load_in_band", return_value=True):
+        assert verify_scores(-8.0, [-8.0 + 1.0 * i for i in range(10)])[0] == "STABLE"   # inside the band: as before
+    assert verify_scores(-8.0, [-8.0 + 1.0 * i for i in range(10)])[0] == "STABLE"       # other roles: as before
+
+
 def test_verify_without_any_usable_reading_is_unverifiable():
     clock = FakeClock()
     with mock.patch.object(agent_tools, "_wait_for_rollout", return_value=5.0), \

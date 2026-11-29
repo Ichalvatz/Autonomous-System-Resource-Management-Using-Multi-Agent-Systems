@@ -355,12 +355,19 @@ def run_monitor(dry_run=False):
             if follow is not None:
                 print(f"[{timestamp}] Pods changed to {replicas:.0f}: {follow}.")
 
-            if svm_hpa and anomaly_streak >= variants.CAPACITY_STREAK and not rewake_now:
+            if svm_hpa and (anomaly_streak >= variants.CAPACITY_STREAK or rewake_now):
                 # A39: a confirmed anomaly with the load outside the current count's band is capacity: the model's
                 # count goes to the HPA (no agent, no cooldown); inside the band it falls through to the agent below,
                 # which still needs ANOMALY_STREAK_REQUIRED readings (A39.1: CAPACITY_STREAK may be smaller).
+                # A39.2 (29/11): a re-wake asks the same question first. The agent has no scale tool, so with the load
+                # outside the band the re-wake is the HPA's (live 29/11 14:57: the re-wake went to the agent, which
+                # answered "capacity, left to the autoscaler", and the request came 3 readings later, ~100 s late).
                 target = variants.capacity_target(bundle, reading, load_trend(history))
                 if target is not None:
+                    if rewake_now:
+                        rewake_pending = False
+                        print(f"[{timestamp}] The last action's verification ended UNSTABLE with the load outside the "
+                              f"band: capacity, not a re-wake.")
                     if pending is not None:
                         print(f"[{timestamp}] Capacity: {pending['target']} pod(s) asked "
                               f"{now - pending['at']:.0f}s ago, waiting for the HPA.")

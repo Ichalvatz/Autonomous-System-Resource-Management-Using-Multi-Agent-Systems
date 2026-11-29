@@ -49,6 +49,7 @@ from kubernetes import client, config
 
 import health_model
 import nfr_metrics
+import variants
 
 
 # ===== Configuration ==========================================================================
@@ -763,6 +764,13 @@ def _check_stabilization(pre_action_metrics_json):
             points.append((elapsed, health_model.score(bundle, reading)))
             readings.append(reading)
             verdict = health_model.judge_trajectory(bundle, points)
+            if (verdict != "STABLE" and variants.ROLE == "svm-hpa"
+                    and not variants.load_in_band(bundle, reading["throughput"], reading["replicas"])):
+                # A39.2 (29/11): outside the band the score is below 0 at any latency, so the action cannot be judged,
+                # and the pod count is the HPA's: end here, so the detector can ask for it (live 29/11 14:55, a
+                # restart on a ramp: 80 s of WAIT with one pod at 73-78 rps before "worse").
+                verdict = (f"UNSTABLE: the load ({reading['throughput']:.1f} rps) is outside the healthy band of "
+                           f"{reading['replicas']:.0f} pod(s), so this cannot be judged; the pod count is the HPA's")
             print(f"   +{elapsed:3.0f}s [{window}] score {points[-1][1]:+.3f} ({_describe(reading)}) -> {verdict}")
             if verdict != "WAIT":
                 break
