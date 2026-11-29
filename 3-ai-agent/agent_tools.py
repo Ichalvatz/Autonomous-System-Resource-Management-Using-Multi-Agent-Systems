@@ -49,7 +49,6 @@ from kubernetes import client, config
 
 import health_model
 import nfr_metrics
-import variants
 
 
 # ===== Configuration ==========================================================================
@@ -706,25 +705,30 @@ def verify_metrics_stabilization(pre_action_metrics_json: str) -> str:
     return result
 
 
+def rollout_converged():
+    """One read of the deployment: (has the last rollout converged, "available/desired pods ready").
+    updated_replicas + observed_generation matter for a restart: the old pod stays "available" until the new one
+    replaces it, so counts alone pass too early. Used by _wait_for_rollout's loop and, without waiting, by the svm-hpa
+    detector once per reading to start judging a restart (A39.3)."""
+    get_kube_config()
+    dep = client.AppsV1Api().read_namespaced_deployment(name=ALLOWED_DEPLOYMENT, namespace=ALLOWED_NAMESPACE)
+    desired, status = dep.spec.replicas or 0, dep.status
+    done = ((status.observed_generation or 0) >= (dep.metadata.generation or 0)
+            and (status.updated_replicas or 0) == desired
+            and (status.available_replicas or 0) == desired
+            and (status.replicas or 0) == desired)
+    return done, f"{status.available_replicas or 0}/{desired} pods ready"
+
+
 def _wait_for_rollout(timeout_seconds):
-    """Block until available replicas == desired replicas (or timeout); return seconds waited.
+    """Block until the rollout converged (or timeout); return seconds waited.
     The ready / desired counts at the end are kept in run_outcome["rollout"] for the report."""
     started = time.monotonic()
     run_outcome["rollout"] = ""
     try:
-        get_kube_config()
-        apps_v1 = client.AppsV1Api()
         while time.monotonic() - started < timeout_seconds:
-            dep = apps_v1.read_namespaced_deployment(name=ALLOWED_DEPLOYMENT, namespace=ALLOWED_NAMESPACE)
-            desired = dep.spec.replicas or 0
-            status = dep.status
-            # updated_replicas + observed_generation matter for a restart: the old pod
-            # stays "available" until the new one replaces it, so counts alone pass too early.
-            run_outcome["rollout"] = f"{status.available_replicas or 0}/{desired} pods ready"
-            if ((status.observed_generation or 0) >= (dep.metadata.generation or 0)
-                    and (status.updated_replicas or 0) == desired
-                    and (status.available_replicas or 0) == desired
-                    and (status.replicas or 0) == desired):
+            done, run_outcome["rollout"] = rollout_converged()
+            if done:
                 break
             time.sleep(3)
         else:
@@ -764,13 +768,6 @@ def _check_stabilization(pre_action_metrics_json):
             points.append((elapsed, health_model.score(bundle, reading)))
             readings.append(reading)
             verdict = health_model.judge_trajectory(bundle, points)
-            if (verdict != "STABLE" and variants.ROLE == "svm-hpa"
-                    and not variants.load_in_band(bundle, reading["throughput"], reading["replicas"])):
-                # A39.2 (29/11): outside the band the score is below 0 at any latency, so the action cannot be judged,
-                # and the pod count is the HPA's: end here, so the detector can ask for it (live 29/11 14:55, a
-                # restart on a ramp: 80 s of WAIT with one pod at 73-78 rps before "worse").
-                verdict = (f"UNSTABLE: the load ({reading['throughput']:.1f} rps) is outside the healthy band of "
-                           f"{reading['replicas']:.0f} pod(s), so this cannot be judged; the pod count is the HPA's")
             print(f"   +{elapsed:3.0f}s [{window}] score {points[-1][1]:+.3f} ({_describe(reading)}) -> {verdict}")
             if verdict != "WAIT":
                 break

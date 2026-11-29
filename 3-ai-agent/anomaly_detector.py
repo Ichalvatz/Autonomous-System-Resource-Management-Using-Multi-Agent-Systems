@@ -118,6 +118,8 @@ def print_summary(stats, started_at, dry_run):
     if "capacity_requests" in stats:
         print(f"  Capacity requests (svm-hpa): {stats['capacity_requests']} ({stats['capacity_applied']} applied by the "
               f"HPA, {stats['capacity_not_applied']} not within {health_model.ROLLOUT_WAIT_SECONDS}s)")
+        print(f"  Agent busy (svm-hpa):        {stats['agent_busy']} readings with an anomaly inside the band while "
+              "the agent worked")
     if stats["agent_errors"]:
         print(f"  Agent runs that raised:      {stats['agent_errors']} (see the log above)")
     if dry_run:
@@ -163,7 +165,54 @@ def _outcome(result):
     return bool(result), False, "", None, False
 
 
-def run_monitor(dry_run=False):
+class AgentRunner:
+    """
+    svm-hpa (A39.3, 2026-11-29, the user's idea: "while the agent works the SVM keeps working; if the agent is busy it
+    is not woken again, but if a scale is needed it is done"): one agent run at a time in a daemon thread
+    (agent.start_agent_run: memory, LLM, tools, no verification), so the detector's loop never waits for it and the
+    HPA keeps getting the model's pod count. The detector judges the run's action itself (judge_trajectory) and then
+    records it (agent.finish_agent_run). smolagents 1.24 times out code with a ThreadPoolExecutor, not signals, and
+    LiteLLM with its timeout argument, so both work outside the main thread.
+    """
+
+    def __init__(self, start_run):
+        self._start_run = start_run
+        self._thread = None
+        self._result = None
+        self.started_at = None
+
+    def start(self, metrics_json):
+        self._result, self.started_at = None, time.monotonic()
+
+        def work():
+            try:
+                self._result = self._start_run(metrics_json)
+            except Exception as e:      # start_agent_run survives LLM errors; anything else is reported, not fatal
+                self._result = {"error": f"{type(e).__name__}: {e}"}
+
+        self._thread = threading.Thread(target=work, name="aiops-agent", daemon=True)
+        self._thread.start()
+
+    def busy(self):
+        """A run started and its record not taken yet (it may have just finished: one run at a time)."""
+        return self._thread is not None
+
+    def take(self):
+        """The finished run's record, once; None while it runs or when nothing ran."""
+        if self._thread is None or self._thread.is_alive():
+            return None
+        self._thread = None
+        return self._result
+
+
+def _trajectory_text(points):
+    shown = points if len(points) <= 6 else points[:2] + points[-4:]
+    return " -> ".join(f"{s:+.2f}" for _, s in shown) + f" by +{points[-1][0]:.0f} s"
+
+
+def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None):
+    """runner / rollout_check / finish_run: svm-hpa's AgentRunner, agent_tools.rollout_converged and
+    agent.finish_agent_run, replaceable for the tests."""
     print(f"Loading anomaly detection model from: {MODEL_FILENAME}")
     bundle = load_model()
     if bundle is None:
@@ -189,8 +238,17 @@ def run_monitor(dry_run=False):
                         "would_trigger", "desired"],
         )
         csv_writer.writeheader()
-    else:
+    svm_hpa = variants.ROLE == "svm-hpa"
+    if not dry_run:
         from agent import trigger_ai_agent
+        if svm_hpa:      # A39.3: the agent in the background, its action judged here
+            if runner is None:
+                from agent import start_agent_run
+                runner = AgentRunner(start_agent_run)
+            if finish_run is None:
+                from agent import finish_agent_run as finish_run
+            if rollout_check is None:
+                from agent_tools import rollout_converged as rollout_check
 
     print("✅ Model loaded. Starting continuous monitoring...")
 
@@ -199,10 +257,9 @@ def run_monitor(dry_run=False):
         "followed": 0, "follow_waits": 0, "follow_unstable": 0, "no_clean_data": 0,
         "skipped_low_traffic": 0, "skipped_missing": 0, "agent_errors": 0,
     }
-    svm_hpa = variants.ROLE == "svm-hpa"
     server = None
     if svm_hpa:
-        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0)
+        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0)
         # The count at the start, from the deployment itself: with no traffic yet there is no reading, and KEDA must
         # not get a 503 (its fallback would ask for 5 pods; seen in the first check, 2026-11-29).
         DESIRED["replicas"] = None
@@ -215,6 +272,8 @@ def run_monitor(dry_run=False):
             server = start_desired_server()
             print(f"svm-hpa: the model's pod count is served at http://127.0.0.1:{DESIRED_PORT}/desired (KEDA -> HPA).")
     pending = None       # svm-hpa: {"target", "at"}, a count asked of the HPA and not yet seen in the readings
+    outside_streak = 0   # svm-hpa: readings in a row with the load outside the current count's band
+    agent_run = None     # svm-hpa: the finished agent run whose action is being judged here (A39.3)
     started_at = time.monotonic()
     anomaly_streak = 0
     last_replicas = None
@@ -244,6 +303,7 @@ def run_monitor(dry_run=False):
             replicas = reading["replicas"]
             throughput = reading["throughput"]
             timestamp = datetime.now().strftime("%H:%M:%S")
+            target = None        # svm-hpa: the model's count when the load is outside the current count's band
             if svm_hpa:
                 if DESIRED["replicas"] is None:
                     DESIRED["replicas"] = int(round(replicas))     # the count at the start: nothing to change yet
@@ -258,17 +318,80 @@ def run_monitor(dry_run=False):
                           f"{health_model.ROLLOUT_WAIT_SECONDS}s (still {replicas:.0f}).")
                     pending = None
 
+                # A39.3: the agent's run ended in its thread. An action is judged here, from its rollout on, as any
+                # change of the HPA; a run without one is recorded at once.
+                done = runner.take() if runner is not None else None
+                if done is not None:
+                    took = now - runner.started_at
+                    if done.get("error"):
+                        stats["agent_errors"] += 1
+                        cooldown_until = now + AGENT_COOLDOWN_SECONDS
+                        print(f"[{timestamp}] ⚠️ Agent run failed outside the agent: {done['error']}. "
+                              "Monitoring continues.")
+                    elif done["actions"]:
+                        agent_run = {**done, "finished_at": now}
+                        following = {"seen": now, "start": None, "points": [], "agent_run": True}
+                        window_from = None
+                        stats["followed"] += 1
+                        print(f"[{timestamp}] The agent finished after {took:.0f}s: {'; '.join(done['actions'])}. "
+                              "The detector judges it once its rollout has converged.")
+                    else:
+                        finish_run(done)
+                        cooldown_until = now + AGENT_COOLDOWN_SECONDS
+                        print(f"[{timestamp}] The agent finished after {took:.0f}s without an action: "
+                              f"{(done.get('response') or done.get('agent_error') or '')[:160]}")
+
+                # A39.3: the capacity question at every reading, first. It needs only the load (the model at the
+                # safe latency and errors, variants.load_in_band), so neither a recent change nor a running agent
+                # holds it.
+                history.append((now, throughput))
+                while history and now - history[0][0] > TREND_WINDOW_SECONDS:
+                    history.popleft()
+                if throughput >= MIN_THROUGHPUT_RPS:
+                    target = variants.capacity_target(bundle, reading, load_trend(history))
+                outside_streak = outside_streak + 1 if target is not None else 0
+                if target is not None and outside_streak >= variants.CAPACITY_STREAK:
+                    if rewake_pending:
+                        rewake_pending = False
+                        print(f"[{timestamp}] The last action was judged UNSTABLE and the load is outside the band: "
+                              "capacity, not a re-wake.")
+                    if pending is not None:
+                        print(f"[{timestamp}] Capacity: {pending['target']} pod(s) asked "
+                              f"{now - pending['at']:.0f}s ago, waiting for the HPA.")
+                    elif target != int(round(replicas)):
+                        DESIRED["replicas"] = target
+                        pending = {"target": target, "at": now}
+                        stats["capacity_requests"] += 1
+                        print(f"[{timestamp}] Capacity: {throughput:.1f} rps is outside the healthy band of "
+                              f"{replicas:.0f} pod(s): {replicas:.0f} -> {target} requested from the HPA.")
+                    else:
+                        print(f"[{timestamp}] Capacity: {throughput:.1f} rps is outside the healthy band of "
+                              f"{replicas:.0f} pod(s), and {replicas:.0f} is already the model's count within the "
+                              "limits; nothing to change.")
+                elif target is not None:
+                    print(f"[{timestamp}] Capacity: {throughput:.1f} rps is outside the healthy band of "
+                          f"{replicas:.0f} pod(s) ({outside_streak}/{variants.CAPACITY_STREAK}).")
+
             # A pod-count change no verification watched (A32): followed with the verification's rule on post-change
             # data, from the reading that shows its pods ready (or after ROLLOUT_WAIT_SECONDS: a pod may never become
             # ready). After a run of the agent whose verification watched its change, last_replicas is None here.
+            # svm-hpa (A39.3): a change while the agent's restart is being judged keeps it in the judgement.
             if last_replicas is not None and replicas != last_replicas:
-                following = {"seen": now, "start": None, "points": []}
+                following = {"seen": now, "start": None, "points": [], "agent_run": agent_run is not None}
                 window_from = None
                 stats["followed"] += 1
             last_replicas = replicas
             if following is not None and following["start"] is None:
-                if ((reading.get("ready_replicas") or 0) >= replicas
-                        or now - following["seen"] >= health_model.ROLLOUT_WAIT_SECONDS):
+                if following.get("agent_run"):
+                    # a restart keeps the old pod ready until the new one replaces it: wait for the rollout itself
+                    try:
+                        ready = rollout_check()[0]
+                    except Exception as e:
+                        print(f"[{timestamp}] ⚠️ Could not read the rollout status: {e}")
+                        ready = False
+                else:
+                    ready = (reading.get("ready_replicas") or 0) >= replicas
+                if ready or now - following["seen"] >= health_model.ROLLOUT_WAIT_SECONDS:
                     following["start"] = window_from = now
                 window = None      # this reading still holds data from before the change took effect
             if window is None:
@@ -278,9 +401,10 @@ def run_monitor(dry_run=False):
                 anomaly_streak = 0
                 time.sleep(INTERVAL_SECONDS)
                 continue
-            history.append((now, throughput))
-            while history and now - history[0][0] > TREND_WINDOW_SECONDS:
-                history.popleft()
+            if not svm_hpa:      # svm-hpa appended it above, before the capacity question
+                history.append((now, throughput))
+                while history and now - history[0][0] > TREND_WINDOW_SECONDS:
+                    history.popleft()
 
             # Data quality gate: not enough traffic for a meaningful evaluation.
             if throughput < MIN_THROUGHPUT_RPS:
@@ -303,13 +427,41 @@ def run_monitor(dry_run=False):
             )
 
             follow = None
-            if following is not None:
-                following["points"].append((now - following["start"], score))
-                follow = health_model.judge_trajectory(bundle, following["points"])
+            judged_run = False
+            # svm-hpa (A39.3): with the load outside the band the score is below 0 at any latency, so nothing can be
+            # judged yet; the HPA was asked above, and the judgement goes on at the new count.
+            if following is not None and target is None:
+                points = following["points"]
+                points.append((now - following["start"], score))
+                follow = health_model.judge_trajectory(bundle, points)
                 if follow != "WAIT":
+                    judged_run = bool(following.get("agent_run"))
                     following = None
+            if judged_run and agent_run is not None:
+                # the agent's action, judged as any change (the verification's rule on post-change data); recorded
+                # now, in the memory and incident_log.csv
+                detail = f"{follow} (judged by the detector on data since the rollout: {_trajectory_text(points)})"
+                if follow == "STABLE":
+                    finish_run(agent_run, "STABLE", detail, round(now - agent_run["finished_at"]), round(score, 4))
+                    rewakes_in_a_row = 0
+                    cooldown_until = now + AGENT_COOLDOWN_SECONDS
+                    print(f"[{timestamp}] The agent's {'; '.join(agent_run['actions'])}: STABLE.")
+                else:
+                    again = rewakes_in_a_row < MAX_REWAKES
+                    finish_run(agent_run, "UNSTABLE", detail, None, round(score, 4), rewake=again)
+                    if again:
+                        rewakes_in_a_row += 1
+                        rewake_pending = True
+                    else:
+                        rewakes_in_a_row = 0
+                        cooldown_until = now + AGENT_COOLDOWN_SECONDS
+                    print(f"[{timestamp}] The agent's {'; '.join(agent_run['actions'])}: {follow}"
+                          + (f": ο Agent ξαναξυπνά ({rewakes_in_a_row}/{MAX_REWAKES})." if again else "."))
+                agent_run = None
 
-            if prediction == -1:
+            if svm_hpa and target is not None:
+                anomaly_streak = 0     # capacity, the HPA's: not a reason to wake the agent
+            elif prediction == -1:
                 stats["anomalous"] += 1
                 anomaly_streak += 1
             else:
@@ -319,7 +471,7 @@ def run_monitor(dry_run=False):
             if follow == "WAIT":
                 anomaly_streak = 0     # anomalous but moving towards healthy since the change, or too early to tell
                 stats["follow_waits"] += 1
-            elif follow is not None and follow.startswith("UNSTABLE"):
+            elif follow is not None and follow.startswith("UNSTABLE") and not judged_run:
                 anomaly_streak = max(anomaly_streak, ANOMALY_STREAK_REQUIRED)   # the rule has confirmed it
                 stats["follow_unstable"] += 1
             cooldown_left = cooldown_until - time.monotonic()
@@ -341,7 +493,8 @@ def run_monitor(dry_run=False):
                 csv_file.flush()
 
             if prediction != -1:
-                settled = f" The change to {replicas:.0f} pod(s) is healthy." if follow == "STABLE" else ""
+                settled = (f" The change to {replicas:.0f} pod(s) is healthy." if follow == "STABLE" and not judged_run
+                           else "")
                 print(f"[{timestamp}]  Normal operation.{settled}")
                 time.sleep(INTERVAL_SECONDS)
                 continue
@@ -352,37 +505,19 @@ def run_monitor(dry_run=False):
                       "tell).")
                 time.sleep(INTERVAL_SECONDS)
                 continue
-            if follow is not None:
+            if follow is not None and not judged_run:
                 print(f"[{timestamp}] Pods changed to {replicas:.0f}: {follow}.")
 
-            if svm_hpa and (anomaly_streak >= variants.CAPACITY_STREAK or rewake_now):
-                # A39: a confirmed anomaly with the load outside the current count's band is capacity: the model's
-                # count goes to the HPA (no agent, no cooldown); inside the band it falls through to the agent below,
-                # which still needs ANOMALY_STREAK_REQUIRED readings (A39.1: CAPACITY_STREAK may be smaller).
-                # A39.2 (29/11): a re-wake asks the same question first. The agent has no scale tool, so with the load
-                # outside the band the re-wake is the HPA's (live 29/11 14:57: the re-wake went to the agent, which
-                # answered "capacity, left to the autoscaler", and the request came 3 readings later, ~100 s late).
-                target = variants.capacity_target(bundle, reading, load_trend(history))
-                if target is not None:
-                    if rewake_now:
-                        rewake_pending = False
-                        print(f"[{timestamp}] The last action's verification ended UNSTABLE with the load outside the "
-                              f"band: capacity, not a re-wake.")
-                    if pending is not None:
-                        print(f"[{timestamp}] Capacity: {pending['target']} pod(s) asked "
-                              f"{now - pending['at']:.0f}s ago, waiting for the HPA.")
-                    elif target != int(round(replicas)):
-                        DESIRED["replicas"] = target
-                        pending = {"target": target, "at": now}
-                        stats["capacity_requests"] += 1
-                        anomaly_streak = 0
-                        print(f"[{timestamp}] Capacity: {throughput:.1f} rps is outside the healthy band of "
-                              f"{replicas:.0f} pod(s): {replicas:.0f} -> {target} requested from the HPA.")
-                    else:
-                        print(f"[{timestamp}] Capacity: {throughput:.1f} rps is above every band and "
-                              f"{replicas:.0f} pod(s) is the maximum; nothing to add.")
-                    time.sleep(INTERVAL_SECONDS)
-                    continue
+            if svm_hpa and target is not None:
+                time.sleep(INTERVAL_SECONDS)       # capacity: asked of the HPA above
+                continue
+            if svm_hpa and runner is not None and (runner.busy() or agent_run is not None) and should_trigger:
+                # A39.3: one agent at a time; the anomaly is inside the band, so it is the running one's
+                stats["agent_busy"] += 1
+                print(f"[{timestamp}] Anomaly inside the band; the agent is already working "
+                      f"({now - runner.started_at:.0f}s), so it is not woken again.")
+                time.sleep(INTERVAL_SECONDS)
+                continue
             if (should_trigger and not rewake_now and variants.ROLE == "after-hpa"
                     and variants.capacity_explains(bundle, reading, load_trend(history))):
                 # A38 4.1: over- or under-provisioning is the HPA's job; the streak goes on, no cooldown starts
@@ -414,6 +549,16 @@ def run_monitor(dry_run=False):
 
             if dry_run:
                 print("🧪 [DRY RUN] The agent would be woken up now — not calling it.")
+            elif svm_hpa:
+                # A39.3: in the background; its action is judged here once it is done (above)
+                trend = load_trend(history)
+                runner.start(json.dumps({**reading, "window": window, "score": round(score, 4),
+                                         "explanation": explanation,
+                                         "load_trend_rps_per_min": round(trend, 1) if trend is not None else None}))
+                print(f"[{timestamp}] The agent works in the background; the detector goes on every "
+                      f"{INTERVAL_SECONDS}s.")
+                time.sleep(INTERVAL_SECONDS)
+                continue
             else:
                 trend = load_trend(history)
                 # window: the reading's span, "1m" or the seconds since the last change took effect (A32.1); the

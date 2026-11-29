@@ -114,6 +114,18 @@ def test_rollout_wait_does_not_pass_while_old_pod_still_serves():
     assert api.read_namespaced_deployment.call_count == 3
 
 
+def test_rollout_converged_is_one_read_with_the_same_rule():
+    """A39.3: the svm-hpa detector asks once per reading, without waiting; the rule is _wait_for_rollout's."""
+    api = mock.MagicMock()
+    with mock.patch.object(agent_tools, "get_kube_config"), \
+         mock.patch.object(agent_tools.client, "AppsV1Api", return_value=api):
+        api.read_namespaced_deployment.return_value = _deployment(1, updated=1, available=1, replicas=2)
+        assert agent_tools.rollout_converged() == (False, "1/1 pods ready")      # the old pod is still there
+        api.read_namespaced_deployment.return_value = _deployment(1, updated=1, available=1, replicas=1)
+        assert agent_tools.rollout_converged() == (True, "1/1 pods ready")
+    assert api.read_namespaced_deployment.call_count == 2
+
+
 # ---------------------------------------------------------------- verification (score trajectory)
 
 class FakeClock:
@@ -182,19 +194,6 @@ def test_verify_still_anomalous_after_the_time_limit_is_unstable():
     # +0.2 every 10 s: 0.6 over 30 s, more than the noise, so always "improving", never healthy within 240 s
     verdict, text = verify_scores(-30.0, [-30.0 + 0.2 * i for i in range(40)])
     assert verdict == "UNSTABLE" and "still anomalous after 4 min" in text
-
-
-def test_verify_svm_hpa_ends_when_the_load_leaves_the_band():
-    """A39.2: in svm-hpa, a verification reading with the load outside the band ends the verification (UNSTABLE, the
-    pod count is the HPA's), instead of waiting while the score improves (29/11 14:55: 80 s of WAIT)."""
-    with mock.patch.object(agent_tools.variants, "ROLE", "svm-hpa"), \
-         mock.patch.object(agent_tools.variants, "load_in_band", return_value=False):
-        verdict, text = verify_scores(-8.0, [-8.0 + 1.0 * i for i in range(10)])
-    assert verdict == "UNSTABLE" and "outside the healthy band of 1 pod(s)" in text.splitlines()[0]
-    with mock.patch.object(agent_tools.variants, "ROLE", "svm-hpa"), \
-         mock.patch.object(agent_tools.variants, "load_in_band", return_value=True):
-        assert verify_scores(-8.0, [-8.0 + 1.0 * i for i in range(10)])[0] == "STABLE"   # inside the band: as before
-    assert verify_scores(-8.0, [-8.0 + 1.0 * i for i in range(10)])[0] == "STABLE"       # other roles: as before
 
 
 def test_verify_without_any_usable_reading_is_unverifiable():

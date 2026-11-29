@@ -308,3 +308,12 @@ LLM) → `prompt_eval_cases.json`, `prompt_eval_results.jsonl`, `prompt_eval.md`
 | Η σύγκριση του v12 (`comparison_nfr.md` και τα τρία σχήματα timelines) | `4-load-testing/` | `4-load-testing/archive/comparison_campaign-2026-11-01_v12/`, από το git πριν τη γράψει από πάνω το τέλος της καμπάνιας του v14. |
 | Τα παραδείγματα του v10 / v12 στα `presentation.md`, `system_overview.md` §5, `study_guide.md` §6.4, `manual_testing.md` | τα ίδια αρχεία | Πραγματικά περιστατικά της καμπάνιας του v14 (stuck 8/11 20:07, cpuhog 21:12, κανονικό 14:45 και 22:07). Τα παλιά: στο git (tag `v12-campaign`). |
 | Ο πίνακας score / p95 του `presentation.md` §4.3 | `thesis_notes/presentation.md` | Ήταν ακόμα του μοντέλου v11 (+1.00 στο υγιές, −0.94 στη NFR)· τώρα του μοντέλου που τρέχει (v12: +0.59, −0.80). |
+
+## 15. v16, Α39.3 (2026-11-29 βράδυ)
+
+| Τι έφυγε | Από πού | Τι μπήκε / γιατί |
+|---|---|---|
+| Η σύγχρονη κλήση του agent στον ρόλο svm-hpa (ο detector περίμενε LLM, restart και επαλήθευση) | `3-ai-agent/anomaly_detector.py` | `AgentRunner`: ο agent σε thread (`agent.start_agent_run`), και το restart το κρίνει ο detector (`judge_trajectory`, `agent.finish_agent_run`). Ο v15 και το after-hpa μένουν σύγχρονα. |
+| Α39.2(α): η επαλήθευση του agent τελείωνε όταν το φορτίο έβγαινε από τη ζώνη | `agent_tools._check_stabilization` | Δεν χρειάζεται: το svm-hpa δεν καλεί την επαλήθευση του agent, και ο detector δεν κρίνει όσο το φορτίο είναι έξω από τη ζώνη. Το παλιό: commit `593c2eb`. |
+| Α39.2(β) και το κλαδί «χωρητικότητα μετά από streak» | `anomaly_detector.run_monitor` | Η ερώτηση της χωρητικότητας σε κάθε μέτρηση, πρώτη (Α39.3). |
+| `AIOPS_CAPACITY_STREAK` default 3 | `3-ai-agent/variants.py` | Default 1 (Α39.1). |

@@ -10,10 +10,11 @@ in campaign-v15-2026-11-26; each variant changes one thing.
                              reads the detector's /desired, 3-ai-agent/svm_scaledobject.yaml): a confirmed anomaly with the
                              load outside the current count's healthy band is capacity (the detector asks for the model's
                              minimum), inside it the agent is woken; the agent's tools and prompt as after-hpa
-  AIOPS_CAPACITY_STREAK=<n>  svm-hpa only (A39.1, 2026-11-29 13:40, declared before its run): the anomalous readings in a
-                             row before a capacity request (default 3 = ANOMALY_STREAK_REQUIRED, A39 as declared). The
-                             agent is still woken only after 3. Added after the first check run: at 1->2 the 3 readings
-                             cost 20 s while one pod went from 58.8 to 70.8 rps (p95 0.25 -> 0.79 s)
+  AIOPS_CAPACITY_STREAK=<n>  svm-hpa only (A39.1, 2026-11-29 13:40, declared before its run): the readings in a row with
+                             the load outside the band before a capacity request. Default 1 since A39.3 (the user: "if
+                             you think we do it right, go"; A39 had 3). The agent is still woken only after 3 anomalous
+                             readings. Added after the first check run: at 1->2 the 3 readings cost 20 s while one pod
+                             went from 58.8 to 70.8 rps (p95 0.25 -> 0.79 s); offline, 1 gave 0 extra requests in 42 runs
   AIOPS_RULE_FIRST=on        code applies the prompt's step 2A (capacity -> scale to the minimum) with no LLM (4.3)
   AIOPS_PROMPT=no-minimum | no-table | examples | free
                              what the prompt says about the pod counts (4.4) and the freedom of the scale (4.5)
@@ -34,7 +35,7 @@ PROMPT = os.getenv("AIOPS_PROMPT", "v15").lower()
 MEMORY_EPISODE = os.getenv("AIOPS_MEMORY", "on").lower() == "episode"
 MODEL_PATH = os.getenv("AIOPS_MODEL") or None
 SCALE_DOC_MAX = os.getenv("AIOPS_SCALE_DOC", "v15").lower() == "max"
-CAPACITY_STREAK = int(os.getenv("AIOPS_CAPACITY_STREAK", "3"))   # svm-hpa: readings in a row before a capacity request
+CAPACITY_STREAK = int(os.getenv("AIOPS_CAPACITY_STREAK", "1"))   # svm-hpa: readings outside the band before a request
 PROMPTS = ("v15", "no-minimum", "no-table", "examples", "free")
 FREE_SCALE_DELTA = 4          # 4.5: "the table says +2, the agent may do +4": any count 1..5 in one call
 REACTION_MINUTES = 1.5        # = agent.REACTION_MINUTES
@@ -168,7 +169,8 @@ _AFTER_HPA_DECIDE = (
 _SVM_HPA_DECIDE = (
     "1. Capacity is not your job here: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model asks "
     "for. The monitor wakes you only when the load is inside the healthy band of the current pod count and latency or "
-    "errors are still bad, so the pods should be enough.\n"
+    "errors are still bad, so the pods should be enough. The pod count may change while you work: the autoscaler "
+    "keeps following the load.\n"
     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
     "system refuses a restart until you have used both), then act on the cause.\n")
 _AFTER_HPA_CAPACITY = "   - If it turns out to be capacity, scale as in 2A.\n"

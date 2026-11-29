@@ -59,7 +59,7 @@ class Clock:
         self.t += seconds
 
 
-def run(readings, dry_run=False, trigger=None, csv_path=None, windows=None):
+def run(readings, dry_run=False, trigger=None, csv_path=None, windows=None, monitor_kw=None):
     """Run the real loop over these readings (one per 10 s, the first at t = 1000); return the fake trigger_ai_agent.
     windows: a list that receives the window of every reading the loop asked for."""
     it = iter(readings)
@@ -83,7 +83,7 @@ def run(readings, dry_run=False, trigger=None, csv_path=None, windows=None):
          mock.patch.object(ad, "time", types.SimpleNamespace(monotonic=clock.monotonic, sleep=clock.sleep)), \
          mock.patch.object(ad, "DRY_RUN_CSV", str(csv_path) if csv_path else ad.DRY_RUN_CSV), \
          mock.patch.dict(sys.modules, {"agent": None if dry_run else agent_module}):
-        ad.run_monitor(dry_run=dry_run)
+        ad.run_monitor(dry_run=dry_run, **(monitor_kw or {}))
     return agent_module.trigger_ai_agent
 
 
@@ -254,34 +254,73 @@ def test_the_agent_gets_the_load_trend():
     assert sent["load_trend_rps_per_min"] > 0
 
 
-# v16 (A39, 2026-11-29): AIOPS_ROLE=svm-hpa. A confirmed anomaly with the load outside the current count's band is
-# capacity: the detector asks the HPA (through /desired) for the model's count and does not wake the agent; inside the
-# band the agent is woken as before. The model's rule is replaced by "outside the band of 1 pod above 80 rps -> 2 pods".
-OVER_A = reading(p95=1.0, rps=95.0)      # anomalous and outside the band
+# v16 (A39, 2026-11-29): AIOPS_ROLE=svm-hpa. The load outside the current count's band is capacity: the detector asks
+# the HPA (through /desired) for the model's count; inside the band an anomaly wakes the agent. A39.3 (same day): the
+# capacity question at every reading, first (1 reading outside the band, A39.1), and the agent in the background
+# (FakeRunner here), its action judged by the detector. The model's rule is replaced by "a pod serves 80 rps".
+OVER_A = reading(p95=1.0, rps=95.0)      # anomalous and outside the band of 1 pod
 AT2 = reading(p95=0.1, rps=95.0, reps=2)
 
 
 def fake_target(_bundle, r, _trend):
-    return None if r["throughput"] <= 80 else 2
+    return None if r["throughput"] <= 80 * r["replicas"] else int(r["replicas"]) + 1
 
 
-def run_svm_hpa(readings, **kw):
+class FakeRunner:
+    """The agent's thread: busy for `busy` readings after start(), then its run record (actions as given)."""
+
+    def __init__(self, busy=0, actions=("restart",)):
+        self.busy_for, self.actions, self.starts, self.left, self.started_at = busy, list(actions), [], None, None
+
+    def start(self, metrics_json):
+        self.starts.append(json.loads(metrics_json))
+        self.left, self.started_at = self.busy_for, ad.time.monotonic()
+
+    def busy(self):
+        return self.left is not None
+
+    def take(self):
+        if self.left is None:
+            return None
+        if self.left > 0:
+            self.left -= 1
+            return None
+        self.left = None
+        return {"actions": list(self.actions), "response": "Root cause: a stuck job.", "agent_error": ""}
+
+
+def run_svm_hpa(readings, runner=None, rollout=True, **kw):
+    runner = runner or FakeRunner()
+    finish = mock.Mock()
     with mock.patch.object(ad.variants, "ROLE", "svm-hpa"), \
          mock.patch.object(ad.variants, "capacity_target", side_effect=fake_target), \
          mock.patch.object(ad, "start_desired_server", return_value=mock.Mock()), \
          mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=1):
-        return run(readings, **kw)
+        trigger = run(readings, monitor_kw=None if kw.get("dry_run") else
+                      {"runner": runner, "rollout_check": lambda: (rollout, "x"), "finish_run": finish}, **kw)
+    return types.SimpleNamespace(trigger=trigger, runner=runner, finish=finish)
 
 
-def test_svm_hpa_capacity_goes_to_the_hpa_not_the_agent(capsys):
-    trigger = run_svm_hpa([N, OVER_A, OVER_A, OVER_A])
-    assert trigger.call_count == 0 and ad.DESIRED["replicas"] == 2
+def test_svm_hpa_capacity_goes_to_the_hpa_at_the_first_reading_outside_the_band(capsys):
+    r = run_svm_hpa([N, OVER_A])
+    assert r.runner.starts == [] and r.trigger.call_count == 0 and ad.DESIRED["replicas"] == 2
     assert "1 -> 2 requested from the HPA" in capsys.readouterr().out
 
 
-def test_svm_hpa_an_anomaly_inside_the_band_wakes_the_agent():
-    trigger = run_svm_hpa([N, A, A, A])
-    assert trigger.call_count == 1 and ad.DESIRED["replicas"] == 1
+def test_svm_hpa_default_capacity_streak_is_1_and_3_waits_for_three():
+    assert ad.variants.CAPACITY_STREAK == 1 and ad.ANOMALY_STREAK_REQUIRED == 3
+    with mock.patch.object(ad.variants, "CAPACITY_STREAK", 3):
+        run_svm_hpa([N, OVER_A, OVER_A])
+        assert ad.DESIRED["replicas"] == 1
+        run_svm_hpa([N, OVER_A, OVER_A, OVER_A])
+        assert ad.DESIRED["replicas"] == 2
+
+
+def test_svm_hpa_an_anomaly_inside_the_band_wakes_the_agent_after_three():
+    assert run_svm_hpa([N, A, A]).runner.starts == []
+    r = run_svm_hpa([N, A, A, A])
+    assert len(r.runner.starts) == 1 and r.runner.starts[0]["latency_p95"] == 1.0 and r.trigger.call_count == 0
+    assert ad.DESIRED["replicas"] == 1
 
 
 def test_svm_hpa_one_request_until_the_hpa_applies_it(capsys):
@@ -291,7 +330,7 @@ def test_svm_hpa_one_request_until_the_hpa_applies_it(capsys):
 
 
 def test_svm_hpa_the_hpa_change_is_seen_and_followed(capsys):
-    run_svm_hpa([N, OVER_A, OVER_A, OVER_A, AT2, AT2, AT2, AT2])
+    run_svm_hpa([N, OVER_A, AT2, AT2, AT2, AT2])
     out = capsys.readouterr().out
     assert "The HPA set 2 pod(s), 10s after the request." in out
     assert "The change to 2 pod(s) is healthy." in out
@@ -303,40 +342,66 @@ def test_svm_hpa_a_request_not_applied_within_90_s_is_reported(capsys):
     assert "HPA did not apply 2 pod(s)" in out and out.count("requested from the HPA") == 2
 
 
-def test_svm_hpa_capacity_streak_1_asks_at_the_first_reading_outside_the_band(capsys):
-    """A39.1: AIOPS_CAPACITY_STREAK=1 asks the HPA at the first anomalous reading with the load outside the band; an
-    anomaly inside the band still needs 3 readings before the agent."""
-    with mock.patch.object(ad.variants, "CAPACITY_STREAK", 1):
-        trigger = run_svm_hpa([N, OVER_A])
-        assert trigger.call_count == 0 and ad.DESIRED["replicas"] == 2
-        assert "1 -> 2 requested from the HPA" in capsys.readouterr().out
-        assert run_svm_hpa([N, A, A]).call_count == 0
-        assert run_svm_hpa([N, A, A, A]).call_count == 1
+def test_svm_hpa_the_capacity_question_does_not_wait_for_post_change_data():
+    # 2 pods ready at 95 rps (the change is being waited on), then 170 rps: outside the band of 2 at once
+    run_svm_hpa([N, OVER_A, AT2, reading(p95=0.1, rps=170.0, reps=2)])
+    assert ad.DESIRED["replicas"] == 3
 
 
-def test_svm_hpa_a_rewake_with_the_load_outside_the_band_goes_to_the_hpa(capsys):
-    """A39.2: the agent's restart ended UNSTABLE and the load has left the band: the next reading asks the HPA at once
-    (no re-wake, no new streak); with the load inside the band the re-wake goes to the agent as before."""
-    outcome = {"resolved": False, "rewake": True, "verdict": "UNSTABLE: worse"}
-    trigger = mock.Mock(return_value=outcome)
-    run_svm_hpa([A, A, A, OVER_A], trigger=trigger)
-    assert trigger.call_count == 1 and ad.DESIRED["replicas"] == 2
+def test_svm_hpa_while_the_agent_works_the_load_leaving_the_band_goes_to_the_hpa(capsys):
+    """A39.3, the point of it: the agent is still in its thread when the load leaves the band; the HPA is asked at
+    that very reading, and the agent is not woken again."""
+    r = run_svm_hpa([N, A, A, A, OVER_A], runner=FakeRunner(busy=5))
+    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2
+    assert "1 -> 2 requested from the HPA" in capsys.readouterr().out
+
+
+def test_svm_hpa_while_the_agent_works_an_anomaly_inside_the_band_does_not_wake_it_again(capsys):
+    r = run_svm_hpa([N, A, A, A] + [A] * 6, runner=FakeRunner(busy=8))
+    assert len(r.runner.starts) == 1 and "the agent is already working" in capsys.readouterr().out
+
+
+def test_svm_hpa_the_restart_is_judged_by_the_detector_and_recorded(capsys):
+    # the run ends at the reading after the wake-up; its rollout has converged, so 20 s later the first reading is
+    # judged: healthy, STABLE, recorded once
+    r = run_svm_hpa([N, A, A, A, A, N, N, N])
+    assert len(r.runner.starts) == 1 and r.finish.call_count == 1
+    run, verdict, detail = r.finish.call_args.args[:3]
+    assert run["actions"] == ["restart"] and verdict == "STABLE" and "judged by the detector" in detail
+    assert "The agent's restart: STABLE." in capsys.readouterr().out
+
+
+def test_svm_hpa_a_restart_not_judged_before_its_rollout_converged():
+    r = run_svm_hpa([N, A, A, A, A, N, N, N], rollout=False)
+    assert r.finish.call_count == 0          # 90 s have not passed: the old pods may still be serving
+
+
+def test_svm_hpa_a_restart_that_does_not_help_rewakes_the_agent():
+    # inside the band, flat -0.5 from +20 s: "not improving" at +50 s, recorded UNSTABLE, and the agent woken again
+    r = run_svm_hpa([N, A, A, A] + [A] * 6)
+    assert r.finish.call_args.args[1] == "UNSTABLE" and r.finish.call_args.kwargs["rewake"] is True
+    assert len(r.runner.starts) == 2
+
+
+def test_svm_hpa_a_restart_on_a_ramp_waits_for_the_hpa_and_is_judged_at_the_new_count(capsys):
+    """The 29/11 case: cpuhog on a ramp, the agent restarts, and the load leaves the band before the restart can be
+    judged. Capacity goes to the HPA (no re-wake), and the judgement goes on at 2 pods, where it is healthy."""
+    r = run_svm_hpa([N, A, A, A, A, A, OVER_A, AT2, AT2, AT2, AT2])
     out = capsys.readouterr().out
-    assert "capacity, not a re-wake" in out and "1 -> 2 requested from the HPA" in out
-    trigger = mock.Mock(side_effect=[outcome, {"resolved": True, "rewake": False}])
-    assert run_svm_hpa([A, A, A, A], trigger=trigger).call_count == 2
+    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2 and "1 -> 2 requested" in out
+    assert r.finish.call_count == 1 and r.finish.call_args.args[1] == "STABLE"
 
 
-def test_svm_hpa_default_capacity_streak_is_3():
-    assert ad.variants.CAPACITY_STREAK == ad.ANOMALY_STREAK_REQUIRED == 3
-    assert run_svm_hpa([N, OVER_A, OVER_A]).call_count == 0 and ad.DESIRED["replicas"] == 1
+def test_svm_hpa_a_run_without_an_action_is_recorded_at_once():
+    r = run_svm_hpa([N, A, A, A, A], runner=FakeRunner(actions=()))
+    assert r.finish.call_count == 1 and r.finish.call_args.args[1:] == ()
 
 
 def test_svm_hpa_dry_run_logs_the_count(tmp_path):
     path = tmp_path / "dry.csv"
-    run_svm_hpa([N, OVER_A, OVER_A, OVER_A, OVER_A], dry_run=True, csv_path=path)
+    run_svm_hpa([N, OVER_A, OVER_A], dry_run=True, csv_path=path)
     rows = list(csv.DictReader(open(path)))
-    assert [r["desired"] for r in rows] == ["1", "1", "1", "1", "2"]
+    assert [r["desired"] for r in rows] == ["1", "2", "2"]
 
 
 def test_the_desired_endpoint():
@@ -358,3 +423,28 @@ def test_the_desired_endpoint():
     finally:
         server.shutdown()
         ad.DESIRED["replicas"] = None
+
+
+def test_agent_runner_runs_in_a_thread_and_hands_the_record_once():
+    import threading
+    gate = threading.Event()
+
+    def start_run(metrics_json):
+        gate.wait(5)
+        return {"actions": ["restart"], "metrics_json": metrics_json}
+
+    runner = ad.AgentRunner(start_run)
+    runner.start('{"x": 1}')
+    assert runner.busy() and runner.take() is None          # still running: the detector goes on
+    gate.set()
+    runner._thread.join(5)
+    assert runner.busy()                                     # finished, but its record not taken: still one run
+    assert runner.take() == {"actions": ["restart"], "metrics_json": '{"x": 1}'}
+    assert not runner.busy() and runner.take() is None
+
+
+def test_agent_runner_reports_an_error_instead_of_dying():
+    runner = ad.AgentRunner(lambda _m: 1 / 0)
+    runner.start("{}")
+    runner._thread.join(5)
+    assert runner.take() == {"error": "ZeroDivisionError: division by zero"}

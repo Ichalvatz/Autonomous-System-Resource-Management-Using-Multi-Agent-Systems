@@ -539,15 +539,12 @@ def incident_message(metrics, memory, recent):
     ])
 
 
-def trigger_ai_agent(metrics_json):
+def start_agent_run(metrics_json):
     """
-    Called from anomaly_detector.py when an anomaly is confirmed. Returns {"resolved", "rewake", "verdict",
-    "changed_at", "rolled_back"}: rewake asks the detector to wake the agent again at once (the verification saw the
-    state get worse or stop improving), except after a failed scale-down, which code has already undone; changed_at is
-    the time (time.monotonic, same process) the action's rollout converged, from which the detector's readings hold only
-    post-change data until they are a minute long (A32.1); None without an action. rolled_back (2026-11-10): code
-    restored the pod count of a failed scale-down, a change no verification watched, so the detector follows it; the
-    count is the one it saw before the run, so it cannot tell from the readings.
+    The first half of an agent run (A39.3, 2026-11-29): the memory lookup, the prompt, the LLM and its tools; no
+    verification. Returns the run's record for finish_agent_run. svm-hpa calls it in a thread
+    (anomaly_detector.AgentRunner) and the detector judges the action itself, so the pod count never waits for the agent;
+    trigger_ai_agent (agent-first, after-hpa) calls it and then verifies, as since v10.
     """
     started = time.monotonic()
     woke_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -586,58 +583,47 @@ def trigger_ai_agent(metrics_json):
         else:
             response = str(sre_agent.run(prompt))
     except Exception as e:
-        # Actions already applied before the error are still verified below.
+        # Actions already applied before the error are still verified (or judged by the detector).
         agent_error = f"{type(e).__name__}: {e}"
         print(f"\n[AIOps Agent] Agent crashed during execution: {e}")
     guard_stop()
-    agent_seconds = time.monotonic() - started
+    # Success is judged from what the tools recorded, not from the LLM's text.
+    return {"started": started, "woke_at": woke_at, "signature": strict_signature, "metrics": metrics,
+            "metrics_json": metrics_json, "memory_on": memory_on, "memory": memory, "response": response,
+            "agent_error": agent_error, "agent_seconds": time.monotonic() - started,
+            "actions": list(run_outcome["actions"]), "llm": dict(model.stats)}
 
-    # Judge success from what the tools recorded, not from the LLM's text.
-    actions = list(run_outcome["actions"])
-    verdict, detail, saved, rewake, changed_at, rolled_back = "", "", "", False, None, False
-    if not actions:
-        resolved = not agent_error
-        print(f"\n [AIOps Agent] No action applied to the cluster.\nAgent Final Output: {response}")
-    else:
-        print(f"\n [AIOps Agent] Actions {actions} applied. Verifying...")
-        print(verify_metrics_stabilization(metrics_json))
-        # Kept here: a rollback goes through the scale tool, which resets run_outcome.
-        verdict, detail = run_outcome["verification"] or "", run_outcome["detail"]
-        changed_at = run_outcome.get("changed_at")
-        recovery_s, score_after = run_outcome["recovery_s"], run_outcome["score_after"]
-        resolved = verdict == "STABLE"
-        diagnosis = response or f"(no LLM summary: {agent_error[:150]})"
-        saved = (save_incident(metrics, actions, verdict, diagnosis, AGENT_VERSION)
-                 if memory_on else "Not saved: memory disabled (AIOPS_MEMORY=off).")
-        print(f"💾 [Memory] {saved}")
-        chain = _episode() if variants.MEMORY_EPISODE and resolved else []
-        if chain and chain[0].get("metrics"):
-            # A38 5: the episode under the state of its first wake-up, with every action and verdict, so the next
-            # time that state comes the memory shows what the first action led to and what resolved it
-            steps = [f"{'; '.join(r['actions'])} (verification: {(r.get('detail') or r['verdict']).split(chr(10), 1)[0]})"
-                     for r in chain] + [f"{'; '.join(actions)} (verification: STABLE)"]
-            print(f"💾 [Memory, episode] {save_incident(chain[0]['metrics'], [' then '.join(steps)], 'STABLE', diagnosis, AGENT_VERSION + '-episode')}")
-        if resolved:
-            print(f"\n [AIOps Agent] Actions {actions} verified STABLE.\nSummary: {response}")
-        else:
-            print(f"\n [AIOps Agent] Actions {actions} not confirmed (verification: {verdict}).")
-            print(f"Agent Final Output: {response}")
-            rollback = _rollback_failed_scale_down(actions)
-            if rollback:
-                actions.append(rollback)
-                rolled_back = not rollback.endswith("FAILED")   # a failed one leaves the new count: seen as a change
-            rewake = verdict == "UNSTABLE" and not rollback
-        run_outcome.update(recovery_s=recovery_s, score_after=score_after)
 
-    _remember_run(woke_at, actions, verdict, detail, agent_error, response, metrics)
+def _save_memory(run, verdict):
+    """The incident memory after a run that acted (and the A38 5 episode). save_incident reads the verification's
+    detail, recovery and last score from run_outcome, which the verification or finish_agent_run has set."""
+    actions, resolved = run["actions"], verdict == "STABLE"
+    diagnosis = run["response"] or f"(no LLM summary: {run['agent_error'][:150]})"
+    saved = (save_incident(run["metrics"], actions, verdict, diagnosis, AGENT_VERSION)
+             if run["memory_on"] else "Not saved: memory disabled (AIOPS_MEMORY=off).")
+    print(f"💾 [Memory] {saved}")
+    chain = _episode() if variants.MEMORY_EPISODE and resolved else []
+    if chain and chain[0].get("metrics"):
+        # A38 5: the episode under the state of its first wake-up, with every action and verdict, so the next
+        # time that state comes the memory shows what the first action led to and what resolved it
+        steps = [f"{'; '.join(r['actions'])} (verification: {(r.get('detail') or r['verdict']).split(chr(10), 1)[0]})"
+                 for r in chain] + [f"{'; '.join(actions)} (verification: STABLE)"]
+        print(f"💾 [Memory, episode] {save_incident(chain[0]['metrics'], [' then '.join(steps)], 'STABLE', diagnosis, AGENT_VERSION + '-episode')}")
+    return saved
+
+
+def _record_run(run, actions, verdict, detail, saved, rewake):
+    """The run in "Your recent actions" (the next prompt) and its incident_log.csv row."""
+    metrics, llm = run["metrics"], run["llm"]
+    _remember_run(run["woke_at"], actions, verdict, detail, run["agent_error"], run["response"], metrics)
     _log_incident({
-        "woke_at": woke_at,
+        "woke_at": run["woke_at"],
         "agent_version": AGENT_VERSION,
-        "signature": strict_signature,
+        "signature": run["signature"],
         **{k: metrics.get(k) for k in ["throughput", "rps_per_pod", "latency_p95", "error_rate", "replicas",
                                        "ready_replicas", "avg_cpu_per_pod", "score"]},
         "explanation": "; ".join(metrics.get("explanation") or []),
-        "memory_hit": bool(MEMORY_HIT.match(memory)),
+        "memory_hit": bool(MEMORY_HIT.match(run["memory"])),
         "actions": "; ".join(actions),
         "verification": verdict,
         "verification_detail": detail.split("\n", 1)[0][:200],
@@ -645,14 +631,68 @@ def trigger_ai_agent(metrics_json):
         "score_after": run_outcome["score_after"] if actions else "",
         "rewake": rewake,
         "saved_to_memory": saved.startswith("Success"),
-        "agent_error": agent_error[:300],
-        "llm_calls": model.stats["calls"],
-        "llm_retries": model.stats["retries"],
-        "llm_fallback_calls": model.stats["fallback_calls"],
-        "llm_fenced": model.stats["fenced"],
-        "agent_seconds": round(agent_seconds, 1),
-        "total_seconds": round(time.monotonic() - started, 1),
-        "final_answer": response[:500],
+        "agent_error": run["agent_error"][:300],
+        "llm_calls": llm["calls"],
+        "llm_retries": llm["retries"],
+        "llm_fallback_calls": llm["fallback_calls"],
+        "llm_fenced": llm["fenced"],
+        "agent_seconds": round(run["agent_seconds"], 1),
+        "total_seconds": round(time.monotonic() - run["started"], 1),
+        "final_answer": run["response"][:500],
     })
+
+
+def finish_agent_run(run, verdict="", detail="", recovery_s=None, score_after=None, rewake=False):
+    """
+    The second half of a svm-hpa run (A39.3): the detector has judged the action with judge_trajectory, as it judges
+    every change of the HPA (verdict STABLE / UNSTABLE, detail its line), or there was no action (verdict ""). Saves the
+    memory, the recent actions and the incident_log row, as trigger_ai_agent does after its own verification.
+    """
+    run_outcome.update(verification=verdict or None, detail=detail, recovery_s=recovery_s, score_after=score_after)
+    saved = ""
+    if run["actions"]:
+        saved = _save_memory(run, verdict)
+        state = "verified STABLE" if verdict == "STABLE" else f"not confirmed ({detail or verdict})"
+        print(f"\n [AIOps Agent] Actions {run['actions']} {state} (judged by the detector).")
+    _record_run(run, list(run["actions"]), verdict, detail, saved, rewake)
+
+
+def trigger_ai_agent(metrics_json):
+    """
+    Called from anomaly_detector.py when an anomaly is confirmed. Returns {"resolved", "rewake", "verdict",
+    "changed_at", "rolled_back"}: rewake asks the detector to wake the agent again at once (the verification saw the
+    state get worse or stop improving), except after a failed scale-down, which code has already undone; changed_at is
+    the time (time.monotonic, same process) the action's rollout converged, from which the detector's readings hold only
+    post-change data until they are a minute long (A32.1); None without an action. rolled_back (2026-11-10): code
+    restored the pod count of a failed scale-down, a change no verification watched, so the detector follows it; the
+    count is the one it saw before the run, so it cannot tell from the readings.
+    """
+    run = start_agent_run(metrics_json)
+    actions = list(run["actions"])
+    verdict, detail, saved, rewake, changed_at, rolled_back = "", "", "", False, None, False
+    if not actions:
+        resolved = not run["agent_error"]
+        print(f"\n [AIOps Agent] No action applied to the cluster.\nAgent Final Output: {run['response']}")
+    else:
+        print(f"\n [AIOps Agent] Actions {actions} applied. Verifying...")
+        print(verify_metrics_stabilization(run["metrics_json"]))
+        # Kept here: a rollback goes through the scale tool, which resets run_outcome.
+        verdict, detail = run_outcome["verification"] or "", run_outcome["detail"]
+        changed_at = run_outcome.get("changed_at")
+        recovery_s, score_after = run_outcome["recovery_s"], run_outcome["score_after"]
+        resolved = verdict == "STABLE"
+        saved = _save_memory(run, verdict)
+        if resolved:
+            print(f"\n [AIOps Agent] Actions {actions} verified STABLE.\nSummary: {run['response']}")
+        else:
+            print(f"\n [AIOps Agent] Actions {actions} not confirmed (verification: {verdict}).")
+            print(f"Agent Final Output: {run['response']}")
+            rollback = _rollback_failed_scale_down(actions)
+            if rollback:
+                actions.append(rollback)
+                rolled_back = not rollback.endswith("FAILED")   # a failed one leaves the new count: seen as a change
+            rewake = verdict == "UNSTABLE" and not rollback
+        run_outcome.update(recovery_s=recovery_s, score_after=score_after)
+    _record_run(run, actions, verdict, detail, saved, rewake)
     return {"resolved": resolved, "rewake": rewake, "verdict": detail.split("\n", 1)[0] if detail else verdict,
             "changed_at": changed_at, "rolled_back": rolled_back}
