@@ -1,0 +1,35 @@
+                       label: llm-v16-a40
+                       start: 2026-12-03 02:02:42
+                         end: 2026-12-03 02:34:42
+                duration_min: 32.0
+             nfr_violation_s: 410
+             slo_violation_s: 410
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.266
+                     p95_p99: 1.346
+             replica_minutes: 64.3
+                under_prov_s: 0
+                 over_prov_s: 1080
+            correct_prov_pct: 43.2
+               scale_actions: 3
+             replica_changes: 10:40 1->2, 15:10 2->3, 25:50 3->2
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 118800
+                    k6_p95_s: 0.308
+               k6_failed_pct: 0.03
+                  k6_dropped: 0
+                   incidents: 4
+                      stable: 1
+                     rewakes: 1
+                   llm_calls: 23
+                agent_s_mean: 21.0
+               agent_actions: 02:09 none; 02:10 restart (UNSTABLE); 02:12 recalibrate (cost x1.67) (STABLE); 02:16 none
+                       notes: a40-check-2026-12-03
+                     run_dir: 4-load-testing/eval_mixshift_svmhpa_20261203_0200
+                fault_at_min: 6.0
+                  recovery_s: 330
+ nfr_violation_after_fault_s: 410
+    max_replicas_after_fault: 3

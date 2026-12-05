@@ -18,10 +18,12 @@ from agent_tools import (
     query_knowledge_base,
     MEMORY_HIT,
     get_kubernetes_logs,
+    get_request_mix,
     scale_kubernetes_deployment,
     save_incident,
     verify_metrics_stabilization,
     restart_kubernetes_deployment,
+    recalibrate_capacity,
     run_outcome,
     reset_run_outcome,
     get_pod_breakdown,
@@ -303,6 +305,9 @@ SRE_TOOLS = [
 ]
 if variants.no_scale_tool():      # A38 4.1 / A39 (svm-hpa): the HPA scales; the agent investigates and restarts
     SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
+if variants.ROLE == "svm-hpa":    # A40 §3 (2026-12-03): heavier requests -> the agent recalibrates, the HPA scales
+    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, get_request_mix, restart_kubernetes_deployment,
+                 recalibrate_capacity]
 if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
     agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)
     scale_kubernetes_deployment.description = variants.scale_description(scale_kubernetes_deployment.description)
@@ -479,11 +484,19 @@ def _computed_facts(metrics):
     healthy for the load (and for the load the trend reaches by the time new pods serve), and where the load sits in
     the healthy band of the current pod count. No rule says what to do: the system prompt uses them to tell a capacity
     mismatch from something else."""
-    rps = float(metrics.get("throughput") or 0.0)
+    measured = float(metrics.get("throughput") or 0.0)
     reps = int(round(float(metrics.get("replicas") or 0)))
     ready = metrics.get("ready_replicas")
     trend = metrics.get("load_trend_rps_per_min")
+    # A40 §3: while the capacity is recalibrated the health model counts the load x the cost factor; so do the facts
+    cost = float(metrics.get("cost_factor") or 1.0)
+    rps = measured * cost
+    trend = trend * cost if trend is not None else None
     lines = []
+    if cost != 1.0:
+        lines.append(f"- Capacity recalibrated: requests cost {cost:.2f} times the CPU of the trained traffic (measured "
+                     f"at every reading), so the health model counts the {measured:.1f} rps as {rps:.1f} rps. The bands "
+                     "and the minimum below are in counted rps.")
     if metrics.get("score") is not None:
         why = metrics.get("explanation") or []
         lines.append(f"- Health score {float(metrics['score']):+.2f} (0 to 1 = healthy, 1 = typical; below 0 = anomalous, "
@@ -512,7 +525,8 @@ def _computed_facts(metrics):
         where = ("above it (under-provisioned)" if rps > hi else
                  "below it (over-provisioned)" if rps < lo else
                  "inside it, so the load alone does not explain bad latency or errors")
-        lines.append(f"- The healthy load band for {reps} pod(s) is {lo:g}-{hi:g} rps: the load is {where}.")
+        counted = f" ({rps:.1f} rps counted)" if cost != 1.0 else ""
+        lines.append(f"- The healthy load band for {reps} pod(s) is {lo:g}-{hi:g} rps: the load{counted} is {where}.")
     return "\n".join(lines)
 
 
@@ -591,7 +605,14 @@ def start_agent_run(metrics_json):
     return {"started": started, "woke_at": woke_at, "signature": strict_signature, "metrics": metrics,
             "metrics_json": metrics_json, "memory_on": memory_on, "memory": memory, "response": response,
             "agent_error": agent_error, "agent_seconds": time.monotonic() - started,
-            "actions": list(run_outcome["actions"]), "llm": dict(model.stats)}
+            "actions": list(run_outcome["actions"]), "acted_at": run_outcome.get("acted_at"),
+            "llm": dict(model.stats)}
+
+
+def run_actions():
+    """What the running agent has applied so far: (actions, time.monotonic() of the last one). svm-hpa's detector reads
+    it at every reading (A40 §1, 2026-12-03): it waits for the agent until its action, not until its thread ends."""
+    return list(run_outcome["actions"]), run_outcome.get("acted_at")
 
 
 def _save_memory(run, verdict):
@@ -642,15 +663,20 @@ def _record_run(run, actions, verdict, detail, saved, rewake):
     })
 
 
-def finish_agent_run(run, verdict="", detail="", recovery_s=None, score_after=None, rewake=False):
+def finish_agent_run(run, verdict="", detail="", recovery_s=None, score_after=None, rewake=False, memory=True):
     """
     The second half of a svm-hpa run (A39.3): the detector has judged the action with judge_trajectory, as it judges
     every change of the HPA (verdict STABLE / UNSTABLE, detail its line), or there was no action (verdict ""). Saves the
     memory, the recent actions and the incident_log row, as trigger_ai_agent does after its own verification.
+    memory=False (A40 §2): a restart judged while the HPA changed the pod count is not a clean "the action solved it",
+    so it is not saved to the incident memory.
     """
     run_outcome.update(verification=verdict or None, detail=detail, recovery_s=recovery_s, score_after=score_after)
     saved = ""
-    if run["actions"]:
+    if run["actions"] and not memory:
+        saved = "Not saved: the pod count changed while the action was judged."
+        print(f"💾 [Memory] {saved}")
+    elif run["actions"]:
         saved = _save_memory(run, verdict)
         state = "verified STABLE" if verdict == "STABLE" else f"not confirmed ({detail or verdict})"
         print(f"\n [AIOps Agent] Actions {run['actions']} {state} (judged by the detector).")

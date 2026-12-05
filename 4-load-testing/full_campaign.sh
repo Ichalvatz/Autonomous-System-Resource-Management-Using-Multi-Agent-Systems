@@ -11,6 +11,8 @@
 #   ./4-load-testing/full_campaign.sh [TAG]        # TAG goes into the notes column (default campaign-<date>)
 #   NORMAL_RUNS=4    runs per method on the normal load (default 4: one-sided exact permutation p >= 1/70)
 #   FAULT_RUNS=4     runs per method and fault (default 4)
+#   MIXSHIFT_RUNS=0  runs per method of the mix change (k6/mixshift.js, A40 §7; default 0 = the campaigns until v15;
+#                    the v16 campaign: AGENT_METHOD=svmhpa MIXSHIFT_RUNS=4)
 #   MAX_WAIT_H=8     how long to wait for the LLM once only agent runs are left
 #   AGENT_METHOD=llm the agent's strategy in run_experiment.sh (svmhpa for v16, A39: the SVM's count applied by an HPA)
 # Stop:  pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh; pkill -f "k6 run .*4-load-testing/k6/"  (bash runs its trap only after k6 ends)
@@ -21,7 +23,8 @@
 # agent run starts only when llm_ready.py gets 3 answers in a row from the primary model.
 # Every run waits for AC power first: on battery macOS slows the CPU and the numbers are not comparable.
 # At the end: compare_results.py TAG (comparison_nfr.md + timelines, this campaign's runs only) and campaign_report.py (<TAG>.md).
-# Time: ~46 min per normal-load run, ~27 min per fault run: ~13 h with the defaults.
+# Time: ~46 min per normal-load run (v15: ~54), ~27 min per fault run, ~38 min per mixshift run: ~13 h with the
+# defaults; v16 with MIXSHIFT_RUNS=4: ~24 h.
 # The whole body is one { ... } block: bash parses it completely before running, so editing this file while
 # it runs cannot break the running copy.
 {
@@ -30,6 +33,7 @@ cd "$(dirname "$0")/.."
 TAG=${1:-campaign-$(date +%Y-%m-%d)}
 NORMAL_RUNS=${NORMAL_RUNS:-4}
 FAULT_RUNS=${FAULT_RUNS:-4}
+MIXSHIFT_RUNS=${MIXSHIFT_RUNS:-0}
 MAX_WAIT_H=${MAX_WAIT_H:-8}
 AGENT_METHOD=${AGENT_METHOD:-llm}
 LOG=4-load-testing/${TAG}.log
@@ -42,14 +46,15 @@ fi
 caffeinate -dimsu -w $$ &
 
 # Provenance: the exact code, model, data and load this campaign measured.
-log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD"
+log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MIXSHIFT_RUNS=$MIXSHIFT_RUNS MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD"
 log "git HEAD $(git rev-parse --short HEAD), uncommitted files: $(git status --porcelain | wc -l | tr -d ' ')"
 log "backend image $(kubectl get pods -l app=aiops-backend -o jsonpath='{.items[0].status.containerStatuses[0].imageID}')"
 shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_detector.py 3-ai-agent/health_model.py \
   3-ai-agent/nfr_metrics.py 3-ai-agent/variants.py 3-ai-agent/svm_scaledobject.yaml 5-ml-training/health_model.pkl \
   5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl 5-ml-training/capacity_table.json \
   4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml 4-load-testing/k6/lib/mix.js \
-  4-load-testing/k6/baseline.js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js >> "$LOG"
+  4-load-testing/k6/baseline.js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
+  4-load-testing/k6/mixshift.js 3-ai-agent/capacity_cost.py >> "$LOG"
 $PY - >> "$LOG" 2>&1 <<'PYEOF'
 import chromadb
 c = chromadb.HttpClient(host="chromadb.aiops", port=80)
@@ -86,8 +91,11 @@ run(){  # run <scenario> <method>; method = llm | hpa (llm = the agent's strateg
 
 # The same sequence of scenarios for both methods: normal load and the two faults interleaved.
 SEQ=()
-for i in $(seq 1 "$(( NORMAL_RUNS > FAULT_RUNS ? NORMAL_RUNS : FAULT_RUNS ))"); do
+ROUNDS=$(( NORMAL_RUNS > FAULT_RUNS ? NORMAL_RUNS : FAULT_RUNS ))
+ROUNDS=$(( ROUNDS > MIXSHIFT_RUNS ? ROUNDS : MIXSHIFT_RUNS ))
+for i in $(seq 1 "$ROUNDS"); do
   [ "$i" -le "$FAULT_RUNS" ] && SEQ+=(stuck cpuhog)
+  [ "$i" -le "$MIXSHIFT_RUNS" ] && SEQ+=(mixshift)
   [ "$i" -le "$NORMAL_RUNS" ] && SEQ+=(baseline)
 done
 AGENT=("${SEQ[@]}")

@@ -1,0 +1,28 @@
+[2026-12-03 02:00:02] queue_a40_check (a40-check-2026-12-03): git HEAD ef7096d, uncommitted 17; calls since the daily reset: 0
+[02:00:14] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-03 02:00:15] start llm-v16-a40 mixshift (svmhpa, memory off)
+[2026-12-03 02:35:04] end   llm-v16-a40 mixshift (exit 0; 4-load-testing/eval_mixshift_svmhpa_20261203_0200)
+[2026-12-03 02:38:04] start hpa mixshift (hpa, memory off)
+[2026-12-03 03:12:44] end   hpa mixshift (exit 0; 4-load-testing/eval_mixshift_hpa_20261203_0238)
+[03:16:02] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-03 03:16:03] start llm-v16-a40 cpuhog (svmhpa, memory off)
+[2026-12-03 03:34:52] end   llm-v16-a40 cpuhog (exit 0; 4-load-testing/eval_cpuhog_svmhpa_20261203_0316)
+[03:38:05] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-03 03:38:05] start llm-v16-a40 stuck (svmhpa, memory off)
+[2026-12-03 03:56:54] end   llm-v16-a40 stuck (exit 0; 4-load-testing/eval_stuck_svmhpa_20261203_0338)
+[04:00:08] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-03 04:00:08] start llm-v16-a40-hog baseline + cpuhog at 6:00 (svmhpa, memory on)
+[2026-12-03 04:08:31] cpuhog injected into 4-load-testing/eval_svmhpa_20261203_0400
+[2026-12-03 04:50:52] end   llm-v16-a40-hog (exit 0; 4-load-testing/eval_svmhpa_20261203_0400)
+[2026-12-03 04:53:52] start llm-v16-a40 baseline (svmhpa, memory on)
+[2026-12-03 05:44:41] end   llm-v16-a40 baseline (exit 0; 4-load-testing/eval_svmhpa_20261203_0453)
+baseline: 0 wake-ups, actions none, fenced replies 0
+  baseline (svm-hpa): αιτήματα χωρητικότητας 8 (05:03:25 1→2, 05:09:27 2→3, 05:15:28 3→4, 05:21:29 4→5, 05:27:11 5→4, 05:28:51 4→3, 05:34:12 3→2, 05:40:24 2→1); εφαρμόστηκαν 8 σε 10–20 s, όχι 0; κρίση των αλλαγών: 8 STABLE, 0 UNSTABLE
+stuck: 10 wake-ups, actions none, fenced replies 6, recovery never s
+  stuck (svm-hpa): αιτήματα χωρητικότητας 0 (–); εφαρμόστηκαν 0, όχι 0; κρίση των αλλαγών: 0 STABLE, 0 UNSTABLE
+cpuhog: 1 wake-ups, actions 03:23:05 restart (STABLE), fenced replies 0, recovery 100 s
+  cpuhog (svm-hpa): αιτήματα χωρητικότητας 0 (–); εφαρμόστηκαν 0, όχι 0; κρίση των αλλαγών: 0 STABLE, 0 UNSTABLE; ο agent κρίθηκε από τον detector: 03:23:35 restart STABLE
+PROBLEM: stuck: no agent action
+PROBLEM: stuck: no restart
+smoke gate: FAIL
+[2026-12-03 05:44:43] queue done; calls since the daily reset: 59

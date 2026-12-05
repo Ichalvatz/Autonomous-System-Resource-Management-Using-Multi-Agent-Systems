@@ -750,3 +750,147 @@ def test_incident_message_states_the_reading_its_window_and_ends_with_the_task()
     assert full.index("Computed facts") < full.index("RECENT") < full.index("MEMORY")
     assert full.splitlines()[-1].startswith("Classify this incident and act on it")
     assert "{" not in full and "Signature" not in full       # no raw JSON, no signature (until v13)
+
+
+# ---------------------------------------------------------------- A40 §3 (2026-12-03): the cost factor k, the request
+# mix, the recalibration
+
+import capacity_cost  # noqa: E402
+
+
+@pytest.fixture
+def fresh_cost():
+    capacity_cost.reset()
+    yield capacity_cost
+    capacity_cost.reset()
+
+
+def test_k_is_the_median_cost_of_the_serving_pods_over_the_reference_for_the_load():
+    # 3 pods at ~30 rps: the reference of 20-40 rps per pod (0.00929); the idle pod (2 rps) does not count
+    cpu = {"a": 30 * 0.0149, "b": 30 * 0.0148, "c": 30 * 0.040, "idle": 0.06}
+    rps = {"a": 30.0, "b": 30.0, "c": 30.0, "idle": 2.0}
+    assert capacity_cost.k_from(cpu, rps, 30.0) == pytest.approx(0.0149 / 0.00929)     # one hot pod does not move it
+    assert capacity_cost.reference(10.0) == 0.01327 and capacity_cost.reference(75.0) == 0.00903
+    assert capacity_cost.k_from({"idle": 0.06}, {"idle": 2.0}, 2.0) is None              # nothing serves >= 5 rps
+
+
+def test_the_cost_factor_is_smoothed_and_applied_only_while_on(fresh_cost):
+    for t, k in enumerate([1.5, 1.9, 1.6]):
+        fresh_cost.record(k, 1000 + 10 * t)
+    assert fresh_cost.smoothed() == pytest.approx(1.6)                                   # the median, not the last
+    r = metrics(1, 40.0)
+    assert fresh_cost.factor() == 1.0 and fresh_cost.apply(r) is r                      # off: the reading itself
+    assert fresh_cost.switch_on() == (True, pytest.approx(1.6))
+    seen = fresh_cost.apply(r)
+    assert seen["throughput"] == pytest.approx(64.0) and seen["throughput_measured"] == 40.0
+    assert seen["cost_factor"] == pytest.approx(1.6) and seen["rps_per_pod"] == pytest.approx(64.0)
+    fresh_cost.record(None, 1200)                         # nothing measurable for 2 minutes: the last factor stays
+    assert fresh_cost.smoothed() is None and fresh_cost.factor() == pytest.approx(1.6)
+
+
+def test_the_recalibration_is_refused_without_a_measurably_heavier_cost(fresh_cost):
+    assert not fresh_cost.switch_on()[0] and "cannot be measured" in fresh_cost.switch_on()[1]
+    for t in range(3):
+        fresh_cost.record(1.2, 1000 + 10 * t)                  # within the normal range (<= 1.331, A40 §4)
+    ok, why = fresh_cost.switch_on()
+    assert not ok and "not measurably heavier" in why and "1.20" in why
+    for t in range(3, 9):
+        fresh_cost.record(1.6, 1000 + 10 * t)
+    assert fresh_cost.switch_on()[0]
+    assert not fresh_cost.switch_on()[0] and "already recalibrated" in fresh_cost.switch_on()[1]
+
+
+def test_recalibrate_capacity_needs_both_observation_tools_and_records_the_action(fresh_cost):
+    agent_tools.reset_run_outcome()
+    for t in range(3):
+        fresh_cost.record(1.6, 1000 + 10 * t)
+    agent_tools.guard_start(enforce=True)
+    try:
+        refused = agent_tools.recalibrate_capacity()
+        assert refused.startswith("Refused (diagnosis first): a recalibration") and not fresh_cost.is_on()
+        agent_tools._guard_observed("get_pod_breakdown")
+        agent_tools._guard_observed("get_kubernetes_logs")
+        agent_tools.guard_step_done()
+        out = agent_tools.recalibrate_capacity()
+    finally:
+        agent_tools.guard_stop()
+    assert out.startswith("✅ Capacity recalibrated: requests now cost 1.60 times") and fresh_cost.is_on()
+    assert agent_tools.run_outcome["actions"] == ["recalibrate (cost x1.60)"]
+    assert agent_tools.run_outcome["acted_at"] is not None        # A40: the detector judges from this moment
+
+
+def test_the_restart_refusal_text_is_v15s():
+    agent_tools.guard_start(enforce=True)
+    try:
+        assert agent_tools._diagnosis_refusal().startswith("Refused (diagnosis first): a restart is disruptive, so look")
+    finally:
+        agent_tools.guard_stop()
+
+
+def test_get_request_mix_compares_the_shares_with_the_trained_mix():
+    rps = {("GET", "/search"): 9.0, ("GET", "/:placeId"): 7.5, ("GET", "/:placeId/reviews"): 4.5,
+           ("GET", "/:userId/recommendations"): 3.0, ("POST", "/login"): 8.0, ("POST", "/:placeId/reviews"): 1.5,
+           ("POST", "/:userId(\\d+)/favourite-places"): 1.5, ("GET", "/ready"): 0.4,
+           ("GET", "/places/100004/reviews"): 0.5}
+    p50 = {("POST", "/login"): 0.086, ("GET", "/search"): 0.012}
+    with mock.patch.object(agent_tools, "_prom_by_route", side_effect=[rps, p50]):
+        out = agent_tools.get_request_mix()
+    assert "all pods: 35.5 req/s" in out                                 # the probes left out
+    assert "| POST /auth/login | 8.0 | 22.5% | 10% | 86 ms |" in out
+    assert "| GET /places/<id>/reviews (no route matched) | 0.5 | 1.4% | - | n/a |" in out
+    assert "POST /auth/login 10% -> 23%" in out.splitlines()[-1]
+
+
+def test_the_facts_count_the_load_by_the_cost_factor_while_recalibrated():
+    import agent
+    m = {**metrics(1, 40.0, p95=0.40, score=-0.3), "cost_factor": 1.6, "load_trend_rps_per_min": 0.0}
+    with mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
+         mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods):
+        facts = agent._computed_facts(m)
+    assert "Capacity recalibrated: requests cost 1.60 times" in facts and "counts the 40.0 rps as 64.0 rps" in facts
+    assert "The healthy load band for 1 pod(s) is 4-87 rps: the load (64.0 rps counted) is inside it" in facts
+
+
+def test_right_after_a_mix_change_the_check_reads_k_now_not_the_two_minute_median(fresh_cost):
+    """A40 §8 (the first live mixshift check, 3/12 02:09): 55 s after the change the 2-minute median was 1.06 and the
+    tool refused the agent's right recalibration. The check reads the last 30 s; the factor starts from there."""
+    for t in range(9):
+        fresh_cost.record(1.0, 900 + 10 * t)                  # before the change (900-980)
+    for t, k in enumerate([1.4, 1.5, 1.6]):
+        fresh_cost.record(k, 990 + 10 * t)                    # after it (990-1010)
+    assert fresh_cost.smoothed() == pytest.approx(1.0)        # what the first version checked
+    assert fresh_cost.now_k() == pytest.approx(1.5)
+    assert fresh_cost.switch_on() == (True, pytest.approx(1.5))
+    assert fresh_cost.factor() == pytest.approx(1.5)          # no reading from before the change in it
+    fresh_cost.record(1.6, 1020)
+    assert fresh_cost.factor() == pytest.approx(1.55) and fresh_cost.back_to_normal() is None
+
+
+def test_pod_breakdown_under_svm_hpa_gives_the_cost_against_the_reference_for_the_load(fake_cluster):
+    a, b = f"{DEP}-h7-aaaaa", f"{DEP}-h7-bbbbb"
+    per_query = {"cpu": {a: 45 * 0.0141, b: 30 * 0.0093}, "throttling": {a: 0.6, b: 0.2}, "rps": {a: 45.0, b: 30.0},
+                 "errors": {}, "p95": {a: 0.3, b: 0.1}, "lag": {a: 0.3, b: 0.1},
+                 "memory": {a: 2**27, b: 2**27}, "memory_limit": {a: 2**30, b: 2**30}, "restarts": {a: 0, b: 0}}
+    by_query = {q: per_query[k] for k, q in agent_tools.POD_QUERIES.items()}
+    with mock.patch.object(agent_tools, "_prom_by_pod", side_effect=lambda q: by_query[q]), \
+         mock.patch.object(agent_tools.variants, "ROLE", "svm-hpa"):
+        text = agent_tools.get_pod_breakdown()
+    assert "0.0088 core-s at 40-60 req/s" in text and "within 1.331 times it" in text and "max 0.019" not in text
+    assert "CPU per request 0.014 core-s (1.60 times the reference at this load)" in text.split(a)[1].split(b)[0]
+    assert "(1.00 times the reference at this load)" in text.split(b)[1]
+    with mock.patch.object(agent_tools, "_prom_by_pod", side_effect=lambda q: by_query[q]):
+        assert "max 0.019" in agent_tools.get_pod_breakdown()     # v15 as measured
+
+
+def test_deployment_line_without_history_says_the_revision_came_from_a_rolling_restart(fake_cluster):
+    """A40 §8 (the stuck check of 3/12 03:44): run_experiment.sh resets the revision history, and the agent read
+    "created 7 min ago; no earlier revision is kept" as the cause. Under svm-hpa the line now gives the template's
+    restartedAt (kubectl writes it with its offset, our restart tool in UTC)."""
+    apps, _core, dep = fake_cluster
+    for stamp in ("2026-10-03T10:00:00Z", "2026-10-03T12:00:00+02:00"):
+        apps.list_namespaced_replica_set.return_value.items = [_rs(7, "h7", restarted=stamp, minutes_ago=2)]
+        with mock.patch.object(agent_tools.variants, "ROLE", "svm-hpa"):
+            line = _breakdown_deployment_line()
+        assert "its pod template carries a rolling restart at" in line and "ago) (kubectl.kubernetes.io/restartedAt)" in line
+        assert line.count(_dt.datetime(2026, 10, 3, 10, tzinfo=_dt.timezone.utc).astimezone().strftime("%H:%M:%S")) == 1
+    assert _breakdown_deployment_line().endswith("no earlier revision is kept.")          # v15 as measured

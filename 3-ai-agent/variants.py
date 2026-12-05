@@ -9,7 +9,9 @@ in campaign-v15-2026-11-26; each variant changes one thing.
   AIOPS_ROLE=svm-hpa         v16 (A39, 2026-11-29): the SVM decides the pod count and the Kubernetes HPA applies it (KEDA
                              reads the detector's /desired, 3-ai-agent/svm_scaledobject.yaml): a confirmed anomaly with the
                              load outside the current count's healthy band is capacity (the detector asks for the model's
-                             minimum), inside it the agent is woken; the agent's tools and prompt as after-hpa
+                             minimum), inside it the agent is woken; the agent's prompt as after-hpa, and (A40, 2026-12-03)
+                             the request mix and recalibrate_capacity() for requests that became heavier; the detector
+                             waits for the agent until its action
   AIOPS_CAPACITY_STREAK=<n>  svm-hpa only (A39.1, 2026-11-29 13:40, declared before its run): the readings in a row with
                              the load outside the band before a capacity request. Default 1 since A39.3 (the user: "if
                              you think we do it right, go"; A39 had 3). The agent is still woken only after 3 anomalous
@@ -167,15 +169,25 @@ _AFTER_HPA_DECIDE = (
     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
     "system refuses a restart until you have used both), then act on the cause.\n")
 _SVM_HPA_DECIDE = (
-    "1. Capacity is not your job here: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model asks "
-    "for. The monitor wakes you only when the load is inside the healthy band of the current pod count and latency or "
-    "errors are still bad, so the pods should be enough. The pod count may change while you work: the autoscaler "
-    "keeps following the load.\n"
+    "1. The pod count is not your job here: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model "
+    "asks for. The monitor wakes you only when the load is inside the healthy band of the current pod count and latency "
+    "or errors are still bad, so the pods should be enough for requests like those of the traffic the model learned. "
+    "The monitor waits for your action; after it, the autoscaler keeps following the load.\n"
     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
-    "system refuses a restart until you have used both), then act on the cause.\n")
+    "system refuses a restart or a recalibration until you have used both), then act on the cause. "
+    "get_request_mix() shows whether the requests have changed in kind.\n")
 _AFTER_HPA_CAPACITY = "   - If it turns out to be capacity, scale as in 2A.\n"
 _AFTER_HPA_CAPACITY_NEW = ("   - If it turns out to be capacity after all, take no action: answer \"No action taken: "
                            "capacity, left to the autoscaler\".\n")
+# A40 §3 (2026-12-03): requests that became heavier than the trained traffic are the one capacity case the model cannot
+# see in requests per second; the agent tells it so, the code measures by how much, the autoscaler brings the pods.
+_SVM_HPA_CAPACITY = (
+    "   - If every serving pod costs clearly more CPU per request than the healthy reference, alike, while all pods are "
+    "ready and the logs show no errors and no stuck or runaway job, the requests have become heavier than the traffic "
+    "the health model learned (get_request_mix() shows whether the mix of endpoints changed). Call "
+    "recalibrate_capacity(): the monitor then counts the load by its measured cost, and the autoscaler brings the pods "
+    "the heavier load needs. If it is capacity for another reason, take no action: answer \"No action taken: "
+    "capacity, left to the autoscaler\".\n")
 
 
 def _replace_once(text, old, new):
@@ -192,9 +204,11 @@ def system_prompt(v15_prompt, table):
         decide_end = p.index("2B. Something else: ")
         rest = p[decide_end:]
         rest = rest[rest.index("\n") + 1:]          # drop the 2B header line: step 2 above replaces it
-        p = p[:decide_start] + (_SVM_HPA_DECIDE if ROLE == "svm-hpa" else _AFTER_HPA_DECIDE) + rest
-        p = _replace_once(p, _AFTER_HPA_CAPACITY, _AFTER_HPA_CAPACITY_NEW)
+        svm = ROLE == "svm-hpa"
+        p = p[:decide_start] + (_SVM_HPA_DECIDE if svm else _AFTER_HPA_DECIDE) + rest
+        p = _replace_once(p, _AFTER_HPA_CAPACITY, _SVM_HPA_CAPACITY if svm else _AFTER_HPA_CAPACITY_NEW)
         p = _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
+                          "If you did not call restart_kubernetes_deployment or recalibrate_capacity" if svm else
                           "If you did not call restart_kubernetes_deployment")
         return p
     if PROMPT == "v15":

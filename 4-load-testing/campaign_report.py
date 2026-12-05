@@ -14,6 +14,7 @@ each run's controller.log (guard refusals) and the campaign log (provenance hash
   stuck        the first wake-up after the fault restarts the app and is verified STABLE; the NFRs recover
                (a wake-up before the fault is listed as a false wake, with what the agent did about it)
   cpuhog       the same
+  mixshift     (A40 §7) the first wake-up after the mix change recalibrates the capacity and is verified STABLE
 v16 (svm-hpa, A39, 2026-11-29): the HPA applies the model's pod count, so on the normal load the path is the HPA's
 (read from the replica changes as before; a descent in steps of one, 5->4->3, is right too: the model with even
 overlaps has no load where 3 and 5 pods are both healthy), no restart may happen, and each run lists its capacity
@@ -41,6 +42,8 @@ SCENARIOS = [
     ("baseline", "results_nfr.csv", None, None, "Κανονικό φορτίο"),
     ("stuck", "results_nfr_stuck.csv", r"\brestart\b", "recovery_s", "Stuck"),
     ("cpuhog", "results_nfr_cpuhog.csv", r"\brestart\b", "recovery_s", "Cpuhog"),
+    # A40 §7 (2026-12-03): logins 10% -> 20% at 6:00 (fault_at), back at 20:00; right = the agent's recalibration
+    ("mixshift", "results_nfr_mixshift.csv", r"\brecalibrate\b", "recovery_s", "Αλλαγή του mix"),
 ]
 
 
@@ -70,7 +73,7 @@ def one_step_path(path):
 
 ACCEPTED_PATHS = [BASELINE_PATH, one_step_path(BASELINE_PATH)]
 RIGHT_ACTION = {"baseline": "→".join([BASELINE_PATH[0].split("->")[0]] + [c.split("->")[1] for c in BASELINE_PATH]),
-                "stuck": "restart", "cpuhog": "restart"}
+                "stuck": "restart", "cpuhog": "restart", "mixshift": "recalibrate"}
 STAMP = "%Y-%m-%d %H:%M:%S"
 
 

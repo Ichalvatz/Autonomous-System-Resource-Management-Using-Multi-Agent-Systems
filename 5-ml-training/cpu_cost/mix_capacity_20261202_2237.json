@@ -1,0 +1,106 @@
+{
+ "plan": "20",
+ "steps_csv": "/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/cpu_cost/mix_capacity_20261202_2237_steps.csv",
+ "threshold": 1.331,
+ "reference_per_load": {
+  "5-20": 0.01327,
+  "20-40": 0.00929,
+  "40-60": 0.0088,
+  "60-1000": 0.00903
+ },
+ "ladders": {
+  "20% a": {
+   "steps": 9,
+   "safe_rps": 33.75,
+   "slo_limit_rps": 41.25,
+   "k_median_healthy": 1.522,
+   "k_healthy_steps": [
+    1.477,
+    1.522,
+    1.769,
+    1.79,
+    1.266
+   ],
+   "k_healthy_rates": [
+    18.75,
+    22.5,
+    26.25,
+    30.0,
+    33.75
+   ],
+   "cpu_per_request_median_healthy": 0.01643,
+   "login_share_mean": 0.1949,
+   "share": 0.2
+  },
+  "10% control": {
+   "steps": 17,
+   "safe_rps": 63.75,
+   "slo_limit_rps": 75.0,
+   "k_median_healthy": 1.062,
+   "k_healthy_steps": [
+    1.149,
+    1.13,
+    0.932,
+    1.055,
+    1.068,
+    1.094,
+    1.081,
+    1.018,
+    0.766,
+    0.967
+   ],
+   "k_healthy_rates": [
+    30.0,
+    33.75,
+    37.5,
+    41.25,
+    45.0,
+    48.75,
+    52.5,
+    56.25,
+    60.0,
+    63.75
+   ],
+   "cpu_per_request_median_healthy": 0.00934,
+   "login_share_mean": 0.0984,
+   "share": 0.1
+  },
+  "20% b": {
+   "steps": 9,
+   "safe_rps": 33.75,
+   "slo_limit_rps": 41.25,
+   "k_median_healthy": 1.684,
+   "k_healthy_steps": [
+    1.407,
+    1.916,
+    1.684,
+    1.774,
+    1.195
+   ],
+   "k_healthy_rates": [
+    18.75,
+    22.5,
+    26.25,
+    30.0,
+    33.75
+   ],
+   "cpu_per_request_median_healthy": 0.01648,
+   "login_share_mean": 0.1954,
+   "share": 0.2
+  }
+ },
+ "k20": 1.603,
+ "safe20_measured": 33.75,
+ "safe20_predicted_from_k": 39.77,
+ "capacity_ratio_measured": 1.889,
+ "a25_prediction": {
+  "k": 1.6,
+  "safe20_rps": 39.84
+ },
+ "prediction_error_rps": 6.02,
+ "rules": {
+  "1_k_stands_out": true,
+  "2_k_predicts_capacity": false,
+  "control_ok": true
+ }
+}

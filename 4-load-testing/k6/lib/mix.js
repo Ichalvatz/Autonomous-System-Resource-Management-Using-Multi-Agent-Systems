@@ -86,10 +86,21 @@ export const REQUESTS = {
     },
 };
 
+// A heavier or lighter mix (A40, 2/12): logins at `loginShare`, the other endpoints scaled so they keep their
+// proportions (the mix of A25's computed costs: 20% logins = x1.60 the CPU per request). -e LOGIN_SHARE=0.2 sets it
+// for a whole run; a scenario can also pass a share to mixedRequest. Unset: WEIGHTS above, unchanged.
+const BASE_LOGIN = WEIGHTS.find(([name]) => name === 'login')[1];
+export function weightsFor(loginShare) {
+    const rest = (1 - loginShare) / (1 - BASE_LOGIN);
+    return WEIGHTS.map(([name, w]) => [name, name === 'login' ? loginShare : w * rest]);
+}
+const RUN_WEIGHTS = __ENV.LOGIN_SHARE ? weightsFor(Number(__ENV.LOGIN_SHARE)) : WEIGHTS;
+
 // One request drawn from the mix (one k6 iteration = one request, so the arrival rate is in requests/s).
-export function mixedRequest(pool) {
+export function mixedRequest(pool, loginShare) {
+    const weights = loginShare === undefined ? RUN_WEIGHTS : weightsFor(loginShare);
     let r = Math.random();
-    for (const [name, weight] of WEIGHTS) {
+    for (const [name, weight] of weights) {
         r -= weight;
         if (r <= 0) return ok(REQUESTS[name](pool), name);
     }

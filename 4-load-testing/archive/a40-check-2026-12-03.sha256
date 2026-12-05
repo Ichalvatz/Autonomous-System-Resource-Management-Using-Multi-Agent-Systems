@@ -1,0 +1,44 @@
+# code of the a40-check runs (uncommitted on top of ef7096d), sha256, 2026-12-03 02:00
+569079461b140bd501eb463ab8748d4ee3033180bfaca698a53a4f7a68c00af3  3-ai-agent/agent.py
+d7be7deccdd36afd309f5ec4a84134f43ea4653a28283c95231e2afa0555ec8a  3-ai-agent/agent_tools.py
+0072386505514bb39fd3d4697a75f9410108ea4991f9027662f95db530516f21  3-ai-agent/anomaly_detector.py
+9d5dab9f8c6b91f5cb4f57c299dfdf0bd2d649ee5d170aeefbb91d77333814cd  3-ai-agent/capacity_cost.py
+2802a9083af8ab34a82910c9027e9395003688f75c740cbc99ba5aa545f0af98  3-ai-agent/health_model.py
+fcf030fe614f51b4bf889fab9901846ed6909132e1e0c4858681d218b2e0a96f  3-ai-agent/memory_snapshot.py
+f5acc8dba7374493ac6b263986dc45330add49a8f8c6845193ba1e9479a737f2  3-ai-agent/nfr_metrics.py
+76649c556f231cfdc2d45d685edc5aff2ee964ec43664c0fd821e724d03d25ff  3-ai-agent/variants.py
+f52619f4f39895fee8efce96699b821cf16cb8eafcdc76ff902a691094d207d0  4-load-testing/k6/baseline.js
+977d1c63a25f92f79667d9d5b2685a73f2bf3b41f6fbd910bba2cfc9aaad6ffe  4-load-testing/k6/constant_rate.js
+1c977c294e6dccd89e9a4bc4d6bb0c7d4edd2127154e219b24dc9ef04965dd58  4-load-testing/k6/cpuhog.js
+67825d16f756e2fabd9cfe793ca0b140a00e842bfd2854d3baf942dfabb684e0  4-load-testing/k6/demo.js
+6cc033553208535ca7affad60c524e3618c7bfb7aff885d7c3094f7c56504f1f  4-load-testing/k6/detector_validation.js
+390357d641272974c5abac2d364ad303b1bc87a54e2fe02a4b5808e2518b11c6  4-load-testing/k6/endpoint_costs.js
+cea6da6ef03dfc794593e9d91f8368418f31f36916ffb1be3fcbba7dd6cc9ca7  4-load-testing/k6/mixshift.js
+9b9c17824cee9aac10f3d18a67b8395b9f7d5f0b592c4da678baab617636456a  4-load-testing/k6/ramp_rate.js
+ea1de0cb98b28114612b58948fb6d4d6d610a8cf031cbd60cb80a7a159591a0c  4-load-testing/k6/stuck.js
+c644029b8582829920cb4d4aa43b8970a98255606db0c517ceb51deffad8c720  4-load-testing/k6/lib/mix.js
+4b1b473c90c2cd323fb59498f85ce6d170a72925f87cb1de375a8c388ed781cb  4-load-testing/run_experiment.sh
+a740b5f097030efc3461d4488503c970c9e19bb45e90acff02439fb05acb1d28  4-load-testing/evaluate_run.py
+286a48153c50c1e2f9cf33d358ebecfbdac2af0be7dc9f089ebafb461ca2cd9c  5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+2ad07bdcde97f749a26eb92ca41fc26450c474241b8a79594d0313568da95e12  3-ai-agent/svm_scaledobject.yaml
+# after the fixes of 02:40 (capacity_cost: the check on k now, the factor from the switch-on; get_pod_breakdown: k per pod under svm-hpa; mixshift.js ends at 30 rps), 2026-12-03 02:44: runs 3-6 of a40-check-2026-12-03 and a40-check2
+569079461b140bd501eb463ab8748d4ee3033180bfaca698a53a4f7a68c00af3  3-ai-agent/agent.py
+76c33718367b91287c06ae8c7ee791f635e4aae7a4ce2118dbe5e976c11bfd18  3-ai-agent/agent_tools.py
+0072386505514bb39fd3d4697a75f9410108ea4991f9027662f95db530516f21  3-ai-agent/anomaly_detector.py
+e38d9ba3005b112e83d0a8bc54c5010a389bc210a9a5cb7cd06ee1c95c46c416  3-ai-agent/capacity_cost.py
+2802a9083af8ab34a82910c9027e9395003688f75c740cbc99ba5aa545f0af98  3-ai-agent/health_model.py
+fcf030fe614f51b4bf889fab9901846ed6909132e1e0c4858681d218b2e0a96f  3-ai-agent/memory_snapshot.py
+f5acc8dba7374493ac6b263986dc45330add49a8f8c6845193ba1e9479a737f2  3-ai-agent/nfr_metrics.py
+76649c556f231cfdc2d45d685edc5aff2ee964ec43664c0fd821e724d03d25ff  3-ai-agent/variants.py
+895966a215ad0ff902ff176fc8ad1c5083a9ff1a68421bc1be508f19cdb4e8b7  4-load-testing/k6/mixshift.js
+c644029b8582829920cb4d4aa43b8970a98255606db0c517ceb51deffad8c720  4-load-testing/k6/lib/mix.js
+4b1b473c90c2cd323fb59498f85ce6d170a72925f87cb1de375a8c388ed781cb  4-load-testing/run_experiment.sh
+# after the fix of 04:02 (svm-hpa deployment line: the template's restartedAt when no earlier revision is kept), 2026-12-03 04:03: run 6 of a40-check-2026-12-03 (baseline), a40-check2, a40-check3; run 5 (hog, detector started 04:02:16) ran the code before it
+569079461b140bd501eb463ab8748d4ee3033180bfaca698a53a4f7a68c00af3  3-ai-agent/agent.py
+a7050e3bab303d98e579ebeefde1a24d1a81cbef0e8c571248f5ce230101fdba  3-ai-agent/agent_tools.py
+0072386505514bb39fd3d4697a75f9410108ea4991f9027662f95db530516f21  3-ai-agent/anomaly_detector.py
+e38d9ba3005b112e83d0a8bc54c5010a389bc210a9a5cb7cd06ee1c95c46c416  3-ai-agent/capacity_cost.py
+2802a9083af8ab34a82910c9027e9395003688f75c740cbc99ba5aa545f0af98  3-ai-agent/health_model.py
+fcf030fe614f51b4bf889fab9901846ed6909132e1e0c4858681d218b2e0a96f  3-ai-agent/memory_snapshot.py
+f5acc8dba7374493ac6b263986dc45330add49a8f8c6845193ba1e9479a737f2  3-ai-agent/nfr_metrics.py
+76649c556f231cfdc2d45d685edc5aff2ee964ec43664c0fd821e724d03d25ff  3-ai-agent/variants.py

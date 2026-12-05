@@ -267,38 +267,63 @@ def fake_target(_bundle, r, _trend):
 
 
 class FakeRunner:
-    """The agent's thread: busy for `busy` readings after start(), then its run record (actions as given)."""
+    """The agent's thread: busy for `busy` readings after start(), then its run record (actions as given). acts_after
+    (A40): the reading after start() at which its action is applied (None: seen only with the record); on_act: what
+    the action does (e.g. switch the recalibration on)."""
 
-    def __init__(self, busy=0, actions=("restart",)):
+    def __init__(self, busy=0, actions=("restart",), acts_after=None, on_act=None):
         self.busy_for, self.actions, self.starts, self.left, self.started_at = busy, list(actions), [], None, None
+        self.acts_after, self.on_act, self.readings, self.acted_at = acts_after, on_act, 0, None
 
     def start(self, metrics_json):
         self.starts.append(json.loads(metrics_json))
-        self.left, self.started_at = self.busy_for, ad.time.monotonic()
+        self.left, self.started_at, self.readings, self.acted_at = self.busy_for, ad.time.monotonic(), 0, None
 
     def busy(self):
         return self.left is not None
 
+    def _maybe_act(self):
+        if self.acted_at is None and self.acts_after is not None and self.readings >= self.acts_after and self.actions:
+            self.acted_at = ad.time.monotonic()
+            if self.on_act:
+                self.on_act()
+
     def take(self):
         if self.left is None:
             return None
+        self._maybe_act()
+        self.readings += 1
         if self.left > 0:
             self.left -= 1
             return None
         self.left = None
-        return {"actions": list(self.actions), "response": "Root cause: a stuck job.", "agent_error": ""}
+        if self.acted_at is None and self.actions:
+            self.acted_at = ad.time.monotonic()
+            if self.on_act:
+                self.on_act()
+        return {"actions": list(self.actions), "response": "Root cause: a stuck job.", "agent_error": "",
+                "acted_at": self.acted_at}
+
+    def acted(self):
+        if self.left is None or self.acted_at is None:
+            return None
+        return list(self.actions), self.acted_at
 
 
-def run_svm_hpa(readings, runner=None, rollout=True, **kw):
+def run_svm_hpa(readings, runner=None, rollout=True, k=None, **kw):
+    """k: the cost factor the detector measures at every reading (A40 §3); None: not measurable (default)."""
     runner = runner or FakeRunner()
     finish = mock.Mock()
+    measured = mock.Mock(side_effect=lambda _rpp, now: ad.capacity_cost.record(k, now))
     with mock.patch.object(ad.variants, "ROLE", "svm-hpa"), \
          mock.patch.object(ad.variants, "capacity_target", side_effect=fake_target), \
          mock.patch.object(ad, "start_desired_server", return_value=mock.Mock()), \
+         mock.patch.object(ad.capacity_cost, "measure", measured), \
          mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=1):
         trigger = run(readings, monitor_kw=None if kw.get("dry_run") else
                       {"runner": runner, "rollout_check": lambda: (rollout, "x"), "finish_run": finish}, **kw)
-    return types.SimpleNamespace(trigger=trigger, runner=runner, finish=finish)
+    ad.capacity_cost.reset()
+    return types.SimpleNamespace(trigger=trigger, runner=runner, finish=finish, measured=measured)
 
 
 def test_svm_hpa_capacity_goes_to_the_hpa_at_the_first_reading_outside_the_band(capsys):
@@ -348,17 +373,93 @@ def test_svm_hpa_the_capacity_question_does_not_wait_for_post_change_data():
     assert ad.DESIRED["replicas"] == 3
 
 
-def test_svm_hpa_while_the_agent_works_the_load_leaving_the_band_goes_to_the_hpa(capsys):
-    """A39.3, the point of it: the agent is still in its thread when the load leaves the band; the HPA is asked at
-    that very reading, and the agent is not woken again."""
-    r = run_svm_hpa([N, A, A, A, OVER_A], runner=FakeRunner(busy=5))
-    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2
-    assert "1 -> 2 requested from the HPA" in capsys.readouterr().out
+def test_svm_hpa_until_the_agent_acts_the_monitor_waits_for_its_decision(capsys):
+    """A40 §1 (the user's decision, 1/12; replaces A39.3's "the SVM never stops"): while the agent investigates, nothing
+    else changes the system, not even when the load leaves the band; the monitor only logs."""
+    r = run_svm_hpa([N, A, A, A, OVER_A, OVER_A], runner=FakeRunner(busy=5))
+    out = capsys.readouterr().out
+    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 1 and "requested from the HPA" not in out
+    assert out.count("waiting for the agent's decision") == 2
 
 
-def test_svm_hpa_while_the_agent_works_an_anomaly_inside_the_band_does_not_wake_it_again(capsys):
-    r = run_svm_hpa([N, A, A, A] + [A] * 6, runner=FakeRunner(busy=8))
+def test_svm_hpa_after_the_agent_acts_the_load_leaving_the_band_goes_to_the_hpa_first(capsys):
+    """A40 §1-§2: once the action is applied the monitor goes on at once, even while the agent still writes its
+    answer, and pods come first."""
+    r = run_svm_hpa([N, A, A, A, A, OVER_A], runner=FakeRunner(busy=5, acts_after=1))
+    out = capsys.readouterr().out
+    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2 and "1 -> 2 requested from the HPA" in out
+    assert "The agent acted after" in out
+
+
+def test_svm_hpa_the_action_is_judged_from_its_moment_and_recorded_when_the_run_ends(capsys):
+    """The two A39.3 bugs (29/11): the judgement and the recovery started at the end of the agent's thread. Now the
+    restart is judged once its rollout converged after the action (the agent still busy), STABLE is held until the run
+    ends, and recovery_s counts from the action."""
+    # woken at t=1030; acts at 1050; rollout converged, so the first post-action reading is at +20 s (1070): STABLE;
+    # the agent's run ends at 1090 and only then is it recorded
+    runner = FakeRunner(busy=5, acts_after=1)
+    r = run_svm_hpa([N, A, A, A, A, N, N, N, N, N, N, N], runner=runner)
+    out = capsys.readouterr().out
+    assert "The agent's restart: STABLE." in out and "(recorded once the agent's run ends)" in out
+    assert r.finish.call_count == 1
+    run, verdict, detail, recovery = r.finish.call_args.args[:4]
+    assert run["actions"] == ["restart"] and verdict == "STABLE" and "since the action" in detail
+    assert recovery == 20          # from the action, not from the end of the agent's run (A39.3 counted from 1090)
+
+
+def test_svm_hpa_after_its_action_an_anomaly_inside_the_band_does_not_wake_the_agent_again(capsys):
+    # the restart does not help (not improving at +50 s): a re-wake is due, but the agent is still writing its answer
+    r = run_svm_hpa([N, A, A, A] + [A] * 9, runner=FakeRunner(busy=12, acts_after=1))
     assert len(r.runner.starts) == 1 and "the agent is already working" in capsys.readouterr().out
+
+
+# A40 §3 (2026-12-03): the agent's recalibration. fake_target says a pod serves 80 rps; at 60 rps one pod is inside its
+# band, but with requests that cost 1.6 times more the model counts 96 rps: outside, so the HPA brings a second pod.
+HEAVY = reading(p95=1.0, rps=60.0)
+HEAVY_AT2 = reading(p95=0.1, rps=60.0, reps=2)
+
+
+def _recalibrate():
+    assert ad.capacity_cost.switch_on()[0]
+
+
+def test_svm_hpa_a_recalibration_counts_the_load_by_its_cost_and_brings_pods_first(capsys):
+    # woken at the 3rd HEAVY; recalibrates at the 5th; at the 6th the model counts 96 rps and asks for 2 pods; at 2
+    # pods 96 counted rps are inside the band: STABLE
+    runner = FakeRunner(busy=3, actions=("recalibrate (cost x1.60)",), acts_after=1, on_act=_recalibrate)
+    r = run_svm_hpa([N] + [HEAVY] * 6 + [HEAVY_AT2] * 4, runner=runner, k=1.6)
+    out = capsys.readouterr().out
+    assert "counted as 96.0: cost x1.60" in out and "1 -> 2 requested from the HPA" in out
+    assert r.finish.call_count == 1
+    run, verdict, detail = r.finish.call_args.args[:3]
+    assert verdict == "STABLE" and "the autoscaler changed the pods meanwhile (1->2)" in detail
+    assert r.finish.call_args.kwargs["memory"] is True        # the new pods are the recalibration's purpose
+    assert ad.capacity_cost.is_on() is False                   # reset after the run (the fixture)
+
+
+def test_svm_hpa_a_recalibration_that_does_not_help_is_undone_and_the_agent_woken_again(capsys):
+    """The cpuhog misread (A40 §3): heavier counting brings no improvement inside the band -> UNSTABLE -> undone by
+    code -> re-wake."""
+    runner = FakeRunner(busy=0, actions=("recalibrate (cost x1.60)",), acts_after=0, on_act=_recalibrate)
+    r = run_svm_hpa([N, A, A, A] + [A] * 7, runner=runner, k=1.6)     # 40 rps x 1.6 = 64: still inside the band
+    out = capsys.readouterr().out
+    assert "The recalibration did not help: undone" in out
+    run, verdict, detail = r.finish.call_args_list[0].args[:3]
+    assert verdict == "UNSTABLE" and "the recalibration was undone by code" in detail
+    assert len(r.runner.starts) == 2
+
+
+def test_the_recalibration_switches_off_when_the_cost_is_back():
+    """A smoothed k (the median of the last 2 minutes) <= SWITCH_OFF ends the recalibration (A40 §3)."""
+    ad.capacity_cost.reset()
+    for t, k in enumerate([1.6, 1.6, 1.6]):
+        ad.capacity_cost.record(k, 1000 + 10 * t)
+    assert ad.capacity_cost.switch_on()[0] and ad.capacity_cost.factor() == pytest.approx(1.6)
+    for t, k in enumerate([1.0] * 12):
+        ad.capacity_cost.record(k, 1030 + 10 * t)
+    assert ad.capacity_cost.back_to_normal() == pytest.approx(1.0) and not ad.capacity_cost.is_on()
+    assert ad.capacity_cost.factor() == 1.0
+    ad.capacity_cost.reset()
 
 
 def test_svm_hpa_the_restart_is_judged_by_the_detector_and_recorded(capsys):

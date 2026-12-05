@@ -1,0 +1,89 @@
+[05:48:12] scenario=mixshift strategy=svmhpa: reset to 1 replica(s)
+[05:48:12] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v16-a40
+[05:48:12] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[05:48:19] rollout history reset: 1 ReplicaSet(s) left
+[05:48:22] k6 token pool ready
+[05:50:22] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[05:50:26] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[05:50:31] k6 mixshift.js started
+[06:22:31] k6 finished (exit 0)
+                       label: llm-v16-a40
+                       start: 2026-12-03 05:50:31
+                         end: 2026-12-03 06:22:31
+                duration_min: 32.0
+             nfr_violation_s: 200
+             slo_violation_s: 200
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.202
+                     p95_p99: 0.948
+             replica_minutes: 64.5
+                under_prov_s: 0
+                 over_prov_s: 1120
+            correct_prov_pct: 41.1
+               scale_actions: 4
+             replica_changes: 07:50 1->2, 14:50 2->3, 26:00 3->2, 29:00 2->1
+                   unready_s: 20
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 113850
+                    k6_p95_s: 0.216
+               k6_failed_pct: 0.04
+                  k6_dropped: 0
+                   incidents: 2
+                      stable: 1
+                     rewakes: 1
+                   llm_calls: 10
+                agent_s_mean: 7.2
+               agent_actions: 05:57 restart (UNSTABLE); 05:57 recalibrate (cost x1.78) (STABLE)
+                       notes: a40-check2-2026-12-03
+                     run_dir: 4-load-testing/eval_mixshift_svmhpa_20261203_0548
+                fault_at_min: 6.0
+                  recovery_s: 160
+ nfr_violation_after_fault_s: 200
+    max_replicas_after_fault: 3
+[06:22:53] done
+[06:25:57] scenario=mixshift strategy=hpa: reset to 1 replica(s)
+[06:25:57] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=hpa
+[06:25:57] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[06:26:04] rollout history reset: 1 ReplicaSet(s) left
+[06:26:06] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[06:28:11] k6 mixshift.js started
+[07:00:12] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-12-03 06:28:11
+                         end: 2026-12-03 07:00:12
+                duration_min: 32.0
+             nfr_violation_s: 70
+             slo_violation_s: 70
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.164
+                     p95_p99: 1.157
+             replica_minutes: 63.7
+                under_prov_s: 0
+                 over_prov_s: 1070
+            correct_prov_pct: 43.7
+               scale_actions: 4
+             replica_changes: 06:40 1->2, 13:50 2->3, 22:20 3->2, 29:40 2->1
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 113850
+                    k6_p95_s: 0.154
+               k6_failed_pct: 0.05
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: a40-check2-2026-12-03
+                     run_dir: 4-load-testing/eval_mixshift_hpa_20261203_0625
+                fault_at_min: 6.0
+                  recovery_s: 90
+ nfr_violation_after_fault_s: 70
+    max_replicas_after_fault: 3
+[07:00:32] done

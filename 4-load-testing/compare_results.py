@@ -76,6 +76,10 @@ FAULTS = [
     ("cpuhog", "Runaway background job (POST /chaos/cpuhog at t = 4 min)",
      "A never-ending job blocks the event loop 600 ms at a time: it looks like CPU overload at a fraction of the "
      "capacity; only a restart stops it. Measured at the ingress, the queueing behind the blocked loop is visible."),
+    ("mixshift", "Heavier requests (logins 10% -> 20% at t = 6 min, back at 20 min; k6/mixshift.js)",
+     "The traffic changes in kind, not in amount (A40 §7): at 45 and 90 rps the right counts are 1 -> 2 -> 3 -> 2 -> 1 "
+     "pods. The CPU HPA follows the CPU; v16's model counts requests, so it needs the agent's recalibration. Recovery "
+     "and violation are counted from the change at 6:00; correct provisioning does not hold between 6:00 and 20:00."),
 ]
 
 

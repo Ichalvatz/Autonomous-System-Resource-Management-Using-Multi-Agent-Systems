@@ -62,8 +62,45 @@ The comparison is against the native Kubernetes HPA.
         - Measured 29/11 evening: the hog on a ramp healthy in 104 s, with the request while the agent worked; stuck
           STABLE; cpuhog INVALID (host load). Open items, the PhD student's feedback and 2 small bugs: the worklog's last
           section «29/11 (βράδυ, τέλος)».
+      - **A40 (30/11–3/12, after the PhD student's feedback; code 3/12, not committed, no agent run yet):**
+        - **The SVM waits for the agent until its action** (replaces A39.3's "never stops"). `AgentRunner.acted()` reads
+          `agent.run_actions()`. Then pods first, then the judgement. The judgement and `recovery_s` count from the action
+          (`run_outcome["acted_at"]`), which fixes the 2 A39.3 bugs.
+        - **Requests that got heavier** (a changed mix): the agent calls `recalibrate_capacity()`.
+          - It needs both observation tools first.
+          - `capacity_cost.py` measures k = median over pods with ≥ 5 rps of CPU per request ÷ a per-load reference
+            (`5-ml-training/cpu_cost/cpu_cost_noise.py`, A40 §4).
+          - The SVM then sees throughput × (2-min median k) in the score, the band and the target.
+          - It switches off at k ≤ 1.331, and is undone on UNSTABLE (re-wake).
+          - The tool refuses when k ≤ 1.331 or k cannot be measured.
+        - New observation tool `get_request_mix()`: shares by endpoint against the trained mix.
+        - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
+          (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
+          1-pod control's safe swings 52.5–63.75.
+        - **Scenario `k6/mixshift.js`** (`SCENARIO=mixshift`, 32 min): logins 10% → 20% at 6:00, back at 20:00, at 45 /
+          90 rps. `k6/lib/mix.js` takes `-e LOGIN_SHARE` or a per-request share.
+        - **Checks, night of 2–3/12** (A40 §8; `archive/queue_a40_check*.sh`, tags `a40-check-2026-12-03`,
+          `a40-check2-…`, `a40-check3-…`; report `archive/a40_check_report.py [TAG]` → `archive/<TAG>.md`; code hashes in
+          `archive/a40-check-2026-12-03.sha256`).
+          - Pass: cpuhog (restart at the 1st wake, no recalibration although k read 1.84), normal load + cpuhog (restart,
+            pods first, a restart judged across a pod change is not saved to memory), normal load (0 wakes).
+          - **Mixshift:** the recalibration works (1→2→3→2→1, switches off ~70–80 s after the mix returns). Violation:
+            agent 410 s before the fixes, 200 s after; CPU HPA 30 s.
+          - **Stuck failed:** 10 wakes, "No action: revision created 7 min ago, needs a human" (it was the run's own
+            reset restart). Rerun after the fix.
+        - **Fixes during the checks (all svm-hpa only; v15 as measured):**
+          - The tool's check reads k of the last 30 s (`now_k`), and the factor starts at the switch-on (the 2-min median
+            had refused a right recalibration).
+          - `get_pod_breakdown` gives each pod's "x times the reference at this load".
+          - The deployment line gives the template's `restartedAt` when no earlier revision is kept.
+          - `mixshift.js` ends at 30 rps.
+        - **Open for the user:**
+          - α: at 20% logins the capacity ratio is ~1.87 vs k 1.6, both on 1 pod and on 2 pods; at 15% α = 1 fits.
+          - The wake comes before k shows: the 1-min CPU window lags the p95, so the first wake restarted.
+          - The one-pod guard; ChromaDB; the campaign criteria (A40 §9); `MIXSHIFT_RUNS=4` in `full_campaign.sh`.
       - The mix is a stated assumption (the user, 29/11: "no other mix"): the bands are learned for `k6/lib/mix.js`; a new
-        mix, app or pod size means rerunning the pipeline. `thesis_notes/defense_qa.md` §Ε has the v16 answers.
+        mix, app or pod size means rerunning the pipeline. `thesis_notes/defense_qa.md` §Ε has the v16 answers. (A40
+        adds the recalibration for a mix that changes while the system runs.)
       - Gotcha: never edit a bash script a running queue or run is executing. Bash reads it as it goes, so a change of
         length shifts where it resumes. Start a new queue script instead.
   - **Agent v15** (branch `nfr-v15`, since 2026-11-23; A35): **v14 on 750m pods with at most 5 pods**,
@@ -708,7 +745,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (135, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3): detector loop, post-change readings and the follow of a
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (147, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
 - After changing the backend: `docker build -t aiops-backend:latest 2-target-app/software-backend/ && kind load docker-image aiops-backend:latest --name aiops-cluster && kubectl rollout restart deployment/aiops-backend-deployment`.

@@ -21,6 +21,10 @@ THE 4 LLM TOOLS: the only things the LLM can call (agent.py passes them to the C
     3. scale_kubernetes_deployment(replicas)      capacity: 1-3 replicas, at most +-2 per call, 30 s cooldown
     4. restart_kubernetes_deployment()            bad state in the running processes: rolling restart of the
                                                   whole app, 60 s cooldown
+  v16 under AIOPS_ROLE=svm-hpa (A39, A40 §3, 2026-12-03): no scale tool (the HPA sets the model's count), and two more:
+    get_request_mix()                 observe: requests by endpoint over the last minute against the trained mix
+    recalibrate_capacity()            act: the requests got heavier; the monitor counts the load x the measured cost
+                                      per request (capacity_cost.py), so the HPA brings the pods; same guard as restart
   Removed 2026-10-22 (the user's decision for phase 2): restart of one pod, rollback of a revision.
   Removed 2026-11-08 (A34, the user's decision): get_deployment_history(), the recent revisions; its one fact a
   decision needs is the deployment line of get_pod_breakdown().
@@ -47,8 +51,10 @@ import chromadb
 from smolagents import tool
 from kubernetes import client, config
 
+import capacity_cost
 import health_model
 import nfr_metrics
+import variants
 
 
 # ===== Configuration ==========================================================================
@@ -97,18 +103,21 @@ _last_restart_action_at = 0.0
 #   detail:       the verification's reason and score trajectory (for the logs, recent actions and memory)
 #   recovery_s:   seconds from the end of the rollout to the STABLE verdict
 #   score_after:  the last score the verification saw
+#   acted_at:     time.monotonic() of the last action (A40, 2026-12-03): svm-hpa's detector waits for the agent until
+#                 its action, not until its thread ends, and judges the action and its recovery from this moment
 run_outcome = {"actions": [], "verification": None, "detail": "", "recovery_s": None, "score_after": None,
-               "rollout": "", "changed_at": None}
+               "rollout": "", "changed_at": None, "acted_at": None}
 
 
 def reset_run_outcome():
-    run_outcome.update(actions=[], verification=None, detail="", recovery_s=None, score_after=None, changed_at=None)
+    run_outcome.update(actions=[], verification=None, detail="", recovery_s=None, score_after=None, changed_at=None,
+                       acted_at=None)
 
 
 def _record_action(description):
     run_outcome["actions"].append(description)
     # A new action invalidates any earlier verification.
-    run_outcome.update(verification=None, detail="", recovery_s=None, score_after=None)
+    run_outcome.update(verification=None, detail="", recovery_s=None, score_after=None, acted_at=time.monotonic())
 
 
 def get_kube_config():
@@ -218,8 +227,17 @@ def get_pod_breakdown() -> str:
     except Exception as e:
         deployment = f"Deployment: its revisions could not be read ({e})."
 
+    # A40 §8 (svm-hpa, 2026-12-03): the reference of CPU per request by load per pod, and each pod's ratio to it (the k
+    # that recalibrate_capacity checks). v15 kept "~0.009 (max 0.019)": the max is from 5-20 req/s per pod, where idle
+    # CPU inflates the cost, and in the first live mixshift check the agent read 0.014 at 45 req/s (1.6x) as healthy.
+    by_load = variants.ROLE == "svm-hpa"
+    cost_ref = ("CPU per request depends on the load per pod: ~" + ", ".join(
+        f"{ref:g} core-s at {lo:g}{f'-{hi:g}' if hi != math.inf else '+'} req/s"
+        for lo, hi, ref in capacity_cost.REFERENCE_PER_LOAD) + f"; in normal traffic a pod stays within "
+        f"{capacity_cost.SWITCH_OFF:g} times it" if by_load else
+        f"CPU per request ~{HEALTHY_CPU_PER_REQUEST} core-s (max {HEALTHY_CPU_PER_REQUEST_MAX})")
     lines = [f"{len(pods)} backend pod(s). Healthy reference (healthy traffic of the normal request mix): "
-             f"CPU per request ~{HEALTHY_CPU_PER_REQUEST} core-s (max {HEALTHY_CPU_PER_REQUEST_MAX}), "
+             f"{cost_ref}, "
              f"p95 <= {HEALTHY_POD_P95} s, event-loop lag p99 ~{HEALTHY_LAG_P99} s (max {HEALTHY_LAG_P99_MAX}), "
              f"throttling <= {HEALTHY_POD_THROTTLING:.0%}. Below ~5 req/s per pod the "
              "process's idle CPU inflates CPU per request. A pod that is not ready receives no traffic."]
@@ -231,6 +249,8 @@ def get_pod_breakdown() -> str:
         revision = revision_of_hash.get((pod.metadata.labels or {}).get("pod-template-hash"), "?")
         cpu, rps = get("cpu"), get("rps")
         cost = f"{cpu / rps:.3f} core-s" if cpu is not None and rps and rps >= 0.5 else "n/a (too few requests)"
+        if by_load and cpu is not None and rps and rps >= capacity_cost.MIN_POD_RPS:
+            cost += f" ({cpu / rps / capacity_cost.reference(rps):.2f} times the reference at this load)"
         fmt = lambda v, f: f.format(v) if v is not None else "n/a"
         memory = fmt(get("memory"), "{:.0f}") if get("memory") is None else f"{get('memory') / 2**20:.0f} MiB"
         limit = f" / {get('memory_limit') / 2**20:.0f} MiB limit" if get("memory_limit") else ""
@@ -318,6 +338,22 @@ def _deployment_line(apps_v1, core_v1):
         when += f" at {at.astimezone().strftime('%H:%M:%S')} ({_age(at)} ago)"
     previous = max((r for r in template_of if r < current), default=None)
     if previous is None:
+        # A40 §8 (svm-hpa, 2026-12-03 04:00): with no earlier revision kept (run_experiment.sh resets the history before
+        # every run), the template's restartedAt still says whether the revision came from a rolling restart. In the
+        # stuck check of 3/12 03:44 the agent read "created 7 min ago; no earlier revision is kept" as a change that
+        # caused the fault, and took no action at 10 wake-ups (it was the run's own reset restart).
+        restarted = _template_summary(rs)["restartedAt"]
+        if variants.ROLE == "svm-hpa" and restarted:
+            try:      # kubectl writes local time with its offset, our restart tool UTC with a Z
+                at_restart = datetime.datetime.fromisoformat(restarted.replace("Z", "+00:00"))
+                if at_restart.tzinfo is None:
+                    at_restart = at_restart.replace(tzinfo=datetime.timezone.utc)
+                restarted = f"{at_restart.astimezone().strftime('%H:%M:%S')} ({_age(at_restart)} ago)"
+            except ValueError:
+                pass
+            return (f"Deployment: revision {current} is current, {when}; its pod template carries a rolling restart "
+                    f"at {restarted} (kubectl.kubernetes.io/restartedAt). No earlier revision is kept, so a change "
+                    "of image, environment or resources cannot be compared.")
         return f"Deployment: revision {current} is current, {when}; no earlier revision is kept."
     change = _describe_change(_template_summary(template_of[previous]), _template_summary(rs))
     return f"Deployment: revision {current} is current, {when}; change from revision {previous}: {change}."
@@ -447,6 +483,96 @@ def get_kubernetes_logs() -> str:
             continue
         report.extend(_describe_log(name, text))
     return "\n".join(report)
+
+
+# --- get_request_mix (svm-hpa, A40 §3, 2026-12-03) ---
+# What the requests are, by endpoint, against the mix of the traffic the health model was trained on (k6/lib/mix.js):
+# the evidence that the traffic changed in kind, not only in amount. The backend counts every request with its method and
+# Express route (http_requests_total); a request that never reaches a route (a 404, the stuck fault's 503s) carries its
+# raw path instead, so those are grouped with their ids replaced. The probes and the scrapes are left out.
+MIX_ENDPOINTS = {      # (method, Express route) -> (endpoint as the API names it, share in the trained traffic)
+    ("GET", "/search"): ("GET /places/search", 0.30),
+    ("GET", "/:placeId"): ("GET /places/:id", 0.25),
+    ("GET", "/:placeId/reviews"): ("GET /places/:id/reviews", 0.15),
+    ("GET", "/:userId/recommendations"): ("GET /users/:id/recommendations", 0.10),
+    ("POST", "/login"): ("POST /auth/login", 0.10),
+    ("POST", "/:placeId/reviews"): ("POST /places/:id/reviews", 0.05),
+    ("POST", "/:userId(\\d+)/favourite-places"): ("POST /users/:id/favourite-places", 0.05),
+}
+MIX_IGNORED_ROUTES = ("/ready", "/health", "/metrics")
+MIX_SHIFT_POINTS = 0.03    # a share this far from the trained one is named in the summary line
+MIX_QUERIES = {
+    "rps": 'sum by (method, route) (rate(http_requests_total{app="aiops-backend"}[1m]))',
+    "p50": ('histogram_quantile(0.5, sum by (method, route, le) '
+            '(rate(http_request_duration_seconds_bucket{app="aiops-backend"}[1m])))'),
+}
+
+
+def _prom_by_route(query):
+    response = requests.get(f"{PROMETHEUS_URL}/api/v1/query", params={"query": query}, timeout=5)
+    response.raise_for_status()
+    out = {}
+    for item in response.json().get("data", {}).get("result", []):
+        m = item.get("metric", {})
+        try:
+            value = float(item["value"][1])
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        if value == value:
+            out[(m.get("method", "?"), m.get("route", "?"))] = value
+    return out
+
+
+def _endpoint(method, route):
+    known = MIX_ENDPOINTS.get((method, route))
+    if known:
+        return known[0]
+    return f"{method} {_ID_SEGMENT.sub('/<id>', route)} (no route matched)"
+
+
+@tool
+def get_request_mix() -> str:
+    """
+    Shows what the requests to the backend are, by endpoint, over the last minute: requests per
+    second, their share of all requests next to the share in the normal traffic the health model
+    was trained on, and the handler time (median) of each endpoint. Endpoints can differ a lot in
+    cost, so a change in the mix changes how many requests per second a pod can serve. Use it when
+    the pods are busier than the load suggests, to see whether the traffic has changed in kind and
+    not only in amount.
+    """
+    _guard_observed("get_request_mix")
+    try:
+        rps = _prom_by_route(MIX_QUERIES["rps"])
+        p50 = _prom_by_route(MIX_QUERIES["p50"])
+    except Exception as e:
+        return f"Error reading the request mix: {e}"
+    by_endpoint = {}
+    for (method, route), value in rps.items():
+        if route in MIX_IGNORED_ROUTES:
+            continue
+        name = _endpoint(method, route)
+        entry = by_endpoint.setdefault(name, {"rps": 0.0, "p50": None})
+        entry["rps"] += value
+        if (method, route) in p50 and value > 0:
+            entry["p50"] = p50[(method, route)]
+    total = sum(e["rps"] for e in by_endpoint.values())
+    if total < 0.5:
+        return "Too few requests in the last minute to show a request mix."
+    trained = {name: share for name, share in MIX_ENDPOINTS.values()}
+    lines = [f"Requests to the backend over the last minute, all pods: {total:.1f} req/s. The trained share is the mix "
+             "of the normal traffic the health model learned its load bands on.",
+             "| Endpoint | req/s | Share now | Trained share | Handler time (median) |", "|---|---|---|---|---|"]
+    shifts = []
+    for name in sorted(set(by_endpoint) | set(trained), key=lambda n: -by_endpoint.get(n, {"rps": 0.0})["rps"]):
+        e = by_endpoint.get(name, {"rps": 0.0, "p50": None})
+        share, ref = e["rps"] / total, trained.get(name)
+        handler = f"{e['p50'] * 1000:.0f} ms" if e["p50"] is not None else "n/a"
+        lines.append(f"| {name} | {e['rps']:.1f} | {share:.1%} | {f'{ref:.0%}' if ref is not None else '-'} | {handler} |")
+        if abs(share - (ref or 0.0)) >= MIX_SHIFT_POINTS:
+            shifts.append(f"{name} {f'{ref:.0%}' if ref is not None else '0%'} -> {share:.0%}")
+    lines.append("Shares that differ from the trained mix by 3 points or more: " + ("; ".join(shifts) if shifts else
+                                                                                 "none (the mix is the trained one)."))
+    return "\n".join(lines)
 
 
 # ===== Action tools (3-4): each one is the fix for one kind of cause ============================
@@ -581,6 +707,32 @@ def restart_kubernetes_deployment() -> str:
         return f"Error triggering restart: {str(e)}"
 
 
+# --- recalibrate_capacity (svm-hpa, A40 §3, 2026-12-03) ---
+@tool
+def recalibrate_capacity() -> str:
+    """
+    Tells the health monitor that the requests have become heavier than in the traffic it was
+    trained on (for example a different mix of endpoints, or an endpoint that now costs more), so
+    each pod serves fewer requests per second than the monitor's healthy load bands assume. From
+    then on the monitor measures, at every reading, how many times more CPU a request costs than
+    the healthy reference (the median over the serving pods) and counts the load as that many
+    times larger, so the autoscaler brings the pods the heavier load needs. It switches off by
+    itself when the cost per request returns to normal, and the system undoes it if the state
+    does not improve. More pods help only if the extra cost is in every pod alike: a bad state
+    inside one process also raises its CPU per request, and new pods do not fix that.
+    """
+    refusal = _guard_refusal() or _diagnosis_refusal("a recalibration changes how the whole service is sized")
+    if refusal:
+        return refusal
+    switched, value = capacity_cost.switch_on()
+    if not switched:
+        return f"Refused: {value}"
+    _record_action(f"recalibrate (cost x{value:.2f})")
+    print(f"[SAFETY] capacity recalibrated: requests cost {value:.2f} x the trained traffic's CPU")
+    return (f"✅ Capacity recalibrated: requests now cost {value:.2f} times the CPU of the trained traffic, so the "
+            f"monitor counts the load as {value:.2f} times larger and the autoscaler sizes the pods for it.")
+
+
 # ===== Guards: behaviour rules enforced by code during an agent run ==============================
 # Each rule exists because the LLM broke it in a measured run while it was only a prompt instruction
 # (thesis_notes/design_decisions.md A18, A19):
@@ -634,12 +786,12 @@ def _guard_refusal():
     return None
 
 
-def _diagnosis_refusal():
+def _diagnosis_refusal(why="a restart is disruptive"):
     if not _guard_on():
         return None
     missing = [t for t in DIAGNOSIS_TOOLS if t not in _guard["observed"]]
     if missing:
-        return ("Refused (diagnosis first): a restart is disruptive, so look at both observation "
+        return (f"Refused (diagnosis first): {why}, so look at both observation "
                 f"tools before it. Still missing: {', '.join(t + '()' for t in missing)}.")
     return None
 

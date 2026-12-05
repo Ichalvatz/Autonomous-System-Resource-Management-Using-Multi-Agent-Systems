@@ -24,6 +24,9 @@
 #   pod out of service). New pods are healthy; only a restart fixes the old processes. results_nfr_stuck.csv.
 # SCENARIO=cpuhog: same load and timing, POST /chaos/cpuhog (a never-ending job blocks the event loop 600 ms at
 #   a time). Looks like overload; only a restart fixes it. results_nfr_cpuhog.csv.
+# SCENARIO=mixshift (A40 §7, 2026-12-03): the traffic changes in kind: logins 10% -> 20% at 6:00 and back at 20:00,
+#   at 45 and 90 rps (k6/mixshift.js). Needs pods the health model's rps bands do not see: the CPU HPA by CPU, v16 by
+#   the agent's recalibration. results_nfr_mixshift.csv; the change at 6:00 is fault_at (recovery_s).
 # Env switches passed through to the controller: AIOPS_MEMORY (on|off), AIOPS_ACT_GUARD (on|off), LABEL (result
 #   label; default llm-v15 for the agent (llm-v14 in campaign-v14-2026-11-08), hpa for the HPA).
 # Output: 4-load-testing/eval_[<scenario>_]<strategy>_<time>/ + one row in the results CSV
@@ -46,11 +49,12 @@ LABEL=${LABEL:-$DEFAULT_LABEL}
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
-  stuck|cpuhog) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  stuck|cpuhog|mixshift) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac
 K6_SCRIPT=4-load-testing/k6/$SCENARIO.js
 FAULT_AFTER_SECONDS=240
+MIX_CHANGE_SECONDS=360     # mixshift (A40 §7): k6/mixshift.js changes the logins from 10% to 20% at 6:00
 OUT="4-load-testing/eval_${PREFIX}${STRATEGY}_$(date +%Y%m%d_%H%M)"
 mkdir -p "$OUT"
 PY=.venv/bin/python3
@@ -148,7 +152,14 @@ sleep 5
 [ -n "$CTRL_PID" ] && ! kill -0 "$CTRL_PID" 2>/dev/null && { log "controller died at start:"; tail -5 "$OUT/controller.log"; exit 1; }
 
 date "+%Y-%m-%d %H:%M:%S" > "$OUT/window.txt"
-if [ "$SCENARIO" != "baseline" ]; then
+if [ "$SCENARIO" = "mixshift" ]; then
+  # no fault: the k6 script changes the mix itself; the change is recorded as fault_at for recovery_s
+  (
+    sleep $MIX_CHANGE_SECONDS
+    date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
+    echo "[$(date +%H:%M:%S)] mixshift: logins 10% -> 20% (k6/mixshift.js)" >> "$OUT/experiment.log"
+  ) & INJECT_PID=$!
+elif [ "$SCENARIO" != "baseline" ]; then
   (
     sleep $FAULT_AFTER_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
