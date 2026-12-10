@@ -1,0 +1,612 @@
+diff --git a/3-ai-agent/agent.py b/3-ai-agent/agent.py
+index 55cd4b0..6dbae31 100644
+--- a/3-ai-agent/agent.py
++++ b/3-ai-agent/agent.py
+@@ -18,7 +18,6 @@ from agent_tools import (
+     query_knowledge_base,
+     MEMORY_HIT,
+     get_kubernetes_logs,
+-    get_request_mix,
+     scale_kubernetes_deployment,
+     save_incident,
+     verify_metrics_stabilization,
+@@ -306,8 +305,9 @@ SRE_TOOLS = [
+ if variants.no_scale_tool():      # A38 4.1 / A39 (svm-hpa): the HPA scales; the agent investigates and restarts
+     SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
+ if variants.ROLE == "svm-hpa":    # A40 §3 (2026-12-03): heavier requests -> the agent recalibrates, the HPA scales
+-    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, get_request_mix, restart_kubernetes_deployment,
+-                 recalibrate_capacity]
++    # (A40 §12, 5/12: the request mix is in the incident message, no longer the tool get_request_mix)
++    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, restart_kubernetes_deployment, recalibrate_capacity]
++CODE_TIMEOUT_SVM_HPA = agent_tools.capacity_cost.WAIT_SECONDS + 30
+ if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
+     agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)
+     scale_kubernetes_deployment.description = variants.scale_description(scale_kubernetes_deployment.description)
+@@ -316,7 +316,11 @@ if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count i
+ 
+ 
+ def make_sre_agent(llm, tools=SRE_TOOLS):
+-    """The CodeAgent of every run (prompt_eval.py builds the same one around recorded tool outputs)."""
++    """The CodeAgent of every run (prompt_eval.py builds the same one around recorded tool outputs).
++    svm-hpa (A40 §12, 2026-12-05): smolagents cuts a code block after 30 s (MAX_EXECUTION_TIME_SECONDS), and
++    recalibrate_capacity may wait up to capacity_cost.WAIT_SECONDS for the cost to show, so the limit is raised to
++    CODE_TIMEOUT_SVM_HPA there; v15 keeps smolagents' default. Each LLM call has its own 60 s limit."""
++    extra = ({"executor_kwargs": {"timeout_seconds": CODE_TIMEOUT_SVM_HPA}} if variants.ROLE == "svm-hpa" else {})
+     return CodeAgent(
+         tools=list(tools),
+         model=llm,
+@@ -326,6 +330,7 @@ def make_sre_agent(llm, tools=SRE_TOOLS):
+         max_steps=10,  # investigation (2 calls) + action + final_answer, with room for refused calls
+         step_callbacks=[guard_step_done],
+         final_answer_checks=[guard_final_answer_check, claim_final_answer_check],
++        **extra,
+     )
+ 
+ 
+@@ -532,7 +537,11 @@ def _computed_facts(metrics):
+ 
+ def incident_message(metrics, memory, recent):
+     """The task of one wake-up (v14, A33): the incident only, since the instructions are in the system prompt. Context
+-    first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide)."""
++    first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide).
++    svm-hpa (A40 §12, 2026-12-05): the request mix of the last 30 s follows the facts, so the agent always sees whether
++    the requests changed in kind (until then the tool get_request_mix, which it did not call in the check of 3/12)."""
++    mix = (["", f"### Requests by endpoint (last {agent_tools.MIX_WINDOW.replace('s', ' s')}, against the trained mix)",
++            agent_tools.request_mix_text()] if variants.ROLE == "svm-hpa" else [])
+     return "\n".join([
+         f"## Incident at {metrics.get('timestamp') or datetime.now().strftime('%H:%M:%S')}",
+         "The health monitor flagged the current state of the service as anomalous.",
+@@ -541,6 +550,7 @@ def incident_message(metrics, memory, recent):
+         "",
+         "### Computed facts (from the health model and the reading; use them, do not recompute them)",
+         _computed_facts(metrics),
++        *mix,
+         "",
+         "### Your recent actions (last 15 minutes, with the verification's verdict)",
+         recent,
+diff --git a/3-ai-agent/agent_tools.py b/3-ai-agent/agent_tools.py
+index dc8d7b4..8db2d91 100644
+--- a/3-ai-agent/agent_tools.py
++++ b/3-ai-agent/agent_tools.py
+@@ -21,10 +21,12 @@ THE 4 LLM TOOLS: the only things the LLM can call (agent.py passes them to the C
+     3. scale_kubernetes_deployment(replicas)      capacity: 1-3 replicas, at most +-2 per call, 30 s cooldown
+     4. restart_kubernetes_deployment()            bad state in the running processes: rolling restart of the
+                                                   whole app, 60 s cooldown
+-  v16 under AIOPS_ROLE=svm-hpa (A39, A40 §3, 2026-12-03): no scale tool (the HPA sets the model's count), and two more:
+-    get_request_mix()                 observe: requests by endpoint over the last minute against the trained mix
++  v16 under AIOPS_ROLE=svm-hpa (A39, A40 §3, 2026-12-03): no scale tool (the HPA sets the model's count), and one more:
+     recalibrate_capacity()            act: the requests got heavier; the monitor counts the load x the measured cost
+-                                      per request (capacity_cost.py), so the HPA brings the pods; same guard as restart
++                                      per request (capacity_cost.py), so the HPA brings the pods; same guard as restart.
++                                      Asked before the cost shows (k <= 1.331), it waits up to 2 min for it (A40 §12)
++  The request mix by endpoint (request_mix_text) is in the incident message itself since A40 §12 (5/12); until then
++  it was a third observation tool, get_request_mix().
+   Removed 2026-10-22 (the user's decision for phase 2): restart of one pod, rollback of a revision.
+   Removed 2026-11-08 (A34, the user's decision): get_deployment_history(), the recent revisions; its one fact a
+   decision needs is the deployment line of get_pod_breakdown().
+@@ -485,11 +487,14 @@ def get_kubernetes_logs() -> str:
+     return "\n".join(report)
+ 
+ 
+-# --- get_request_mix (svm-hpa, A40 §3, 2026-12-03) ---
++# --- The request mix (svm-hpa, A40 §3, 2026-12-03; in the incident message since A40 §12, 2026-12-05) ---
+ # What the requests are, by endpoint, against the mix of the traffic the health model was trained on (k6/lib/mix.js):
+ # the evidence that the traffic changed in kind, not only in amount. The backend counts every request with its method and
+ # Express route (http_requests_total); a request that never reaches a route (a 404, the stuck fault's 503s) carries its
+ # raw path instead, so those are grouped with their ids replaced. The probes and the scrapes are left out.
++# Until 5/12 the tool get_request_mix() (1 m window); in the live mixshift check of 3/12 05:48 the agent never called it
++# and restarted. Now agent.incident_message shows it at every svm-hpa wake-up, over the last 30 s: the window of the cost
++# k the agent reads (capacity_cost.NOW_SECONDS), and ~36 s after a change a 1 m window still holds half the old mix.
+ MIX_ENDPOINTS = {      # (method, Express route) -> (endpoint as the API names it, share in the trained traffic)
+     ("GET", "/search"): ("GET /places/search", 0.30),
+     ("GET", "/:placeId"): ("GET /places/:id", 0.25),
+@@ -501,11 +506,15 @@ MIX_ENDPOINTS = {      # (method, Express route) -> (endpoint as the API names i
+ }
+ MIX_IGNORED_ROUTES = ("/ready", "/health", "/metrics")
+ MIX_SHIFT_POINTS = 0.03    # a share this far from the trained one is named in the summary line
+-MIX_QUERIES = {
+-    "rps": 'sum by (method, route) (rate(http_requests_total{app="aiops-backend"}[1m]))',
+-    "p50": ('histogram_quantile(0.5, sum by (method, route, le) '
+-            '(rate(http_request_duration_seconds_bucket{app="aiops-backend"}[1m])))'),
+-}
++MIX_WINDOW = "30s"         # = capacity_cost.NOW_SECONDS; scrapes every 10 s, so 3 points
++
++
++def mix_queries(window=MIX_WINDOW):
++    return {
++        "rps": f'sum by (method, route) (rate(http_requests_total{{app="aiops-backend"}}[{window}]))',
++        "p50": ('histogram_quantile(0.5, sum by (method, route, le) '
++                f'(rate(http_request_duration_seconds_bucket{{app="aiops-backend"}}[{window}])))'),
++    }
+ 
+ 
+ def _prom_by_route(query):
+@@ -530,22 +539,15 @@ def _endpoint(method, route):
+     return f"{method} {_ID_SEGMENT.sub('/<id>', route)} (no route matched)"
+ 
+ 
+-@tool
+-def get_request_mix() -> str:
+-    """
+-    Shows what the requests to the backend are, by endpoint, over the last minute: requests per
+-    second, their share of all requests next to the share in the normal traffic the health model
+-    was trained on, and the handler time (median) of each endpoint. Endpoints can differ a lot in
+-    cost, so a change in the mix changes how many requests per second a pod can serve. Use it when
+-    the pods are busier than the load suggests, to see whether the traffic has changed in kind and
+-    not only in amount.
+-    """
+-    _guard_observed("get_request_mix")
++def request_mix_text(window=MIX_WINDOW):
++    """The requests to the backend by endpoint over the last `window`: req/s, their share next to the share in the
++    trained traffic, the handler time (median), and one line naming the shares that moved. For the incident message."""
++    queries = mix_queries(window)
+     try:
+-        rps = _prom_by_route(MIX_QUERIES["rps"])
+-        p50 = _prom_by_route(MIX_QUERIES["p50"])
++        rps = _prom_by_route(queries["rps"])
++        p50 = _prom_by_route(queries["p50"])
+     except Exception as e:
+-        return f"Error reading the request mix: {e}"
++        return f"The request mix is not available ({str(e)[:120]})."
+     by_endpoint = {}
+     for (method, route), value in rps.items():
+         if route in MIX_IGNORED_ROUTES:
+@@ -556,10 +558,11 @@ def get_request_mix() -> str:
+         if (method, route) in p50 and value > 0:
+             entry["p50"] = p50[(method, route)]
+     total = sum(e["rps"] for e in by_endpoint.values())
++    span = "the last minute" if window == "1m" else f"the last {window.replace('s', ' s')}"
+     if total < 0.5:
+-        return "Too few requests in the last minute to show a request mix."
++        return f"Too few requests over {span} to show a request mix."
+     trained = {name: share for name, share in MIX_ENDPOINTS.values()}
+-    lines = [f"Requests to the backend over the last minute, all pods: {total:.1f} req/s. The trained share is the mix "
++    lines = [f"Requests to the backend over {span}, all pods: {total:.1f} req/s. The trained share is the mix "
+              "of the normal traffic the health model learned its load bands on.",
+              "| Endpoint | req/s | Share now | Trained share | Handler time (median) |", "|---|---|---|---|---|"]
+     shifts = []
+@@ -716,20 +719,26 @@ def recalibrate_capacity() -> str:
+     each pod serves fewer requests per second than the monitor's healthy load bands assume. From
+     then on the monitor measures, at every reading, how many times more CPU a request costs than
+     the healthy reference (the median over the serving pods) and counts the load as that many
+-    times larger, so the autoscaler brings the pods the heavier load needs. It switches off by
+-    itself when the cost per request returns to normal, and the system undoes it if the state
+-    does not improve. More pods help only if the extra cost is in every pod alike: a bad state
+-    inside one process also raises its CPU per request, and new pods do not fix that.
++    times larger, so the autoscaler brings the pods the heavier load needs. The CPU cost is a
++    one-minute rate, so it shows up to a minute after the requests change: if it is not yet
++    clearly above normal, the tool waits for it up to 2 minutes and refuses if it never rises. It
++    switches off by itself when the cost per request returns to normal, and the system undoes it if
++    the state does not improve. More pods help only if the extra cost is in every pod alike: a bad
++    state inside one process also raises its CPU per request, and new pods do not fix that.
+     """
+     refusal = _guard_refusal() or _diagnosis_refusal("a recalibration changes how the whole service is sized")
+     if refusal:
+         return refusal
+-    switched, value = capacity_cost.switch_on()
++    # A40 §12 (2026-12-05): asked before the cost shows, it waits for it (the detector keeps the pods following the load)
++    switched, value, waited = capacity_cost.switch_on(wait_seconds=capacity_cost.WAIT_SECONDS)
+     if not switched:
+         return f"Refused: {value}"
+-    _record_action(f"recalibrate (cost x{value:.2f})")
+-    print(f"[SAFETY] capacity recalibrated: requests cost {value:.2f} x the trained traffic's CPU")
+-    return (f"✅ Capacity recalibrated: requests now cost {value:.2f} times the CPU of the trained traffic, so the "
++    _record_action(f"recalibrate (cost x{value:.2f}" + (f", after {waited:.0f} s for the cost to show)" if waited
++                                                        else ")"))
++    print(f"[SAFETY] capacity recalibrated: requests cost {value:.2f} x the trained traffic's CPU"
++          + (f" (waited {waited:.0f}s for it to show)" if waited else ""))
++    return ((f"✅ The cost per request rose above normal after {waited:.0f} s. " if waited else "✅ ")
++            + f"Capacity recalibrated: requests now cost {value:.2f} times the CPU of the trained traffic, so the "
+             f"monitor counts the load as {value:.2f} times larger and the autoscaler sizes the pods for it.")
+ 
+ 
+diff --git a/3-ai-agent/anomaly_detector.py b/3-ai-agent/anomaly_detector.py
+index e5c2d4d..25e0bd4 100644
+--- a/3-ai-agent/anomaly_detector.py
++++ b/3-ai-agent/anomaly_detector.py
+@@ -404,8 +404,13 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
+                 history.append((now, throughput))
+                 while history and now - history[0][0] > TREND_WINDOW_SECONDS:
+                     history.popleft()
+-                # A40 §1-§2: until the agent acts, the monitor waits for its decision (one actor at a time)
+-                if runner is not None and runner.busy() and agent_run is None:
++                # A40 §1-§2: until the agent acts, the monitor waits for its decision (one actor at a time).
++                # A40 §12: once it has decided to recalibrate and its tool waits for the cost to show, the decision is
++                # made: the pods follow the load meanwhile (the agent is still running, so it is not woken again).
++                if runner is not None and runner.busy() and agent_run is None and capacity_cost.waiting():
++                    print(f"[{timestamp}] The agent decided to recalibrate; its tool waits for the cost per request to "
++                          f"show ({now - runner.started_at:.0f}s since the wake-up). The pods follow the load meanwhile.")
++                elif runner is not None and runner.busy() and agent_run is None:
+                     stats["agent_waits"] += 1
+                     anomaly_streak = 0
+                     print(f"[{timestamp}] {throughput:.1f} rps on {replicas:.0f} pod(s), p95 "
+diff --git a/3-ai-agent/capacity_cost.py b/3-ai-agent/capacity_cost.py
+index 4298b34..4615f42 100644
+--- a/3-ai-agent/capacity_cost.py
++++ b/3-ai-agent/capacity_cost.py
+@@ -23,6 +23,11 @@ WHETHER the requests got heavier; the code measures HOW MUCH, at every reading.
+   off      when the smoothed k returns to normal (<= SWITCH_OFF, the 99th percentile of k in normal operation, A40 §4),
+            when the detector judges the recalibration UNSTABLE (it undoes it and wakes the agent again), or on a restart
+            of the detector.
++  wait     (A40 §12, 2026-12-05) asked while k now is still <= SWITCH_OFF, the switch-on waits up to WAIT_SECONDS for it
++           to rise, instead of refusing: the p95 rises within seconds of a mix change (the logins queue), while k is a
++           1 m rate that reaches its value ~60 s later, so the agent, woken at ~36 s, saw k 1.1-1.2 (A40 §8, §10). The
++           agent decides WHETHER (from the request mix), the code measures HOW MUCH and WHEN it shows. While it waits,
++           waiting() is True and the detector does not hold the pod count for the agent (the decision is made).
+ 
+ The detector (one process) measures it at every reading and the agent's tool switches it on from the agent's thread; a
+ lock keeps the two apart.
+@@ -47,19 +52,21 @@ SMOOTH_SECONDS = 120
+ MIN_SMOOTH_READINGS = 3
+ NOW_SECONDS = 30            # 3 readings: normal operation exceeds SWITCH_OFF in 29 of 5231 (all on 1 pod; offline, 3/12)
+ MIN_NOW_READINGS = 2
++WAIT_SECONDS = 120          # A40 §12 (the user, 4-5/12: "up to 2 minutes"); k reached its value ~60 s after the change
++POLL_SECONDS = 5            # the detector records k every 10 s
+ 
+ _POD = 'namespace="default", pod=~"aiops-backend-deployment-.*"'
+ CPU_BY_POD = f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{_POD}, container!=""}}[1m]))'
+ RPS_BY_POD = f'sum by (pod) (rate(http_requests_total{{{_POD}, app="aiops-backend"}}[1m]))'
+ 
+ _lock = threading.Lock()
+-STATE = {"on": False, "since": None, "since_clock": None, "history": deque(), "last_factor": 1.0}
++STATE = {"on": False, "since": None, "since_clock": None, "history": deque(), "last_factor": 1.0, "waiting": False}
+ 
+ 
+ def reset():
+     """Off, with no history (a new detector process; the tests)."""
+     with _lock:
+-        STATE.update(on=False, since=None, since_clock=None, history=deque(), last_factor=1.0)
++        STATE.update(on=False, since=None, since_clock=None, history=deque(), last_factor=1.0, waiting=False)
+ 
+ 
+ def reference(rps_per_pod):
+@@ -139,6 +146,11 @@ def is_on():
+     return STATE["on"]
+ 
+ 
++def waiting():
++    """A switch-on is waiting for the cost to show (A40 §12): the agent's decision is made."""
++    return STATE["waiting"]
++
++
+ def factor():
+     """What the health model multiplies the throughput by: 1 when off. When on and k cannot be measured now (no pod
+     serves enough requests), the last factor stays: there is no evidence that the cost went back."""
+@@ -150,26 +162,41 @@ def factor():
+     return STATE["last_factor"]
+ 
+ 
+-def switch_on(now=None):
+-    """The agent's recalibration, checked on the k of the last NOW_SECONDS. (True, k) when switched on; (False, why)
+-    when refused or already on. It counts from the latest reading (the one the check read), on the detector's clock."""
++def switch_on(now=None, wait_seconds=0.0, sleep=time.sleep, clock=time.monotonic):
++    """The agent's recalibration, checked on the k of the last NOW_SECONDS. (True, k, waited_s) when switched on;
++    (False, why, waited_s) when refused or already on. It counts from the latest reading (the one the check read), on
++    the detector's clock. With wait_seconds > 0 (A40 §12) a k still within the normal range is read again every
++    POLL_SECONDS (the detector keeps recording it) until it rises or wait_seconds pass; a k that cannot be measured is
++    refused at once (no pod serves enough requests: not a heavier mix)."""
+     if STATE["on"]:
+         k = smoothed()
+         return False, (f"the capacity is already recalibrated (since {STATE['since_clock']}; requests now cost "
+                        f"{k:.2f} times the trained traffic's CPU)." if k is not None else
+-                       f"the capacity is already recalibrated (since {STATE['since_clock']}).")
++                       f"the capacity is already recalibrated (since {STATE['since_clock']})."), 0.0
+     k = now_k()
++    waited = 0.0
++    if k is not None and k <= SWITCH_OFF and wait_seconds > 0:
++        start = clock()
++        STATE["waiting"] = True
++        try:
++            while k is not None and k <= SWITCH_OFF and clock() - start < wait_seconds:
++                sleep(POLL_SECONDS)
++                k = now_k()
++        finally:
++            STATE["waiting"] = False
++        waited = clock() - start
+     if k is None:
+         return False, ("the CPU cost per request cannot be measured now: no pod has served at least "
+-                       f"{MIN_POD_RPS:g} requests/s over the last {NOW_SECONDS} s.")
++                       f"{MIN_POD_RPS:g} requests/s over the last {NOW_SECONDS} s."), waited
+     if k <= SWITCH_OFF:
+-        return False, (f"the requests are not measurably heavier: the CPU per request is {k:.2f} times the healthy "
+-                       f"reference for this load (median of the serving pods over the last {NOW_SECONDS} s), within "
+-                       f"the normal range (up to {SWITCH_OFF:g}).")
++        after = f" after waiting {waited:.0f} s for it to rise" if waited else ""
++        return False, (f"the requests are not measurably heavier{after}: the CPU per request is {k:.2f} times the "
++                       f"healthy reference for this load (median of the serving pods over the last {NOW_SECONDS} s), "
++                       f"within the normal range (up to {SWITCH_OFF:g})."), waited
+     since = _latest() if now is None else now          # outside the lock: _latest takes it (a Lock is not reentrant)
+     with _lock:
+         STATE.update(on=True, since=since, since_clock=time.strftime("%H:%M:%S"), last_factor=k ** EXPONENT)
+-    return True, k
++    return True, k, waited
+ 
+ 
+ def switch_off():
+diff --git a/3-ai-agent/tests/test_agent_logic.py b/3-ai-agent/tests/test_agent_logic.py
+index 81fee9f..46cac88 100644
+--- a/3-ai-agent/tests/test_agent_logic.py
++++ b/3-ai-agent/tests/test_agent_logic.py
+@@ -780,7 +780,7 @@ def test_the_cost_factor_is_smoothed_and_applied_only_while_on(fresh_cost):
+     assert fresh_cost.smoothed() == pytest.approx(1.6)                                   # the median, not the last
+     r = metrics(1, 40.0)
+     assert fresh_cost.factor() == 1.0 and fresh_cost.apply(r) is r                      # off: the reading itself
+-    assert fresh_cost.switch_on() == (True, pytest.approx(1.6))
++    assert fresh_cost.switch_on() == (True, pytest.approx(1.6), 0.0)
+     seen = fresh_cost.apply(r)
+     assert seen["throughput"] == pytest.approx(64.0) and seen["throughput_measured"] == 40.0
+     assert seen["cost_factor"] == pytest.approx(1.6) and seen["rps_per_pod"] == pytest.approx(64.0)
+@@ -792,8 +792,8 @@ def test_the_recalibration_is_refused_without_a_measurably_heavier_cost(fresh_co
+     assert not fresh_cost.switch_on()[0] and "cannot be measured" in fresh_cost.switch_on()[1]
+     for t in range(3):
+         fresh_cost.record(1.2, 1000 + 10 * t)                  # within the normal range (<= 1.331, A40 §4)
+-    ok, why = fresh_cost.switch_on()
+-    assert not ok and "not measurably heavier" in why and "1.20" in why
++    ok, why, waited = fresh_cost.switch_on()
++    assert not ok and "not measurably heavier: " in why and "1.20" in why and waited == 0.0
+     for t in range(3, 9):
+         fresh_cost.record(1.6, 1000 + 10 * t)
+     assert fresh_cost.switch_on()[0]
+@@ -827,18 +827,117 @@ def test_the_restart_refusal_text_is_v15s():
+         agent_tools.guard_stop()
+ 
+ 
+-def test_get_request_mix_compares_the_shares_with_the_trained_mix():
+-    rps = {("GET", "/search"): 9.0, ("GET", "/:placeId"): 7.5, ("GET", "/:placeId/reviews"): 4.5,
++MIX_RPS = {("GET", "/search"): 9.0, ("GET", "/:placeId"): 7.5, ("GET", "/:placeId/reviews"): 4.5,
+            ("GET", "/:userId/recommendations"): 3.0, ("POST", "/login"): 8.0, ("POST", "/:placeId/reviews"): 1.5,
+            ("POST", "/:userId(\\d+)/favourite-places"): 1.5, ("GET", "/ready"): 0.4,
+            ("GET", "/places/100004/reviews"): 0.5}
+-    p50 = {("POST", "/login"): 0.086, ("GET", "/search"): 0.012}
+-    with mock.patch.object(agent_tools, "_prom_by_route", side_effect=[rps, p50]):
+-        out = agent_tools.get_request_mix()
+-    assert "all pods: 35.5 req/s" in out                                 # the probes left out
++MIX_P50 = {("POST", "/login"): 0.086, ("GET", "/search"): 0.012}
++
++
++def test_the_request_mix_compares_the_shares_with_the_trained_mix_over_the_last_30_s():
++    """A40 §12: the window of the cost k the agent reads (capacity_cost.NOW_SECONDS); the text goes into the incident."""
++    prom = mock.Mock(side_effect=[MIX_RPS, MIX_P50])
++    with mock.patch.object(agent_tools, "_prom_by_route", prom):
++        out = agent_tools.request_mix_text()
++    assert all("[30s]" in c.args[0] for c in prom.call_args_list)
++    assert agent_tools.MIX_WINDOW == f"{capacity_cost.NOW_SECONDS}s"
++    assert "over the last 30 s, all pods: 35.5 req/s" in out             # the probes left out
+     assert "| POST /auth/login | 8.0 | 22.5% | 10% | 86 ms |" in out
+     assert "| GET /places/<id>/reviews (no route matched) | 0.5 | 1.4% | - | n/a |" in out
+     assert "POST /auth/login 10% -> 23%" in out.splitlines()[-1]
++    with mock.patch.object(agent_tools, "_prom_by_route", side_effect=agent_tools.requests.ConnectionError("down")):
++        assert agent_tools.request_mix_text().startswith("The request mix is not available (down)")
++    assert not hasattr(agent_tools, "get_request_mix")                   # no longer a tool
++
++
++def test_under_svm_hpa_the_incident_shows_the_request_mix_and_v15s_does_not():
++    import agent
++    m = {**metrics(1, 45.0, p95=0.40, score=-0.3), "load_trend_rps_per_min": 0.0, "timestamp": "06:36:10"}
++    with mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
++         mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods), \
++         mock.patch.object(agent_tools, "_prom_by_route", side_effect=[MIX_RPS, MIX_P50]):
++        v15 = agent.incident_message(m, "MEMORY", "RECENT")
++        with mock.patch.object(agent.variants, "ROLE", "svm-hpa"):
++            v16 = agent.incident_message(m, "MEMORY", "RECENT")
++    assert "Requests by endpoint" not in v15 and "req/s" not in v15
++    assert "### Requests by endpoint (last 30 s, against the trained mix)" in v16
++    assert v16.index("Computed facts") < v16.index("Requests by endpoint") < v16.index("RECENT")
++    assert "POST /auth/login 10% -> 23%" in v16 and v16.splitlines()[-1].startswith("Classify this incident")
++
++
++def _ks_after_each_poll(fresh_cost, ks, start=1000):
++    """A fake sleep: each poll of the tool sees the detector record the next k (10 s apart) on a fake clock."""
++    clock = {"t": 0.0, "i": 0}
++
++    def sleep(seconds):
++        clock["t"] += seconds
++        if clock["i"] < len(ks):
++            fresh_cost.record(ks[clock["i"]], start + 10 * (clock["i"] + 3))
++            clock["i"] += 1
++    return sleep, (lambda: clock["t"])
++
++
++def test_a_recalibration_asked_before_the_cost_shows_waits_for_it(fresh_cost):
++    """A40 §12: woken ~36 s after the mix change the agent saw k 1.1-1.2 (A40 §8); the tool waits for k to rise."""
++    for t in range(3):
++        fresh_cost.record(1.1, 1000 + 10 * t)
++    seen_waiting = []
++    sleep, clock = _ks_after_each_poll(fresh_cost, [1.2, 1.5, 1.6, 1.6])
++
++    def watching_sleep(s):
++        seen_waiting.append(fresh_cost.waiting())
++        sleep(s)
++    ok, k, waited = fresh_cost.switch_on(wait_seconds=fresh_cost.WAIT_SECONDS, sleep=watching_sleep, clock=clock)
++    assert ok and k == pytest.approx(1.5) and waited == 3 * fresh_cost.POLL_SECONDS   # the median of 1.2, 1.5, 1.6
++    assert all(seen_waiting) and not fresh_cost.waiting() and fresh_cost.is_on()
++
++
++def test_a_recalibration_whose_cost_never_rises_is_refused_after_two_minutes(fresh_cost):
++    for t in range(3):
++        fresh_cost.record(1.1, 1000 + 10 * t)
++    sleep, clock = _ks_after_each_poll(fresh_cost, [1.1] * 40)
++    ok, why, waited = fresh_cost.switch_on(wait_seconds=fresh_cost.WAIT_SECONDS, sleep=sleep, clock=clock)
++    assert not ok and waited == fresh_cost.WAIT_SECONDS and "not measurably heavier after waiting 120 s" in why
++    assert not fresh_cost.waiting() and not fresh_cost.is_on()
++
++
++def test_a_recalibration_with_no_measurable_cost_is_refused_at_once(fresh_cost):
++    """No pod serves >= 5 rps (stuck): not a heavier mix, so no waiting."""
++    sleep = mock.Mock()
++    ok, why, waited = fresh_cost.switch_on(wait_seconds=fresh_cost.WAIT_SECONDS, sleep=sleep)
++    assert not ok and "cannot be measured" in why and waited == 0.0 and sleep.call_count == 0
++
++
++def test_recalibrate_capacity_waits_and_says_how_long(fresh_cost):
++    agent_tools.reset_run_outcome()
++    for t in range(3):
++        fresh_cost.record(1.1, 1000 + 10 * t)
++    sleep, clock = _ks_after_each_poll(fresh_cost, [1.6, 1.6, 1.6])
++    real = capacity_cost.switch_on
++    agent_tools.guard_start(enforce=True)
++    try:
++        agent_tools._guard_observed("get_pod_breakdown")
++        agent_tools._guard_observed("get_kubernetes_logs")
++        agent_tools.guard_step_done()
++        with mock.patch.object(capacity_cost, "switch_on",
++                               side_effect=lambda **kw: real(**kw, sleep=sleep, clock=clock)) as on:
++            out = agent_tools.recalibrate_capacity()
++    finally:
++        agent_tools.guard_stop()
++    assert on.call_args.kwargs == {"wait_seconds": capacity_cost.WAIT_SECONDS}
++    assert out.startswith("✅ The cost per request rose above normal after 10 s. Capacity recalibrated: requests now "
++                          "cost 1.60 times")
++    assert agent_tools.run_outcome["actions"] == ["recalibrate (cost x1.60, after 10 s for the cost to show)"]
++
++
++def test_under_svm_hpa_a_code_block_may_run_as_long_as_the_recalibration_waits():
++    """smolagents cuts a code block after 30 s (MAX_EXECUTION_TIME_SECONDS); v15 keeps that."""
++    import agent
++    from smolagents.local_python_executor import MAX_EXECUTION_TIME_SECONDS
++    llm = mock.Mock()
++    assert agent.make_sre_agent(llm).python_executor.timeout_seconds == MAX_EXECUTION_TIME_SECONDS == 30
++    with mock.patch.object(agent.variants, "ROLE", "svm-hpa"):
++        assert agent.make_sre_agent(llm).python_executor.timeout_seconds == capacity_cost.WAIT_SECONDS + 30
+ 
+ 
+ def test_the_facts_count_the_load_by_the_cost_factor_while_recalibrated():
+@@ -860,7 +959,7 @@ def test_right_after_a_mix_change_the_check_reads_k_now_not_the_two_minute_media
+         fresh_cost.record(k, 990 + 10 * t)                    # after it (990-1010)
+     assert fresh_cost.smoothed() == pytest.approx(1.0)        # what the first version checked
+     assert fresh_cost.now_k() == pytest.approx(1.5)
+-    assert fresh_cost.switch_on() == (True, pytest.approx(1.5))
++    assert fresh_cost.switch_on() == (True, pytest.approx(1.5), 0.0)
+     assert fresh_cost.factor() == pytest.approx(1.5)          # no reading from before the change in it
+     fresh_cost.record(1.6, 1020)
+     assert fresh_cost.factor() == pytest.approx(1.55) and fresh_cost.back_to_normal() is None
+diff --git a/3-ai-agent/tests/test_detector.py b/3-ai-agent/tests/test_detector.py
+index 3f9105c..56df45a 100644
+--- a/3-ai-agent/tests/test_detector.py
++++ b/3-ai-agent/tests/test_detector.py
+@@ -382,6 +382,16 @@ def test_svm_hpa_until_the_agent_acts_the_monitor_waits_for_its_decision(capsys)
+     assert out.count("waiting for the agent's decision") == 2
+ 
+ 
++def test_svm_hpa_while_the_recalibration_waits_for_the_cost_the_pods_follow_the_load(capsys):
++    """A40 §12 (2026-12-05): the agent has decided to recalibrate and its tool waits for the cost to show; the decision
++    is made, so the monitor does not hold the pod count, and the busy agent is not woken again."""
++    with mock.patch.object(ad.capacity_cost, "waiting", return_value=True):
++        r = run_svm_hpa([N, A, A, A, OVER_A, A, A, A], runner=FakeRunner(busy=7))
++    out = capsys.readouterr().out
++    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2 and "1 -> 2 requested from the HPA" in out
++    assert "waiting for the agent's decision" not in out and "its tool waits for the cost per request" in out
++
++
+ def test_svm_hpa_after_the_agent_acts_the_load_leaving_the_band_goes_to_the_hpa_first(capsys):
+     """A40 §1-§2: once the action is applied the monitor goes on at once, even while the agent still writes its
+     answer, and pods come first."""
+diff --git a/3-ai-agent/tests/test_variants.py b/3-ai-agent/tests/test_variants.py
+index 7cddc7a..fb53cca 100644
+--- a/3-ai-agent/tests/test_variants.py
++++ b/3-ai-agent/tests/test_variants.py
+@@ -129,7 +129,10 @@ def test_svm_hpa_prompt_and_tools():
+         assert "sets the pod count the health model asks for" in p and "2A." not in p
+         assert "capacity, left to the autoscaler" in p
+         # A40 §3: heavier requests -> recalibrate_capacity(); the monitor waits for the action
+-        assert "Call recalibrate_capacity()" in p and "get_request_mix()" in p
++        assert "call recalibrate_capacity()" in p and "get_request_mix" not in p
++        assert "The requests by endpoint in the incident show whether" in p      # A40 §12: in the message, no tool
++        assert "shifted towards endpoints with a longer handler time, or every serving pod costs" in p
++        assert "the tool waits for it up to 2 minutes, and refuses if it never rises" in p
+         assert "If you did not call restart_kubernetes_deployment or recalibrate_capacity" in p
+         assert "The monitor waits for your action" in p
+     with mock.patch.object(variants, "ROLE", "after-hpa"):                             # after-hpa as measured (A38)
+@@ -137,4 +140,6 @@ def test_svm_hpa_prompt_and_tools():
+         assert "recalibrate" not in p and "If you did not call restart_kubernetes_deployment, your final" in p
+     assert not variants.no_scale_tool()                                                # v15 keeps its scale tool
+     assert agent.scale_kubernetes_deployment in agent.SRE_TOOLS
+-    assert agent.recalibrate_capacity not in agent.SRE_TOOLS and agent.get_request_mix not in agent.SRE_TOOLS
++    assert agent.recalibrate_capacity not in agent.SRE_TOOLS
++    assert [t.name for t in agent.SRE_TOOLS] == ["get_pod_breakdown", "get_kubernetes_logs",
++                                                 "scale_kubernetes_deployment", "restart_kubernetes_deployment"]
+diff --git a/3-ai-agent/variants.py b/3-ai-agent/variants.py
+index a0173e4..3683d68 100644
+--- a/3-ai-agent/variants.py
++++ b/3-ai-agent/variants.py
+@@ -175,18 +175,22 @@ _SVM_HPA_DECIDE = (
+     "The monitor waits for your action; after it, the autoscaler keeps following the load.\n"
+     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
+     "system refuses a restart or a recalibration until you have used both), then act on the cause. "
+-    "get_request_mix() shows whether the requests have changed in kind.\n")
++    "The requests by endpoint in the incident show whether the requests have changed in kind.\n")
+ _AFTER_HPA_CAPACITY = "   - If it turns out to be capacity, scale as in 2A.\n"
+ _AFTER_HPA_CAPACITY_NEW = ("   - If it turns out to be capacity after all, take no action: answer \"No action taken: "
+                            "capacity, left to the autoscaler\".\n")
+ # A40 §3 (2026-12-03): requests that became heavier than the trained traffic are the one capacity case the model cannot
+ # see in requests per second; the agent tells it so, the code measures by how much, the autoscaler brings the pods.
++# A40 §12 (2026-12-05): the shift of the mix is evidence on its own, because the CPU per request is a 1-minute rate that
++# shows the change up to a minute later (the agent, woken ~36 s after it, saw 1.1-1.2 times the reference, A40 §8).
+ _SVM_HPA_CAPACITY = (
+-    "   - If every serving pod costs clearly more CPU per request than the healthy reference, alike, while all pods are "
+-    "ready and the logs show no errors and no stuck or runaway job, the requests have become heavier than the traffic "
+-    "the health model learned (get_request_mix() shows whether the mix of endpoints changed). Call "
+-    "recalibrate_capacity(): the monitor then counts the load by its measured cost, and the autoscaler brings the pods "
+-    "the heavier load needs. If it is capacity for another reason, take no action: answer \"No action taken: "
++    "   - If all pods are ready and alike, the logs show no errors and no stuck or runaway job, and the requests have "
++    "become heavier than the traffic the health model learned (the requests by endpoint in the incident have shifted "
++    "towards endpoints with a longer handler time, or every serving pod costs clearly more CPU per request than the "
++    "healthy reference), call recalibrate_capacity(): the monitor then counts the load by its measured cost, and the "
++    "autoscaler brings the pods the heavier load needs. The CPU per request shows a change of the mix up to a minute "
++    "later; if it has not shown yet, the tool waits for it up to 2 minutes, and refuses if it never rises. "
++    "If it is capacity for another reason, take no action: answer \"No action taken: "
+     "capacity, left to the autoscaler\".\n")
+ 
+ 
+diff --git a/4-load-testing/archive/a40_check_report.py b/4-load-testing/archive/a40_check_report.py
+index c497a81..8867025 100644
+--- a/4-load-testing/archive/a40_check_report.py
++++ b/4-load-testing/archive/a40_check_report.py
+@@ -37,6 +37,10 @@ FINISHED = re.compile(r"^\[(\d\d:\d\d:\d\d)\] The agent finished after (\d+)s(.*
+ RECAL_ON = re.compile(r"\[SAFETY\] capacity recalibrated: requests cost ([\d.]+)")
+ RECAL_OFF = re.compile(r"^\[(\d\d:\d\d:\d\d)\] Capacity recalibration off: requests cost ([\d.]+)", re.M)
+ UNDONE = re.compile(r"^\[(\d\d:\d\d:\d\d)\] The recalibration did not help: undone", re.M)
++# A40 §12 (5/12): readings while the agent's recalibration waited for the cost to show (the pods followed the load)
++COST_WAIT = re.compile(r"^\[(\d\d:\d\d:\d\d)\] The agent decided to recalibrate; its tool waits .*?\((\d+)s since", re.M)
++RECAL_WAITED = re.compile(r"\[SAFETY\] capacity recalibrated: requests cost [\d.]+ x the trained traffic's CPU "
++                          r"\(waited (\d+)s")
+ COUNTED = re.compile(r"^\[(\d\d:\d\d:\d\d)\] Capacity: ([\d.]+) rps \(counted as ([\d.]+): cost x([\d.]+)\) is outside "
+                      r"the healthy band of (\d+) pod\(s\): \d+ -> (\d+) requested", re.M)
+ 
+@@ -96,6 +100,7 @@ def report_run(r):
+     counted = COUNTED.findall(log)
+     off = RECAL_OFF.findall(log)
+     undone = UNDONE.findall(log)
++    cost_waits = COST_WAIT.findall(log)
+     cap = svm_hpa_log.capacity(r["run_dir"])
+     lines = [f"## {r['scenario']} · {r['label']} · {r['start']} (`{r['run_dir']}`)", ""]
+     lines.append(f"- NFR violation {r.get('nfr_violation_s')} s · errors {r.get('errors_pct')}% · replica-min "
+@@ -111,6 +116,9 @@ def report_run(r):
+         if waits:
+             lines.append(f"- Readings only logged while the agent investigated (A40 §1): {len(waits)}, the longest "
+                          f"{max(int(s) for _, s in waits)} s after its wake-up")
++        if cost_waits:
++            lines.append(f"- Readings while the recalibration waited for the cost (A40 §12): {len(cost_waits)}, from "
++                         f"{cost_waits[0][0]} ({since(cost_waits[0][0])}) to {cost_waits[-1][0]}")
+         if acted:
+             lines.append("- Actions as the detector saw them: "
+                          + "; ".join(f"{t} ({since(t)}): {a} after {s} s" for t, s, a in acted))
+@@ -122,7 +130,9 @@ def report_run(r):
+                          f"{first[1]} rps counted as {first[2]} (x{first[3]}) on {first[4]} pod(s) → {first[5]}; "
+                          f"{len(counted)} such request(s)")
+         if RECAL_ON.search(log):
++            waited = RECAL_WAITED.search(log)
+             lines.append(f"- Recalibrated at cost x{RECAL_ON.search(log).group(1)}"
++                         + (f" after the tool waited {waited.group(1)} s for it" if waited else "")
+                          + (f"; switched off {off[0][0]} ({since(off[0][0])}) at k {off[0][1]}" if off else
+                             "; never switched off")
+                          + (f"; undone after UNSTABLE at {', '.join(t for t in undone)}" if undone else ""))
+@@ -146,7 +156,7 @@ def main():
+     rs = runs()
+     md = [f"# Οι έλεγχοι της Α40 (`{TAG}`)", "",
+           f"Παράγεται από το `archive/a40_check_report.py` ({datetime.now():%Y-%m-%d %H:%M}). Τα κριτήρια είναι στο "
+-          "`design_decisions.md` Α40 §8, γραμμένα πριν από τα runs. Έλεγχοι του μηχανισμού (n = 1), όχι καμπάνια.", ""]
++          f"`design_decisions.md` Α40 {'§13' if TAG.startswith('a40-check4') else '§8'}, γραμμένα πριν από τα runs. Έλεγχοι του μηχανισμού (n = 1), όχι καμπάνια.", ""]
+     for r in rs:
+         md += report_run(r)
+     out = os.path.join(HERE, f"{TAG}.md")

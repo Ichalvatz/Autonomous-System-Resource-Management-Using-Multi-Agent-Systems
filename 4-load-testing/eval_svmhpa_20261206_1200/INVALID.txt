@@ -1,0 +1,5 @@
+INVALID (design_decisions.md A40 §15, 2026-12-06): the test machine stalled. At 12:14:31 the ingress p95 jumped from
+0.19 s to 1.36 s within one 10 s step, at a steady 87 rps on 2 ready pods with no pod change for 60 s (normal load, no
+fault). The agent woke and restarted (UNSTABLE: worse), then answered "No action" twice; NFR violation 190 s.
+The rule was applied to all 32 runs of campaign-v16-2026-12-05; only this run matches. Relabelled llm-v16-INVALID and
+repeated by archive/campaign_followup_2026-12-06.sh (same TAG). The memory keeps its 1 saved incident.

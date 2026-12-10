@@ -1,0 +1,664 @@
+Loading anomaly detection model from: 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+Model: OneClassSVM-NFR-v11 (gamma 0.14), features ['throughput', 'latency_p95', 'error_rate', 'replicas'], trained 2026-11-27T14:36:17 on 916 readings
+A38 variant: role svm-hpa, prompt v15, LLM for every wake-up, memory as v15, model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl, capacity request after 1 anomalous reading(s)
+✅ Model loaded. Starting continuous monitoring...
+svm-hpa: the model's pod count is served at http://127.0.0.1:9464/desired (KEDA -> HPA).
+Metrics unavailable. Skipping ML prediction and remediation.
+Metrics unavailable. Skipping ML prediction and remediation.
+[00:51:04] Low traffic (0.58 rps) — skipping prediction.
+rps: 1.9 (1.9/pod), p95: 0.118s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:51:14]  Normal operation.
+rps: 3.9 (3.9/pod), p95: 0.117s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:51:25]  Normal operation.
+rps: 6.7 (6.7/pod), p95: 0.113s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.758)
+[00:51:35]  Normal operation.
+rps: 10.3 (10.3/pod), p95: 0.112s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.808)
+[00:51:45]  Normal operation.
+rps: 14.0 (14.0/pod), p95: 0.110s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.974)
+[00:51:55]  Normal operation.
+rps: 17.9 (17.9/pod), p95: 0.108s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:52:05]  Normal operation.
+rps: 21.6 (21.6/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:52:15]  Normal operation.
+rps: 25.3 (25.3/pod), p95: 0.110s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:52:25]  Normal operation.
+rps: 29.1 (29.1/pod), p95: 0.112s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:52:35]  Normal operation.
+rps: 32.9 (32.9/pod), p95: 0.116s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:52:45]  Normal operation.
+rps: 36.5 (36.5/pod), p95: 0.135s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[00:52:55]  Normal operation.
+rps: 39.7 (39.7/pod), p95: 0.138s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.910)
+[00:53:05]  Normal operation.
+rps: 42.2 (42.2/pod), p95: 0.145s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.799)
+[00:53:15]  Normal operation.
+rps: 43.8 (43.8/pod), p95: 0.145s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.726)
+[00:53:25]  Normal operation.
+rps: 44.9 (44.9/pod), p95: 0.145s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.674)
+[00:53:35]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.132s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.670)
+[00:53:45]  Normal operation.
+rps: 45.1 (45.1/pod), p95: 0.125s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.661)
+[00:53:55]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.141s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.667)
+[00:54:05]  Normal operation.
+rps: 45.1 (45.1/pod), p95: 0.143s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.662)
+[00:54:15]  Normal operation.
+rps: 44.9 (44.9/pod), p95: 0.150s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.672)
+[00:54:25]  Normal operation.
+rps: 45.1 (45.1/pod), p95: 0.146s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.661)
+[00:54:35]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.154s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.669)
+[00:54:45]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.147s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.666)
+[00:54:55]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.147s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.670)
+[00:55:06]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.135s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.667)
+[00:55:16]  Normal operation.
+rps: 44.9 (44.9/pod), p95: 0.133s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.675)
+[00:55:26]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.139s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.670)
+[00:55:36]  Normal operation.
+rps: 44.9 (44.9/pod), p95: 0.136s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.671)
+[00:55:46]  Normal operation.
+rps: 44.7 (44.7/pod), p95: 0.129s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.682)
+[00:55:56]  Normal operation.
+rps: 44.7 (44.7/pod), p95: 0.145s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.683)
+[00:56:06]  Normal operation.
+rps: 44.7 (44.7/pod), p95: 0.157s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.681)
+[00:56:16]  Normal operation.
+rps: 44.8 (44.8/pod), p95: 0.165s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.677)
+[00:56:26]  Normal operation.
+rps: 44.8 (44.8/pod), p95: 0.216s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.679)
+[00:56:36]  Normal operation.
+rps: 45.1 (45.1/pod), p95: 0.224s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.664)
+[00:56:46]  Normal operation.
+rps: 45.2 (45.2/pod), p95: 0.216s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.660)
+[00:56:56]  Normal operation.
+rps: 45.0 (45.0/pod), p95: 0.415s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -1.463)
+[00:57:06] Anomalous reading 1/3 — waiting for confirmation.
+rps: 44.7 (44.7/pod), p95: 0.603s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -2.590)
+[00:57:16] Anomalous reading 2/3 — waiting for confirmation.
+rps: 45.0 (45.0/pod), p95: 0.652s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -2.826)
+
+[00:57:26] ANOMALY DETECTED!
+Score -2.826: p95 latency 0.65 s is above the safe level 0.25 s (objective 0.35 s)
+[00:57:26] The agent investigates; the monitor waits for its decision.
+
+🤖 [AIOps Agent] Agent woke up (v16)! Assigned Signature: State -> Pods:1 | Load:45rps (45/pod) | P95:0.65s | Errors:0.0%
+🧪 [A38 variant: role svm-hpa, prompt v15, LLM for every wake-up, memory as v15, model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl, capacity request after 1 anomalous reading(s)]
+🧠 [Memory] Incident memory disabled for this run.
+
+╭────────────────────────────────── New run ───────────────────────────────────╮
+│                                                                              │
+│ ## Incident at 00:57:26                                                      │
+│ The health monitor flagged the current state of the service as anomalous.    │
+│                                                                              │
+│ ### Reading (whole deployment, at the ingress, over the last minute)         │
+│ - Load: 45.0 rps on 1 pod(s) (45.0 per pod); trend over the last minute:     │
+│ steady (+0.0 rps per minute).                                                │
+│ - p95 latency: 0.65 s. Errors: 0.0%.                                         │
+│ - Pods ready: 1 of 1. CPU: 0.43 cores per pod.                               │
+│                                                                              │
+│ ### Computed facts (from the health model and the reading; use them, do not  │
+│ recompute them)                                                              │
+│ - Health score -2.83 (0 to 1 = healthy, 1 = typical; below 0 = anomalous,    │
+│ the value is the distance from the nearest healthy state). Outside the       │
+│ healthy range: p95 latency 0.65 s is above the safe level 0.25 s (objective  │
+│ 0.35 s).                                                                     │
+│ - Minimum pod count the health model calls healthy for this load: 1.         │
+│ Current: 1.                                                                  │
+│ - The healthy load band for 1 pod(s) is 1-56.9 rps: the load is inside it,   │
+│ so the load alone does not explain bad latency or errors.                    │
+│                                                                              │
+│ ### Requests by endpoint (last 30 s, against the trained mix)                │
+│ Requests to the backend over the last 30 s, all pods: 45.0 req/s. The        │
+│ trained share is the mix of the normal traffic the health model learned its  │
+│ load bands on.                                                               │
+│ | Endpoint | req/s | Share now | Trained share | Handler time (median) |     │
+│ |---|---|---|---|---|                                                        │
+│ | GET /places/search | 11.1 | 24.7% | 30% | 13 ms |                          │
+│ | GET /places/:id | 10.3 | 22.9% | 25% | 12 ms |                             │
+│ | POST /auth/login | 9.9 | 21.9% | 10% | 170 ms |                            │
+│ | GET /places/:id/reviews | 5.3 | 11.8% | 15% | 12 ms |                      │
+│ | GET /users/:id/recommendations | 4.5 | 10.1% | 10% | 13 ms |               │
+│ | POST /users/:id/favourite-places | 2.1 | 4.8% | 5% | 12 ms |               │
+│ | POST /places/:id/reviews | 1.7 | 3.8% | 5% | 12 ms |                       │
+│ Shares that differ from the trained mix by 3 points or more: GET             │
+│ /places/search 30% -> 25%; POST /auth/login 10% -> 22%; GET                  │
+│ /places/:id/reviews 15% -> 12%                                               │
+│                                                                              │
+│ ### Your recent actions (last 15 minutes, with the verification's verdict)   │
+│ None in the last 15 minutes.                                                 │
+│                                                                              │
+│ ### Incident memory (similar verified past incidents)                        │
+│ Incident memory disabled for this run.                                       │
+│                                                                              │
+│ Classify this incident and act on it as your instructions say: one tool per  │
+│ step, decide only after you have read an observation, and at most one        │
+│ remediation action.                                                          │
+│                                                                              │
+╰─ RetryingLiteLLMModel - gemini/gemini-3.1-flash-lite ────────────────────────╯
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(get_pod_breakdown())                                                    
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+1 backend pod(s). Healthy reference (healthy traffic of the normal request mix):
+CPU per request depends on the load per pod: ~0.01327 core-s at 5-20 req/s, 
+0.00929 core-s at 20-40 req/s, 0.0088 core-s at 40-60 req/s, 0.00903 core-s at 
+60+ req/s; in normal traffic a pod stays within 1.331 times it, p95 <= 0.25 s, 
+event-loop lag p99 ~0.1 s (max 0.41), throttling <= 45%. Below ~5 req/s per pod 
+the process's idle CPU inflates CPU per request. A pod that is not ready 
+receives no traffic.
+- aiops-backend-deployment-ff9987d84-x25mb | revision 638 | age 9m01s | ready | 
+container restarts 0
+    CPU 0.42 cores (throttled 50.2%) | 45.2 req/s | CPU per request 0.009 core-s
+(1.05 times the reference at this load) | p95 0.18 s | 5xx 0.00/s | event-loop 
+lag p99 0.55 s | memory 150 MiB / 1024 MiB limit
+Deployment: revision 638 is current, created at 00:48:26 (9m01s ago); its pod 
+template carries a rolling restart at 00:48:26 (9m01s ago) 
+(kubectl.kubernetes.io/restartedAt). No earlier revision is kept, so a change of
+image, environment or resources cannot be compared.
+
+Out: None
+[Step 1: Duration 1.25 seconds| Input tokens: 2,712 | Output tokens: 84]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(get_kubernetes_logs())                                                  
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Logs of the last 10 min of every backend pod (or since it started). Times are 
+local; the application's own timestamps inside the lines are UTC.
+--- Pod aiops-backend-deployment-ff9987d84-x25mb: 30931 lines from 00:48:29 to 
+00:57:29 ---
+Warnings and errors, 2 kind(s), in order of first appearance:
+- WARN x1, first 00:56:01, last 00:56:01 on POST /users/:id/favourite-places 1: 
+Client error (4xx): 409 | Duration: 1ms | Status: 409
+- WARN x11, first 00:56:27, last 00:57:21 on POST /auth/login 11: High latency 
+detected: Request queued or CPU throttled | Duration: 692ms | Status: 200
+Rare requests: none; every endpoint called in the window (15455 requests) is 
+part of the steady traffic.
+
+Out: None
+[Step 2: Duration 1.39 seconds| Input tokens: 5,999 | Output tokens: 211]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(restart_kubernetes_deployment())                                        
+ ────────────────────────────────────────────────────────────────────────────── 
+[SAFETY] restart applied: deployment=aiops-backend-deployment namespace=default cooldown=60s
+Execution logs:
+✅ Rolling restart triggered for deployment 'aiops-backend-deployment'.
+
+Out: None
+[Step 3: Duration 1.11 seconds| Input tokens: 9,735 | Output tokens: 320]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 4 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(final_answer("Root cause: The application process entered a degraded    
+  state after a recent restart, evidenced by elevated event-loop lag (p99       
+  0.55s) and 'High latency detected' warnings in the logs despite CPU usage     
+  per request being within healthy reference limits. Action: Triggered a        
+  rolling restart of the deployment to clear the internal process state."))     
+ ────────────────────────────────────────────────────────────────────────────── 
+Final answer: Root cause: The application process entered a degraded state after
+a recent restart, evidenced by elevated event-loop lag (p99 0.55s) and 'High 
+latency detected' warnings in the logs despite CPU usage per request being 
+within healthy reference limits. Action: Triggered a rolling restart of the 
+deployment to clear the internal process state.
+[Step 4: Duration 1.01 seconds| Input tokens: 13,657 | Output tokens: 439]
+[00:57:36] The agent finished after 10s: restart. The detector judges it.
+[00:57:36] 1 pod(s): waiting for 20s of data from after the change.
+[00:57:46] 1 pod(s): waiting for 20s of data from after the change.
+rps: 39.9 (39.9/pod), p95: 1.790s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.835)
+[00:57:56] Pods changed to 1, 20s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 44.9 (44.9/pod), p95: 1.570s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.448)
+[00:58:06] Pods changed to 1, 30s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 45.1 (45.1/pod), p95: 1.443s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.196)
+[00:58:16] Pods changed to 1, 40s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 44.7 (44.7/pod), p95: 1.368s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -5.037)
+[00:58:26] Pods changed to 1, 50s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 44.8 (44.8/pod), p95: 1.291s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -4.864)
+[00:58:36] Pods changed to 1, 60s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 46.2 (46.2/pod), p95: 0.742s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -3.212)
+[00:58:46] Pods changed to 1, 70s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 45.1 (45.1/pod), p95: 0.644s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -2.790)
+[00:58:56] Pods changed to 1, 80s of data since — anomalous, following the change (WAIT: not worse; improving, or under 30 s of readings to tell).
+rps: 45.2 (45.2/pod), p95: 0.739s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -3.199)
+[00:59:07] The agent's restart: UNSTABLE: worse (score -2.79 -> -3.20 in 10 s): ο Agent ξαναξυπνά (1/2).
+💾 [Memory] Not saved: memory disabled (AIOPS_MEMORY=off).
+
+ [AIOps Agent] Actions ['restart'] not confirmed (UNSTABLE: worse (score -2.79 -> -3.20 in 10 s) (judged by the detector on data since the action: -5.83 -> -5.45 -> -4.86 -> -3.21 -> -2.79 -> -3.20 by +90 s)) (judged by the detector).
+
+[00:59:07] RE-WAKE: the last action did not help
+Score -3.199: p95 latency 0.74 s is above the safe level 0.25 s (objective 0.35 s)
+[00:59:07] The agent investigates; the monitor waits for its decision.
+
+🤖 [AIOps Agent] Agent woke up (v16)! Assigned Signature: State -> Pods:1 | Load:45rps (45/pod) | P95:0.74s | Errors:0.0%
+🧪 [A38 variant: role svm-hpa, prompt v15, LLM for every wake-up, memory as v15, model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl, capacity request after 1 anomalous reading(s)]
+🧠 [Memory] Incident memory disabled for this run.
+
+╭────────────────────────────────── New run ───────────────────────────────────╮
+│                                                                              │
+│ ## Incident at 00:59:07                                                      │
+│ The health monitor flagged the current state of the service as anomalous.    │
+│                                                                              │
+│ ### Reading (whole deployment, at the ingress, over the last minute)         │
+│ - Load: 45.2 rps on 1 pod(s) (45.2 per pod); trend over the last minute:     │
+│ steady (+0.5 rps per minute).                                                │
+│ - p95 latency: 0.74 s. Errors: 0.0%.                                         │
+│ - Pods ready: 1 of 1. CPU: 0.68 cores per pod.                               │
+│                                                                              │
+│ ### Computed facts (from the health model and the reading; use them, do not  │
+│ recompute them)                                                              │
+│ - Health score -3.20 (0 to 1 = healthy, 1 = typical; below 0 = anomalous,    │
+│ the value is the distance from the nearest healthy state). Outside the       │
+│ healthy range: p95 latency 0.74 s is above the safe level 0.25 s (objective  │
+│ 0.35 s).                                                                     │
+│ - Minimum pod count the health model calls healthy for this load, and for    │
+│ the 46 rps the trend reaches in 90 s (the time until new pods serve): 1.     │
+│ Current: 1.                                                                  │
+│ - The healthy load band for 1 pod(s) is 1-56.9 rps: the load is inside it,   │
+│ so the load alone does not explain bad latency or errors.                    │
+│                                                                              │
+│ ### Requests by endpoint (last 30 s, against the trained mix)                │
+│ Requests to the backend over the last 30 s, all pods: 45.0 req/s. The        │
+│ trained share is the mix of the normal traffic the health model learned its  │
+│ load bands on.                                                               │
+│ | Endpoint | req/s | Share now | Trained share | Handler time (median) |     │
+│ |---|---|---|---|---|                                                        │
+│ | GET /places/search | 11.3 | 25.1% | 30% | 13 ms |                          │
+│ | POST /auth/login | 9.6 | 21.3% | 10% | 188 ms |                            │
+│ | GET /places/:id | 9.1 | 20.2% | 25% | 12 ms |                              │
+│ | GET /places/:id/reviews | 6.2 | 13.9% | 15% | 12 ms |                      │
+│ | GET /users/:id/recommendations | 4.1 | 9.1% | 10% | 13 ms |                │
+│ | POST /places/:id/reviews | 2.5 | 5.7% | 5% | 12 ms |                       │
+│ | POST /users/:id/favourite-places | 2.1 | 4.8% | 5% | 12 ms |               │
+│ Shares that differ from the trained mix by 3 points or more: GET             │
+│ /places/search 30% -> 25%; POST /auth/login 10% -> 21%; GET /places/:id 25%  │
+│ -> 20%                                                                       │
+│                                                                              │
+│ ### Your recent actions (last 15 minutes, with the verification's verdict)   │
+│ - 00:57:26 (0 min ago): restart; verification: UNSTABLE: worse (score -2.79  │
+│ -> -3.20 in 10 s) (judged by the detector on data since the action: -5.83 -> │
+│ -5.45 -> -4.86 -> -3.21 -> -2.79 -> -3.20 by +90 s).                         │
+│                                                                              │
+│ ### Incident memory (similar verified past incidents)                        │
+│ Incident memory disabled for this run.                                       │
+│                                                                              │
+│ Classify this incident and act on it as your instructions say: one tool per  │
+│ step, decide only after you have read an observation, and at most one        │
+│ remediation action.                                                          │
+│                                                                              │
+╰─ RetryingLiteLLMModel - gemini/gemini-3.1-flash-lite ────────────────────────╯
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(get_pod_breakdown())                                                    
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+1 backend pod(s). Healthy reference (healthy traffic of the normal request mix):
+CPU per request depends on the load per pod: ~0.01327 core-s at 5-20 req/s, 
+0.00929 core-s at 20-40 req/s, 0.0088 core-s at 40-60 req/s, 0.00903 core-s at 
+60+ req/s; in normal traffic a pod stays within 1.331 times it, p95 <= 0.25 s, 
+event-loop lag p99 ~0.1 s (max 0.41), throttling <= 45%. Below ~5 req/s per pod 
+the process's idle CPU inflates CPU per request. A pod that is not ready 
+receives no traffic.
+- aiops-backend-deployment-8588b979d5-887vr | revision 639 | age 1m38s | ready |
+container restarts 0
+    CPU 0.68 cores (throttled 55.3%) | 45.2 req/s | CPU per request 0.015 core-s
+(1.70 times the reference at this load) | p95 0.26 s | 5xx 0.00/s | event-loop 
+lag p99 0.65 s | memory 142 MiB / 1024 MiB limit
+Deployment: revision 639 is current, created at 00:57:30 (1m38s ago); change 
+from revision 638: rolling restart only (no change to image, env or resources).
+
+Out: None
+[Step 1: Duration 1.24 seconds| Input tokens: 2,819 | Output tokens: 66]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(recalibrate_capacity())                                                 
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Refused (diagnosis first): a recalibration changes how the whole service is 
+sized, so look at both observation tools before it. Still missing: 
+get_kubernetes_logs().
+
+Out: None
+[Step 2: Duration 1.00 seconds| Input tokens: 6,163 | Output tokens: 211]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(get_kubernetes_logs())                                                  
+ ────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Logs of the last 10 min of every backend pod (or since it started). Times are 
+local; the application's own timestamps inside the lines are UTC.
+--- Pod aiops-backend-deployment-8588b979d5-887vr: 8565 lines from 00:57:32 to 
+00:59:10 ---
+Warnings and errors, 1 kind(s), in order of first appearance:
+- WARN x81, first 00:57:46, last 00:59:09 on POST /auth/login 81: High latency 
+detected: Request queued or CPU throttled | Duration: 559ms | Status: 200
+Rare requests: none; every endpoint called in the window (4271 requests) is part
+of the steady traffic.
+
+Out: None
+[Step 3: Duration 0.90 seconds| Input tokens: 9,749 | Output tokens: 284]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 4 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  print(recalibrate_capacity())                                                 
+ ────────────────────────────────────────────────────────────────────────────── 
+[SAFETY] capacity recalibrated: requests cost 1.70 x the trained traffic's CPU
+Execution logs:
+✅ Capacity recalibrated: requests now cost 1.70 times the CPU of the trained 
+traffic, so the monitor counts the load as 1.70 times larger and the autoscaler 
+sizes the pods for it.
+
+Out: None
+[Step 4: Duration 1.25 seconds| Input tokens: 13,665 | Output tokens: 388]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ───────────────────────────────────────────────────── 
+  final_answer("Root cause: The request mix shifted towards the                 
+  computationally expensive 'POST /auth/login' endpoint, causing higher CPU     
+  cost per request (1.70x) and throttling. Action: Recalibrated capacity so     
+  the autoscaler adjusts pod count based on the actual CPU load.")              
+ ────────────────────────────────────────────────────────────────────────────── 
+Final answer: Root cause: The request mix shifted towards the computationally 
+expensive 'POST /auth/login' endpoint, causing higher CPU cost per request 
+(1.70x) and throttling. Action: Recalibrated capacity so the autoscaler adjusts 
+pod count based on the actual CPU load.
+[Step 5: Duration 1.54 seconds| Input tokens: 17,791 | Output tokens: 548]
+[00:59:17] The agent finished after 10s: recalibrate (cost x1.70). The detector judges it.
+[00:59:17] Capacity: 45.2 rps (counted as 68.4: cost x1.51) is outside the healthy band of 1 pod(s): 1 -> 2 requested from the HPA.
+[00:59:17] 1 pod(s): waiting for 20s of data from after the change.
+[00:59:27] Capacity: 2 pod(s) asked 10s ago, waiting for the HPA.
+[00:59:27] 1 pod(s): waiting for 20s of data from after the change.
+[00:59:37] Capacity: 2 pod(s) asked 20s ago, waiting for the HPA.
+rps: 44.3 (44.3/pod, counted 62.1 (cost x1.40)), p95: 0.602s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -2.625)
+[00:59:47] The HPA set 2 pod(s), 30s after the request.
+[00:59:47] 2 pod(s): waiting for 20s of data from after the change.
+[00:59:57] 2 pod(s): waiting for 20s of data from after the change.
+rps: 45.3 (22.6/pod, counted 64.4 (cost x1.42)), p95: 0.131s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:00:07] The agent's recalibrate (cost x1.70): STABLE.
+💾 [Memory] Not saved: memory disabled (AIOPS_MEMORY=off).
+
+ [AIOps Agent] Actions ['recalibrate (cost x1.70)'] verified STABLE (judged by the detector).
+[01:00:07]  Normal operation.
+rps: 45.4 (22.7/pod, counted 63.5 (cost x1.40)), p95: 0.141s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:00:17]  Normal operation.
+rps: 45.2 (22.6/pod, counted 62.1 (cost x1.38)), p95: 0.140s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:00:27]  Normal operation.
+rps: 45.0 (22.5/pod, counted 62.8 (cost x1.40)), p95: 0.135s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:00:37]  Normal operation.
+rps: 45.1 (22.6/pod, counted 64.0 (cost x1.42)), p95: 0.135s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:00:47]  Normal operation.
+rps: 45.2 (22.6/pod, counted 64.1 (cost x1.42)), p95: 0.133s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:00:57]  Normal operation.
+rps: 45.0 (22.5/pod, counted 62.8 (cost x1.40)), p95: 0.134s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:01:07]  Normal operation.
+rps: 45.0 (22.5/pod, counted 63.9 (cost x1.42)), p95: 0.133s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:01:17]  Normal operation.
+rps: 45.2 (22.6/pod, counted 64.0 (cost x1.42)), p95: 0.129s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:01:27]  Normal operation.
+rps: 45.2 (22.6/pod, counted 64.9 (cost x1.44)), p95: 0.123s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:01:37]  Normal operation.
+rps: 45.0 (22.5/pod, counted 66.0 (cost x1.47)), p95: 0.129s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:01:47]  Normal operation.
+rps: 45.0 (22.5/pod, counted 64.5 (cost x1.43)), p95: 0.128s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:01:57]  Normal operation.
+rps: 45.1 (22.5/pod, counted 66.0 (cost x1.47)), p95: 0.122s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:02:07]  Normal operation.
+rps: 45.2 (22.6/pod, counted 67.0 (cost x1.48)), p95: 0.129s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:02:17]  Normal operation.
+rps: 45.0 (22.5/pod, counted 66.7 (cost x1.48)), p95: 0.136s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:02:27]  Normal operation.
+rps: 45.0 (22.5/pod, counted 67.7 (cost x1.50)), p95: 0.133s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:02:37]  Normal operation.
+rps: 45.1 (22.5/pod, counted 67.9 (cost x1.50)), p95: 0.130s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:02:47]  Normal operation.
+rps: 45.3 (22.6/pod, counted 67.2 (cost x1.48)), p95: 0.140s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:02:58]  Normal operation.
+rps: 45.2 (22.6/pod, counted 68.0 (cost x1.50)), p95: 0.136s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:03:08]  Normal operation.
+rps: 46.3 (23.1/pod, counted 69.6 (cost x1.50)), p95: 0.138s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:03:18]  Normal operation.
+rps: 47.6 (23.8/pod, counted 73.5 (cost x1.54)), p95: 0.136s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:03:28]  Normal operation.
+rps: 49.4 (24.7/pod, counted 76.2 (cost x1.54)), p95: 0.148s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:03:38]  Normal operation.
+rps: 51.6 (25.8/pod, counted 82.7 (cost x1.60)), p95: 0.146s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:03:48]  Normal operation.
+rps: 54.3 (27.2/pod, counted 90.6 (cost x1.67)), p95: 0.158s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.877)
+[01:03:58]  Normal operation.
+rps: 56.6 (28.3/pod, counted 94.7 (cost x1.67)), p95: 0.176s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.751)
+[01:04:08]  Normal operation.
+rps: 59.3 (29.7/pod, counted 97.9 (cost x1.65)), p95: 0.195s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.644)
+[01:04:18]  Normal operation.
+rps: 61.9 (31.0/pod, counted 102.2 (cost x1.65)), p95: 0.199s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.499)
+[01:04:28]  Normal operation.
+rps: 64.3 (32.1/pod, counted 106.9 (cost x1.66)), p95: 0.221s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.329)
+[01:04:38]  Normal operation.
+rps: 67.0 (33.5/pod, counted 110.6 (cost x1.65)), p95: 0.249s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.195)
+[01:04:48]  Normal operation.
+rps: 69.5 (34.8/pod, counted 115.3 (cost x1.66)), p95: 0.248s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.017)
+[01:04:58]  Normal operation.
+[01:05:08] Capacity: 71.8 rps (counted as 119.1: cost x1.66) is outside the healthy band of 2 pod(s): 2 -> 3 requested from the HPA.
+rps: 71.8 (35.9/pod, counted 119.1 (cost x1.66)), p95: 0.250s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.178)
+[01:05:18] Capacity: 3 pod(s) asked 10s ago, waiting for the HPA.
+rps: 74.2 (37.1/pod, counted 123.1 (cost x1.66)), p95: 0.332s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.881)
+[01:05:28] The HPA set 3 pod(s), 20s after the request.
+[01:05:28] 3 pod(s): waiting for 20s of data from after the change.
+[01:05:38] 3 pod(s): waiting for 20s of data from after the change.
+[01:05:48] 3 pod(s): waiting for 20s of data from after the change.
+rps: 89.2 (29.7/pod, counted 147.1 (cost x1.65)), p95: 0.225s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.997)
+[01:05:58]  Normal operation. The change to 3 pod(s) is healthy.
+rps: 89.6 (29.9/pod, counted 147.1 (cost x1.64)), p95: 0.216s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.999)
+[01:06:08]  Normal operation.
+rps: 89.8 (29.9/pod, counted 147.8 (cost x1.65)), p95: 0.209s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.978)
+[01:06:18]  Normal operation.
+rps: 89.8 (29.9/pod, counted 147.8 (cost x1.65)), p95: 0.198s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.978)
+[01:06:28]  Normal operation.
+rps: 90.0 (30.0/pod, counted 148.1 (cost x1.65)), p95: 0.199s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.969)
+[01:06:38]  Normal operation.
+rps: 90.1 (30.0/pod, counted 148.2 (cost x1.65)), p95: 0.197s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.967)
+[01:06:48]  Normal operation.
+rps: 90.1 (30.0/pod, counted 147.5 (cost x1.64)), p95: 0.198s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.988)
+[01:06:58]  Normal operation.
+rps: 90.0 (30.0/pod, counted 146.6 (cost x1.63)), p95: 0.222s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:07:09]  Normal operation.
+rps: 90.1 (30.0/pod, counted 146.6 (cost x1.63)), p95: 0.230s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:07:19]  Normal operation.
+rps: 90.0 (30.0/pod, counted 146.5 (cost x1.63)), p95: 0.235s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:07:29]  Normal operation.
+rps: 90.1 (30.0/pod, counted 146.6 (cost x1.63)), p95: 0.239s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:07:39]  Normal operation.
+rps: 89.9 (30.0/pod, counted 146.7 (cost x1.63)), p95: 0.228s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:07:49]  Normal operation.
+rps: 90.0 (30.0/pod, counted 147.6 (cost x1.64)), p95: 0.204s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.984)
+[01:07:59]  Normal operation.
+rps: 89.8 (29.9/pod, counted 148.4 (cost x1.65)), p95: 0.208s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.961)
+[01:08:09]  Normal operation.
+rps: 89.9 (30.0/pod, counted 149.1 (cost x1.66)), p95: 0.200s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.941)
+[01:08:19]  Normal operation.
+rps: 89.9 (30.0/pod, counted 149.4 (cost x1.66)), p95: 0.202s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.932)
+[01:08:29]  Normal operation.
+rps: 90.2 (30.1/pod, counted 149.8 (cost x1.66)), p95: 0.210s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.920)
+[01:08:39]  Normal operation.
+rps: 90.1 (30.0/pod, counted 150.8 (cost x1.67)), p95: 0.221s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.890)
+[01:08:49]  Normal operation.
+rps: 90.3 (30.1/pod, counted 151.2 (cost x1.67)), p95: 0.205s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.877)
+[01:08:59]  Normal operation.
+rps: 90.1 (30.0/pod, counted 151.5 (cost x1.68)), p95: 0.200s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.867)
+[01:09:09]  Normal operation.
+rps: 89.9 (30.0/pod, counted 151.2 (cost x1.68)), p95: 0.217s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.877)
+[01:09:19]  Normal operation.
+rps: 89.6 (29.9/pod, counted 150.3 (cost x1.68)), p95: 0.217s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.903)
+[01:09:29]  Normal operation.
+rps: 89.5 (29.8/pod, counted 150.1 (cost x1.68)), p95: 0.201s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.910)
+[01:09:39]  Normal operation.
+rps: 89.5 (29.8/pod, counted 149.4 (cost x1.67)), p95: 0.209s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.931)
+[01:09:49]  Normal operation.
+rps: 89.6 (29.9/pod, counted 150.3 (cost x1.68)), p95: 0.216s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.903)
+[01:09:59]  Normal operation.
+rps: 89.9 (30.0/pod, counted 151.3 (cost x1.68)), p95: 0.201s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.872)
+[01:10:09]  Normal operation.
+rps: 90.0 (30.0/pod, counted 152.4 (cost x1.69)), p95: 0.209s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.838)
+[01:10:19]  Normal operation.
+rps: 90.3 (30.1/pod, counted 152.8 (cost x1.69)), p95: 0.210s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.822)
+[01:10:29]  Normal operation.
+rps: 90.0 (30.0/pod, counted 153.0 (cost x1.70)), p95: 0.219s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.817)
+[01:10:39]  Normal operation.
+rps: 90.1 (30.0/pod, counted 153.2 (cost x1.70)), p95: 0.249s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.810)
+[01:10:49]  Normal operation.
+rps: 89.8 (29.9/pod, counted 152.8 (cost x1.70)), p95: 0.247s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.825)
+[01:10:59]  Normal operation.
+rps: 90.0 (30.0/pod, counted 153.0 (cost x1.70)), p95: 0.231s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.818)
+[01:11:10]  Normal operation.
+rps: 89.9 (30.0/pod, counted 151.7 (cost x1.69)), p95: 0.217s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.861)
+[01:11:20]  Normal operation.
+rps: 90.0 (30.0/pod, counted 150.9 (cost x1.68)), p95: 0.183s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.886)
+[01:11:30]  Normal operation.
+rps: 90.0 (30.0/pod, counted 150.3 (cost x1.67)), p95: 0.110s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.904)
+[01:11:40]  Normal operation.
+rps: 90.2 (30.1/pod, counted 146.0 (cost x1.62)), p95: 0.082s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:11:50]  Normal operation.
+rps: 90.1 (30.0/pod, counted 133.2 (cost x1.48)), p95: 0.086s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:12:00]  Normal operation.
+rps: 90.2 (30.1/pod, counted 120.6 (cost x1.34)), p95: 0.085s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[01:12:10]  Normal operation.
+[01:12:20] Capacity recalibration off: requests cost 1.20 times the trained traffic's CPU again (normal up to 1.331).
+rps: 90.1 (30.0/pod), p95: 0.087s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.089)
+[01:12:20]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.084s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.093)
+[01:12:30]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.084s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.088)
+[01:12:40]  Normal operation.
+rps: 90.2 (30.1/pod), p95: 0.085s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.095)
+[01:12:50]  Normal operation.
+rps: 90.2 (30.1/pod), p95: 0.092s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.097)
+[01:13:00]  Normal operation.
+rps: 90.3 (30.1/pod), p95: 0.098s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.107)
+[01:13:10]  Normal operation.
+rps: 89.9 (30.0/pod), p95: 0.101s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.071)
+[01:13:20]  Normal operation.
+rps: 89.9 (30.0/pod), p95: 0.103s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.076)
+[01:13:30]  Normal operation.
+rps: 89.8 (29.9/pod), p95: 0.097s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.067)
+[01:13:40]  Normal operation.
+rps: 89.8 (29.9/pod), p95: 0.094s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.062)
+[01:13:50]  Normal operation.
+rps: 89.8 (29.9/pod), p95: 0.088s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.064)
+[01:14:00]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.088s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.088)
+[01:14:10]  Normal operation.
+rps: 90.0 (30.0/pod), p95: 0.084s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.084)
+[01:14:20]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.090s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.090)
+[01:14:30]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.088s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.093)
+[01:14:40]  Normal operation.
+rps: 90.0 (30.0/pod), p95: 0.089s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.079)
+[01:14:50]  Normal operation.
+rps: 90.2 (30.1/pod), p95: 0.088s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.095)
+[01:15:00]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.092s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.086)
+[01:15:10]  Normal operation.
+rps: 90.2 (30.1/pod), p95: 0.090s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.099)
+[01:15:21]  Normal operation.
+rps: 89.9 (30.0/pod), p95: 0.087s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.076)
+[01:15:31]  Normal operation.
+rps: 90.2 (30.1/pod), p95: 0.092s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.100)
+[01:15:41]  Normal operation.
+rps: 90.0 (30.0/pod), p95: 0.093s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.081)
+[01:15:51]  Normal operation.
+rps: 90.2 (30.1/pod), p95: 0.089s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.095)
+[01:16:01]  Normal operation.
+rps: 89.5 (29.8/pod), p95: 0.087s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.035)
+[01:16:11]  Normal operation.
+[01:16:21] Capacity: 88.5 rps is outside the healthy band of 3 pod(s): 3 -> 2 requested from the HPA.
+rps: 88.5 (29.5/pod), p95: 0.088s, errors: 0.0%, replicas: 3 (ready 3), prediction: -1 (score -0.066)
+[01:16:31] Capacity: 2 pod(s) asked 10s ago, waiting for the HPA.
+rps: 86.6 (28.9/pod), p95: 0.083s, errors: 0.0%, replicas: 3 (ready 3), prediction: -1 (score -0.139)
+[01:16:41] The HPA set 2 pod(s), 20s after the request.
+[01:16:41] 2 pod(s): waiting for 20s of data from after the change.
+[01:16:51] 2 pod(s): waiting for 20s of data from after the change.
+rps: 69.5 (34.8/pod), p95: 0.073s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:17:01]  Normal operation. The change to 2 pod(s) is healthy.
+rps: 68.4 (34.2/pod), p95: 0.097s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:17:11]  Normal operation.
+rps: 67.1 (33.6/pod), p95: 0.099s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:17:21]  Normal operation.
+rps: 65.5 (32.8/pod), p95: 0.097s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:17:31]  Normal operation.
+rps: 63.9 (32.0/pod), p95: 0.098s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:17:41]  Normal operation.
+rps: 60.9 (30.5/pod), p95: 0.105s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:17:51]  Normal operation.
+rps: 57.6 (28.8/pod), p95: 0.096s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:18:01]  Normal operation.
+rps: 54.2 (27.1/pod), p95: 0.095s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:18:11]  Normal operation.
+rps: 50.8 (25.4/pod), p95: 0.094s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:18:21]  Normal operation.
+rps: 47.5 (23.8/pod), p95: 0.090s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[01:18:31]  Normal operation.
+rps: 44.1 (22.0/pod), p95: 0.089s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.894)
+[01:18:41]  Normal operation.
+rps: 40.7 (20.4/pod), p95: 0.092s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.661)
+[01:18:51]  Normal operation.
+rps: 37.5 (18.7/pod), p95: 0.088s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.365)
+[01:19:01]  Normal operation.
+rps: 34.7 (17.4/pod), p95: 0.092s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.053)
+[01:19:11]  Normal operation.
+[01:19:22] Capacity: 32.5 rps is outside the healthy band of 2 pod(s): 2 -> 1 requested from the HPA.
+rps: 32.5 (16.2/pod), p95: 0.093s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.249)
+[01:19:32] Capacity: 1 pod(s) asked 10s ago, waiting for the HPA.
+rps: 31.0 (15.5/pod), p95: 0.091s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.342)
+[01:19:42] The HPA set 1 pod(s), 20s after the request.
+[01:19:42] 1 pod(s): waiting for 20s of data from after the change.
+[01:19:52] 1 pod(s): waiting for 20s of data from after the change.
+rps: 29.8 (29.8/pod), p95: 0.120s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:20:02]  Normal operation. The change to 1 pod(s) is healthy.
+rps: 30.0 (30.0/pod), p95: 0.112s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:20:12]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:20:22]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.101s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:20:32]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.099s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:20:42]  Normal operation.
+rps: 30.1 (30.1/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:20:52]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.096s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:21:02]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:21:12]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:21:22]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.103s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:21:32]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.099s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:21:42]  Normal operation.
+rps: 30.1 (30.1/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:21:52]  Normal operation.
+rps: 30.1 (30.1/pod), p95: 0.106s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:22:02]  Normal operation.
+rps: 30.1 (30.1/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:22:12]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.102s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:22:22]  Normal operation.
+rps: 30.0 (30.0/pod), p95: 0.107s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:22:32]  Normal operation.
+rps: 29.8 (29.8/pod), p95: 0.112s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[01:22:43]  Normal operation.
+
+⏹️ Monitoring stopped by user.
+
+--- Monitor summary (32.1 min) ---
+  Readings evaluated:          176
+  Anomalous readings:          11 (6.2%)
+  Woke the agent:              2 (3.7/hour)
+  Of which re-wakes:           1 (verification saw no improvement)
+  Pod-count changes followed:  6 (7 readings waited, 0 ended UNSTABLE)
+  Waits for post-change data:  13 (readings before 20 s of data after a change)
+  Skipped readings:            low_traffic=1 missing_metrics=2
+  Capacity requests (svm-hpa): 4 (4 applied by the HPA, 0 not within 90s)
+  Agent busy (svm-hpa):        0 readings with an anomaly inside the band while the agent worked
+  Waits for the agent (A40):   0 readings before its action; 0 recalibration(s) undone after UNSTABLE

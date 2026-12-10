@@ -229,7 +229,9 @@ def _capacity_table():
 # whole app; code verifies the result by the model's score. v12: git tag v12-campaign; v11: v11-campaign; v10:
 # v10-campaign; v9: v9-campaign; v8.1 and earlier: v8.1-campaign.
 # v16 (A39) runs as AIOPS_ROLE=svm-hpa until its campaign decides; its first stuck check (29/11 14:10) still logged "v15".
-AGENT_VERSION = "v16" if variants.ROLE == "svm-hpa" else "v15"
+# v16.1 (A41, 2026-12-06): svm-hpa's prompt without scripted rules (variants.system_prompt); measured v16 =
+# campaign-v16-2026-12-05, its code 4-load-testing/archive/campaign-v16-2026-12-05.code.patch on af63521.
+AGENT_VERSION = "v16.1" if variants.ROLE == "svm-hpa" else "v15"
 _DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up, memory as v15"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
@@ -500,8 +502,9 @@ def _computed_facts(metrics):
     lines = []
     if cost != 1.0:
         lines.append(f"- Capacity recalibrated: requests cost {cost:.2f} times the CPU of the trained traffic (measured "
-                     f"at every reading), so the health model counts the {measured:.1f} rps as {rps:.1f} rps. The bands "
-                     "and the minimum below are in counted rps.")
+                     f"at every reading), so the health model counts the {measured:.1f} rps as {rps:.1f} rps. "
+                     + ("The bands and the minimum below are in counted rps." if variants.facts_show_minimum() else
+                        "The band below is in counted rps."))
     if metrics.get("score") is not None:
         why = metrics.get("explanation") or []
         lines.append(f"- Health score {float(metrics['score']):+.2f} (0 to 1 = healthy, 1 = typical; below 0 = anomalous, "

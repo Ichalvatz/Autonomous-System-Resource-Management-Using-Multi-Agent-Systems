@@ -1,0 +1,30 @@
+scaledobject.keda.sh/aiops-backend-svm created
+NAME                SCALETARGETKIND      SCALETARGETNAME            MIN   MAX   READY   ACTIVE   FALLBACK   PAUSED   TRIGGERS      AUTHENTICATIONS   AGE
+aiops-backend-svm   apps/v1.Deployment   aiops-backend-deployment   1     5     True    True     False      False    metrics-api                     16m
+NAME                         REFERENCE                             TARGETS     MINPODS   MAXPODS   REPLICAS   AGE
+keda-hpa-aiops-backend-svm   Deployment/aiops-backend-deployment   1/1 (avg)   1         5         1          16m
+CreationTimestamp:                                  Sat, 05 Dec 2026 23:23:11 +0200
+Reference:                                          Deployment/aiops-backend-deployment
+Metrics:                                            ( current / target )
+  "s0-metric-api-replicas" (target average value):  1 / 1
+Min replicas:                                       1
+Max replicas:                                       5
+Behavior:
+  Scale Up:
+    Stabilization Window: 0 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Pods  Value: 2  Period: 30 seconds
+  Scale Down:
+    Stabilization Window: 0 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Pods  Value: 2  Period: 30 seconds
+Deployment pods:    1 current / 1 desired
+Conditions:
+  Type            Status  Reason              Message
+  ----            ------  ------              -------
+  AbleToScale     True    ReadyForNewScale    recommended size matches current size
+  ScalingActive   True    ValidMetricFound    the HPA was able to successfully calculate a replica count from external metric s0-metric-api-replicas(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: aiops-backend-svm,},MatchExpressions:[]LabelSelectorRequirement{},})
+  ScalingLimited  False   DesiredWithinRange  the desired count is within the acceptable range
+Events:           <none>

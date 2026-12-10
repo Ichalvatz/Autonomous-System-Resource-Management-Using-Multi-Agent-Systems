@@ -1,0 +1,11 @@
+[20:40:17] scenario=cpuhog strategy=svmhpa: reset to 1 replica(s)
+[20:40:17] env: AIOPS_MEMORY=off AIOPS_ACT_GUARD=on LABEL=llm-v16.1
+[20:40:17] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[20:40:29] rollout history reset: 1 ReplicaSet(s) left
+[20:40:31] k6 token pool ready
+[20:42:31] svmhpa: model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+[20:42:36] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[20:42:41] k6 cpuhog.js started
+[20:46:41] inject cpuhog -> aiops-backend-deployment-798fb57d6-nbzw7: {"cpuhog":true,"since":"2026-12-06T18:46:41.538Z","busyMs":600}
+[20:58:41] k6 finished (exit 0)
+[20:59:03] done

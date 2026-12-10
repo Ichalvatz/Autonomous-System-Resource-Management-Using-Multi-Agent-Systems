@@ -1,0 +1,583 @@
+Loading anomaly detection model from: 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+Model: OneClassSVM-NFR-v11 (gamma 0.14), features ['throughput', 'latency_p95', 'error_rate', 'replicas'], trained 2026-11-27T14:36:17 on 916 readings
+A38 variant: role svm-hpa, prompt v15, LLM for every wake-up, memory as v15, model 5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl, capacity request after 1 anomalous reading(s)
+✅ Model loaded. Starting continuous monitoring...
+svm-hpa: the model's pod count is served at http://127.0.0.1:9464/desired (KEDA -> HPA).
+Metrics unavailable. Skipping ML prediction and remediation.
+Metrics unavailable. Skipping ML prediction and remediation.
+[22:42:24] Low traffic (0.40 rps) — skipping prediction.
+rps: 1.2 (1.2/pod), p95: 0.100s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.554)
+[22:42:34]  Normal operation.
+rps: 2.4 (2.4/pod), p95: 0.075s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:42:44]  Normal operation.
+rps: 4.2 (4.2/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.984)
+[22:42:54]  Normal operation.
+rps: 6.3 (6.3/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.774)
+[22:43:04]  Normal operation.
+rps: 8.5 (8.5/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.752)
+[22:43:14]  Normal operation.
+rps: 10.7 (10.7/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.822)
+[22:43:24]  Normal operation.
+rps: 12.9 (12.9/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.923)
+[22:43:34]  Normal operation.
+rps: 15.0 (15.0/pod), p95: 0.098s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:43:44]  Normal operation.
+rps: 17.1 (17.1/pod), p95: 0.102s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:43:54]  Normal operation.
+rps: 19.2 (19.2/pod), p95: 0.100s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:44:04]  Normal operation.
+rps: 21.4 (21.4/pod), p95: 0.101s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:44:14]  Normal operation.
+rps: 23.3 (23.3/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:44:24]  Normal operation.
+rps: 24.7 (24.7/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:44:34]  Normal operation.
+rps: 25.8 (25.8/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:44:44]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.100s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:44:54]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.106s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:45:04]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.102s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:45:14]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.102s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:45:24]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.101s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:45:35]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.108s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:45:45]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.099s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:45:55]  Normal operation.
+rps: 26.6 (26.6/pod), p95: 0.100s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:46:05]  Normal operation.
+rps: 26.5 (26.5/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:46:15]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.100s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:46:25]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.109s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:46:35]  Normal operation.
+rps: 26.5 (26.5/pod), p95: 0.111s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:46:45]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.108s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:46:55]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:47:05]  Normal operation.
+rps: 26.5 (26.5/pod), p95: 0.102s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:47:15]  Normal operation.
+rps: 27.1 (27.1/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:47:25]  Normal operation.
+rps: 28.2 (28.2/pod), p95: 0.115s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:47:35]  Normal operation.
+rps: 30.3 (30.3/pod), p95: 0.111s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:47:45]  Normal operation.
+rps: 32.8 (32.8/pod), p95: 0.128s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:47:55]  Normal operation.
+rps: 36.1 (36.1/pod), p95: 0.140s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[22:48:05]  Normal operation.
+rps: 39.4 (39.4/pod), p95: 0.128s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.922)
+[22:48:15]  Normal operation.
+rps: 42.8 (42.8/pod), p95: 0.132s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.772)
+[22:48:25]  Normal operation.
+rps: 46.2 (46.2/pod), p95: 0.141s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.607)
+[22:48:35]  Normal operation.
+rps: 49.7 (49.7/pod), p95: 0.136s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.422)
+[22:48:45]  Normal operation.
+rps: 53.0 (53.0/pod), p95: 0.134s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.235)
+[22:48:55]  Normal operation.
+rps: 56.3 (56.3/pod), p95: 0.168s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +0.040)
+[22:49:05]  Normal operation.
+[22:49:15] Capacity: 59.7 rps is outside the healthy band of 1 pod(s): 1 -> 2 requested from the HPA.
+rps: 59.7 (59.7/pod), p95: 0.223s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -0.189)
+[22:49:26] Capacity: 2 pod(s) asked 10s ago, waiting for the HPA.
+rps: 63.3 (63.3/pod), p95: 0.228s, errors: 0.0%, replicas: 1 (ready 1), prediction: -1 (score -0.288)
+[22:49:36] The HPA set 2 pod(s), 20s after the request.
+[22:49:36] 2 pod(s): waiting for 20s of data from after the change.
+[22:49:46] 2 pod(s): waiting for 20s of data from after the change.
+rps: 80.1 (40.1/pod), p95: 0.096s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[22:49:56]  Normal operation. The change to 2 pod(s) is healthy.
+rps: 82.2 (41.1/pod), p95: 0.101s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[22:50:06]  Normal operation.
+rps: 83.5 (41.8/pod), p95: 0.119s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[22:50:16]  Normal operation.
+rps: 84.4 (42.2/pod), p95: 0.123s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[22:50:26]  Normal operation.
+rps: 85.1 (42.6/pod), p95: 0.130s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[22:50:36]  Normal operation.
+rps: 86.6 (43.3/pod), p95: 0.145s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.992)
+[22:50:46]  Normal operation.
+rps: 87.2 (43.6/pod), p95: 0.143s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.975)
+[22:50:56]  Normal operation.
+rps: 87.6 (43.8/pod), p95: 0.139s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.965)
+[22:51:06]  Normal operation.
+rps: 87.4 (43.7/pod), p95: 0.140s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.969)
+[22:51:16]  Normal operation.
+rps: 87.6 (43.8/pod), p95: 0.140s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.965)
+[22:51:26]  Normal operation.
+rps: 87.4 (43.7/pod), p95: 0.142s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.970)
+[22:51:36]  Normal operation.
+rps: 87.3 (43.7/pod), p95: 0.143s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.972)
+[22:51:46]  Normal operation.
+rps: 86.9 (43.5/pod), p95: 0.162s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.983)
+[22:51:56]  Normal operation.
+rps: 87.1 (43.5/pod), p95: 0.150s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.979)
+[22:52:06]  Normal operation.
+rps: 86.9 (43.4/pod), p95: 0.146s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.985)
+[22:52:16]  Normal operation.
+rps: 87.0 (43.5/pod), p95: 0.140s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.980)
+[22:52:26]  Normal operation.
+rps: 87.2 (43.6/pod), p95: 0.144s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.976)
+[22:52:36]  Normal operation.
+rps: 87.5 (43.7/pod), p95: 0.140s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.968)
+[22:52:46]  Normal operation.
+rps: 87.6 (43.8/pod), p95: 0.143s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.964)
+[22:52:56]  Normal operation.
+rps: 87.4 (43.7/pod), p95: 0.144s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.969)
+[22:53:06]  Normal operation.
+rps: 87.6 (43.8/pod), p95: 0.148s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.964)
+[22:53:16]  Normal operation.
+rps: 88.0 (44.0/pod), p95: 0.166s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.954)
+[22:53:26]  Normal operation.
+rps: 89.2 (44.6/pod), p95: 0.155s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.918)
+[22:53:36]  Normal operation.
+rps: 91.0 (45.5/pod), p95: 0.171s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.866)
+[22:53:46]  Normal operation.
+rps: 93.6 (46.8/pod), p95: 0.166s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.786)
+[22:53:57]  Normal operation.
+rps: 96.4 (48.2/pod), p95: 0.163s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.694)
+[22:54:07]  Normal operation.
+rps: 99.7 (49.9/pod), p95: 0.156s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.585)
+[22:54:17]  Normal operation.
+rps: 103.0 (51.5/pod), p95: 0.174s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.471)
+[22:54:27]  Normal operation.
+rps: 106.0 (53.0/pod), p95: 0.182s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.363)
+[22:54:37]  Normal operation.
+rps: 109.0 (54.5/pod), p95: 0.189s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.252)
+[22:54:47]  Normal operation.
+rps: 112.6 (56.3/pod), p95: 0.191s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.118)
+[22:54:57]  Normal operation.
+[22:55:07] Capacity: 116.0 rps is outside the healthy band of 2 pod(s): 2 -> 3 requested from the HPA.
+rps: 116.0 (58.0/pod), p95: 0.199s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.043)
+[22:55:17] Capacity: 3 pod(s) asked 10s ago, waiting for the HPA.
+rps: 119.0 (59.5/pod), p95: 0.231s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.174)
+[22:55:27] Capacity: 3 pod(s) asked 20s ago, waiting for the HPA.
+rps: 121.9 (60.9/pod), p95: 0.294s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.541)
+[22:55:37] The HPA set 3 pod(s), 30s after the request.
+[22:55:37] 3 pod(s): waiting for 20s of data from after the change.
+[22:55:47] 3 pod(s): waiting for 20s of data from after the change.
+rps: 135.2 (45.1/pod), p95: 0.140s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:55:57]  Normal operation. The change to 3 pod(s) is healthy.
+rps: 138.3 (46.1/pod), p95: 0.118s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:56:07]  Normal operation.
+rps: 140.5 (46.8/pod), p95: 0.121s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:56:17]  Normal operation.
+rps: 141.1 (47.0/pod), p95: 0.122s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:56:27]  Normal operation.
+rps: 141.8 (47.3/pod), p95: 0.124s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:56:37]  Normal operation.
+rps: 143.7 (47.9/pod), p95: 0.125s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:56:47]  Normal operation.
+rps: 144.1 (48.0/pod), p95: 0.151s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:56:57]  Normal operation.
+rps: 144.3 (48.1/pod), p95: 0.163s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:57:07]  Normal operation.
+rps: 144.6 (48.2/pod), p95: 0.169s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:57:17]  Normal operation.
+rps: 144.7 (48.2/pod), p95: 0.173s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:57:27]  Normal operation.
+rps: 144.4 (48.1/pod), p95: 0.178s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:57:37]  Normal operation.
+rps: 144.8 (48.3/pod), p95: 0.147s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:57:47]  Normal operation.
+rps: 144.6 (48.2/pod), p95: 0.147s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:57:57]  Normal operation.
+rps: 144.5 (48.2/pod), p95: 0.158s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:58:07]  Normal operation.
+rps: 144.7 (48.2/pod), p95: 0.182s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:58:18]  Normal operation.
+rps: 145.0 (48.3/pod), p95: 0.182s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:58:28]  Normal operation.
+rps: 144.8 (48.3/pod), p95: 0.191s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:58:38]  Normal operation.
+rps: 145.2 (48.4/pod), p95: 0.202s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:58:48]  Normal operation.
+rps: 145.2 (48.4/pod), p95: 0.199s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:58:58]  Normal operation.
+rps: 145.0 (48.3/pod), p95: 0.185s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:59:08]  Normal operation.
+rps: 145.0 (48.3/pod), p95: 0.191s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:59:18]  Normal operation.
+rps: 145.8 (48.6/pod), p95: 0.190s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:59:28]  Normal operation.
+rps: 146.7 (48.9/pod), p95: 0.188s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[22:59:38]  Normal operation.
+rps: 148.5 (49.5/pod), p95: 0.178s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.957)
+[22:59:48]  Normal operation.
+rps: 150.9 (50.3/pod), p95: 0.194s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.884)
+[22:59:58]  Normal operation.
+rps: 154.0 (51.3/pod), p95: 0.183s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.784)
+[23:00:08]  Normal operation.
+rps: 157.4 (52.5/pod), p95: 0.194s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.664)
+[23:00:18]  Normal operation.
+rps: 160.4 (53.5/pod), p95: 0.187s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.550)
+[23:00:28]  Normal operation.
+rps: 163.9 (54.6/pod), p95: 0.216s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.409)
+[23:00:38]  Normal operation.
+rps: 166.9 (55.6/pod), p95: 0.205s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.284)
+[23:00:48]  Normal operation.
+rps: 170.3 (56.8/pod), p95: 0.244s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.135)
+[23:00:58]  Normal operation.
+rps: 173.2 (57.7/pod), p95: 0.235s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.002)
+[23:01:08]  Normal operation.
+[23:01:18] Capacity: 176.4 rps is outside the healthy band of 3 pod(s): 3 -> 4 requested from the HPA.
+rps: 176.4 (58.8/pod), p95: 0.238s, errors: 0.0%, replicas: 3 (ready 3), prediction: -1 (score -0.110)
+[23:01:28] Capacity: 4 pod(s) asked 10s ago, waiting for the HPA.
+rps: 179.4 (59.8/pod), p95: 0.241s, errors: 0.0%, replicas: 3 (ready 3), prediction: -1 (score -0.154)
+[23:01:38] The HPA set 4 pod(s), 20s after the request.
+[23:01:38] 4 pod(s): waiting for 20s of data from after the change.
+[23:01:48] 4 pod(s): waiting for 20s of data from after the change.
+rps: 196.3 (49.1/pod), p95: 0.151s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:01:58]  Normal operation. The change to 4 pod(s) is healthy.
+rps: 197.7 (49.4/pod), p95: 0.162s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:02:08]  Normal operation.
+rps: 199.3 (49.8/pod), p95: 0.191s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:02:18]  Normal operation.
+rps: 200.1 (50.0/pod), p95: 0.184s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:02:29]  Normal operation.
+rps: 200.9 (50.2/pod), p95: 0.175s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:02:39]  Normal operation.
+rps: 202.3 (50.6/pod), p95: 0.185s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:02:49]  Normal operation.
+rps: 203.3 (50.8/pod), p95: 0.191s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:02:59]  Normal operation.
+rps: 203.3 (50.8/pod), p95: 0.181s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:03:09]  Normal operation.
+rps: 203.4 (50.9/pod), p95: 0.184s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:03:19]  Normal operation.
+rps: 203.2 (50.8/pod), p95: 0.197s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:03:29]  Normal operation.
+rps: 202.9 (50.7/pod), p95: 0.194s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:03:39]  Normal operation.
+rps: 202.9 (50.7/pod), p95: 0.185s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:03:49]  Normal operation.
+rps: 203.1 (50.8/pod), p95: 0.181s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:03:59]  Normal operation.
+rps: 203.3 (50.8/pod), p95: 0.180s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:04:09]  Normal operation.
+rps: 203.1 (50.8/pod), p95: 0.186s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:04:19]  Normal operation.
+rps: 203.4 (50.9/pod), p95: 0.188s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:04:29]  Normal operation.
+rps: 203.3 (50.8/pod), p95: 0.194s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:04:39]  Normal operation.
+rps: 203.2 (50.8/pod), p95: 0.192s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:04:49]  Normal operation.
+rps: 202.8 (50.7/pod), p95: 0.197s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:04:59]  Normal operation.
+rps: 203.1 (50.8/pod), p95: 0.203s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:05:09]  Normal operation.
+rps: 203.3 (50.8/pod), p95: 0.200s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:05:19]  Normal operation.
+rps: 203.9 (51.0/pod), p95: 0.197s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:05:29]  Normal operation.
+rps: 204.6 (51.2/pod), p95: 0.196s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.991)
+[23:05:39]  Normal operation.
+rps: 206.5 (51.6/pod), p95: 0.195s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.932)
+[23:05:49]  Normal operation.
+rps: 208.3 (52.1/pod), p95: 0.177s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.873)
+[23:05:59]  Normal operation.
+rps: 210.9 (52.7/pod), p95: 0.168s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.784)
+[23:06:09]  Normal operation.
+rps: 213.6 (53.4/pod), p95: 0.178s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.682)
+[23:06:19]  Normal operation.
+rps: 216.6 (54.1/pod), p95: 0.188s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.561)
+[23:06:29]  Normal operation.
+rps: 218.8 (54.7/pod), p95: 0.187s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.463)
+[23:06:39]  Normal operation.
+rps: 222.0 (55.5/pod), p95: 0.197s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.318)
+[23:06:49]  Normal operation.
+rps: 224.5 (56.1/pod), p95: 0.203s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.202)
+[23:07:00]  Normal operation.
+rps: 226.6 (56.6/pod), p95: 0.223s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.098)
+[23:07:10]  Normal operation.
+[23:07:20] Capacity: 228.5 rps is outside the healthy band of 4 pod(s): 4 -> 5 requested from the HPA.
+rps: 228.5 (57.1/pod), p95: 0.225s, errors: 0.0%, replicas: 4 (ready 4), prediction: -1 (score -0.006)
+[23:07:30] The HPA set 5 pod(s), 10s after the request.
+[23:07:30] 5 pod(s): waiting for 20s of data from after the change.
+[23:07:40] 5 pod(s): waiting for 20s of data from after the change.
+rps: 243.9 (48.8/pod), p95: 0.161s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:07:50]  Normal operation. The change to 5 pod(s) is healthy.
+rps: 245.0 (49.0/pod), p95: 0.168s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:08:00]  Normal operation.
+rps: 246.3 (49.3/pod), p95: 0.165s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:08:10]  Normal operation.
+rps: 247.5 (49.5/pod), p95: 0.164s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:08:20]  Normal operation.
+rps: 248.3 (49.7/pod), p95: 0.161s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:08:30]  Normal operation.
+rps: 250.1 (50.0/pod), p95: 0.160s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:08:40]  Normal operation.
+rps: 251.4 (50.3/pod), p95: 0.153s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:08:50]  Normal operation.
+rps: 251.7 (50.3/pod), p95: 0.169s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.987)
+[23:09:00]  Normal operation.
+rps: 251.4 (50.3/pod), p95: 0.178s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.999)
+[23:09:10]  Normal operation.
+rps: 251.9 (50.4/pod), p95: 0.193s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.981)
+[23:09:20]  Normal operation.
+rps: 251.8 (50.4/pod), p95: 0.193s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.984)
+[23:09:30]  Normal operation.
+rps: 251.7 (50.3/pod), p95: 0.196s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.989)
+[23:09:40]  Normal operation.
+rps: 252.0 (50.4/pod), p95: 0.193s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.979)
+[23:09:50]  Normal operation.
+rps: 252.2 (50.4/pod), p95: 0.194s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.970)
+[23:10:00]  Normal operation.
+rps: 252.0 (50.4/pod), p95: 0.182s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.978)
+[23:10:10]  Normal operation.
+rps: 252.1 (50.4/pod), p95: 0.201s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.974)
+[23:10:20]  Normal operation.
+rps: 251.7 (50.3/pod), p95: 0.197s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.987)
+[23:10:30]  Normal operation.
+rps: 252.2 (50.4/pod), p95: 0.186s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.970)
+[23:10:40]  Normal operation.
+rps: 252.1 (50.4/pod), p95: 0.189s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.973)
+[23:10:50]  Normal operation.
+rps: 252.0 (50.4/pod), p95: 0.188s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.977)
+[23:11:00]  Normal operation.
+rps: 252.1 (50.4/pod), p95: 0.172s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.973)
+[23:11:11]  Normal operation.
+rps: 252.4 (50.5/pod), p95: 0.173s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.961)
+[23:11:21]  Normal operation.
+rps: 250.7 (50.1/pod), p95: 0.184s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:11:31]  Normal operation.
+rps: 248.7 (49.7/pod), p95: 0.169s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:11:41]  Normal operation.
+rps: 245.1 (49.0/pod), p95: 0.165s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:11:51]  Normal operation.
+rps: 240.2 (48.0/pod), p95: 0.156s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:12:01]  Normal operation.
+rps: 234.3 (46.9/pod), p95: 0.161s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:12:11]  Normal operation.
+rps: 228.1 (45.6/pod), p95: 0.143s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:12:21]  Normal operation.
+rps: 221.8 (44.4/pod), p95: 0.138s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +1.000)
+[23:12:31]  Normal operation.
+rps: 215.1 (43.0/pod), p95: 0.129s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.813)
+[23:12:41]  Normal operation.
+rps: 208.8 (41.8/pod), p95: 0.124s, errors: 0.0%, replicas: 5 (ready 5), prediction: 1 (score +0.406)
+[23:12:51]  Normal operation.
+[23:13:01] Capacity: 202.6 rps is outside the healthy band of 5 pod(s): 5 -> 4 requested from the HPA.
+rps: 202.6 (40.5/pod), p95: 0.117s, errors: 0.0%, replicas: 5 (ready 5), prediction: -1 (score -0.044)
+[23:13:11] The HPA set 4 pod(s), 10s after the request.
+[23:13:11] 4 pod(s): waiting for 20s of data from after the change.
+[23:13:21] 4 pod(s): waiting for 20s of data from after the change.
+rps: 171.9 (43.0/pod), p95: 0.160s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:13:31]  Normal operation. The change to 4 pod(s) is healthy.
+rps: 168.7 (42.2/pod), p95: 0.141s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:13:41]  Normal operation.
+rps: 165.6 (41.4/pod), p95: 0.136s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +1.000)
+[23:13:51]  Normal operation.
+rps: 162.5 (40.6/pod), p95: 0.128s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.992)
+[23:14:01]  Normal operation.
+rps: 159.5 (39.9/pod), p95: 0.124s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.866)
+[23:14:11]  Normal operation.
+rps: 153.3 (38.3/pod), p95: 0.111s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.545)
+[23:14:21]  Normal operation.
+rps: 147.7 (36.9/pod), p95: 0.111s, errors: 0.0%, replicas: 4 (ready 4), prediction: 1 (score +0.168)
+[23:14:31]  Normal operation.
+[23:14:41] Capacity: 143.6 rps is outside the healthy band of 4 pod(s): 4 -> 3 requested from the HPA.
+rps: 143.6 (35.9/pod), p95: 0.105s, errors: 0.0%, replicas: 4 (ready 4), prediction: -1 (score -0.078)
+[23:14:51] Capacity: 3 pod(s) asked 10s ago, waiting for the HPA.
+rps: 140.7 (35.2/pod), p95: 0.101s, errors: 0.0%, replicas: 4 (ready 4), prediction: -1 (score -0.127)
+[23:15:01] The HPA set 3 pod(s), 20s after the request.
+[23:15:01] 3 pod(s): waiting for 20s of data from after the change.
+[23:15:12] 3 pod(s): waiting for 20s of data from after the change.
+rps: 139.7 (46.6/pod), p95: 0.116s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:15:22]  Normal operation. The change to 3 pod(s) is healthy.
+rps: 139.7 (46.6/pod), p95: 0.119s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:15:32]  Normal operation.
+rps: 139.5 (46.5/pod), p95: 0.127s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:15:42]  Normal operation.
+rps: 139.1 (46.4/pod), p95: 0.136s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:15:52]  Normal operation.
+rps: 139.6 (46.5/pod), p95: 0.156s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:16:02]  Normal operation.
+rps: 139.4 (46.5/pod), p95: 0.182s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:16:12]  Normal operation.
+rps: 139.5 (46.5/pod), p95: 0.188s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:16:22]  Normal operation.
+rps: 139.7 (46.6/pod), p95: 0.193s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:16:32]  Normal operation.
+rps: 139.9 (46.6/pod), p95: 0.193s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:16:42]  Normal operation.
+rps: 139.4 (46.5/pod), p95: 0.171s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:16:52]  Normal operation.
+rps: 139.4 (46.5/pod), p95: 0.155s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:17:02]  Normal operation.
+rps: 139.3 (46.4/pod), p95: 0.149s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:17:12]  Normal operation.
+rps: 139.2 (46.4/pod), p95: 0.155s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:17:22]  Normal operation.
+rps: 138.6 (46.2/pod), p95: 0.153s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:17:32]  Normal operation.
+rps: 137.2 (45.7/pod), p95: 0.147s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:17:42]  Normal operation.
+rps: 135.4 (45.1/pod), p95: 0.156s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:17:52]  Normal operation.
+rps: 132.3 (44.1/pod), p95: 0.155s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:18:02]  Normal operation.
+rps: 128.6 (42.9/pod), p95: 0.146s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:18:12]  Normal operation.
+rps: 125.0 (41.7/pod), p95: 0.128s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:18:22]  Normal operation.
+rps: 121.0 (40.3/pod), p95: 0.132s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:18:32]  Normal operation.
+rps: 116.9 (39.0/pod), p95: 0.110s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:18:42]  Normal operation.
+rps: 113.2 (37.7/pod), p95: 0.109s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:18:52]  Normal operation.
+rps: 109.4 (36.5/pod), p95: 0.104s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:19:02]  Normal operation.
+rps: 105.4 (35.1/pod), p95: 0.105s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +1.000)
+[23:19:12]  Normal operation.
+rps: 101.6 (33.9/pod), p95: 0.096s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.853)
+[23:19:23]  Normal operation.
+rps: 97.8 (32.6/pod), p95: 0.095s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.648)
+[23:19:33]  Normal operation.
+rps: 94.0 (31.3/pod), p95: 0.086s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.397)
+[23:19:43]  Normal operation.
+rps: 90.1 (30.0/pod), p95: 0.078s, errors: 0.0%, replicas: 3 (ready 3), prediction: 1 (score +0.089)
+[23:19:53]  Normal operation.
+[23:20:03] Capacity: 86.2 rps is outside the healthy band of 3 pod(s): 3 -> 2 requested from the HPA.
+rps: 86.2 (28.7/pod), p95: 0.075s, errors: 0.0%, replicas: 3 (ready 3), prediction: -1 (score -0.149)
+[23:20:13] The HPA set 2 pod(s), 10s after the request.
+[23:20:13] 2 pod(s): waiting for 20s of data from after the change.
+[23:20:23] 2 pod(s): waiting for 20s of data from after the change.
+rps: 70.4 (35.2/pod), p95: 0.144s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:20:33]  Normal operation. The change to 2 pod(s) is healthy.
+rps: 70.4 (35.2/pod), p95: 0.156s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:20:43]  Normal operation.
+rps: 70.2 (35.1/pod), p95: 0.144s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:20:53]  Normal operation.
+rps: 70.2 (35.1/pod), p95: 0.136s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:21:03]  Normal operation.
+rps: 70.2 (35.1/pod), p95: 0.134s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:21:13]  Normal operation.
+rps: 70.2 (35.1/pod), p95: 0.125s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:21:23]  Normal operation.
+rps: 70.1 (35.1/pod), p95: 0.103s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:21:33]  Normal operation.
+rps: 70.1 (35.0/pod), p95: 0.096s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:21:43]  Normal operation.
+rps: 70.0 (35.0/pod), p95: 0.096s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:21:53]  Normal operation.
+rps: 70.0 (35.0/pod), p95: 0.094s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:22:03]  Normal operation.
+rps: 70.0 (35.0/pod), p95: 0.100s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:22:13]  Normal operation.
+rps: 70.0 (35.0/pod), p95: 0.105s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:22:23]  Normal operation.
+rps: 70.1 (35.1/pod), p95: 0.114s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:22:33]  Normal operation.
+rps: 70.2 (35.1/pod), p95: 0.106s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:22:43]  Normal operation.
+rps: 69.7 (34.9/pod), p95: 0.095s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:22:53]  Normal operation.
+rps: 69.7 (34.8/pod), p95: 0.094s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:23:03]  Normal operation.
+rps: 69.6 (34.8/pod), p95: 0.098s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:23:13]  Normal operation.
+rps: 69.1 (34.5/pod), p95: 0.106s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:23:23]  Normal operation.
+rps: 68.2 (34.1/pod), p95: 0.108s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:23:34]  Normal operation.
+rps: 67.3 (33.6/pod), p95: 0.110s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:23:44]  Normal operation.
+rps: 65.4 (32.7/pod), p95: 0.109s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:23:54]  Normal operation.
+rps: 63.1 (31.6/pod), p95: 0.099s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:24:04]  Normal operation.
+rps: 60.9 (30.5/pod), p95: 0.093s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:24:14]  Normal operation.
+rps: 58.4 (29.2/pod), p95: 0.088s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:24:24]  Normal operation.
+rps: 56.0 (28.0/pod), p95: 0.087s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:24:34]  Normal operation.
+rps: 53.5 (26.8/pod), p95: 0.092s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:24:44]  Normal operation.
+rps: 51.2 (25.6/pod), p95: 0.092s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:24:54]  Normal operation.
+rps: 48.6 (24.3/pod), p95: 0.093s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:25:04]  Normal operation.
+rps: 46.2 (23.1/pod), p95: 0.093s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +1.000)
+[23:25:14]  Normal operation.
+rps: 43.8 (21.9/pod), p95: 0.095s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.874)
+[23:25:24]  Normal operation.
+rps: 41.4 (20.7/pod), p95: 0.088s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.712)
+[23:25:34]  Normal operation.
+rps: 38.9 (19.4/pod), p95: 0.086s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.501)
+[23:25:44]  Normal operation.
+rps: 36.6 (18.3/pod), p95: 0.085s, errors: 0.0%, replicas: 2 (ready 2), prediction: 1 (score +0.274)
+[23:25:54]  Normal operation.
+[23:26:04] Capacity: 34.1 rps is outside the healthy band of 2 pod(s): 2 -> 1 requested from the HPA.
+rps: 34.1 (17.1/pod), p95: 0.085s, errors: 0.0%, replicas: 2 (ready 2), prediction: -1 (score -0.072)
+[23:26:14] The HPA set 1 pod(s), 10s after the request.
+[23:26:14] 1 pod(s): waiting for 20s of data from after the change.
+[23:26:24] 1 pod(s): waiting for 20s of data from after the change.
+rps: 26.2 (26.2/pod), p95: 0.091s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:26:34]  Normal operation. The change to 1 pod(s) is healthy.
+rps: 26.4 (26.4/pod), p95: 0.095s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:26:44]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.114s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:26:54]  Normal operation.
+rps: 26.2 (26.2/pod), p95: 0.106s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:27:04]  Normal operation.
+rps: 26.2 (26.2/pod), p95: 0.109s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:27:14]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.110s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:27:25]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.115s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:27:35]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.106s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:27:45]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.107s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:27:55]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.109s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:28:05]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.110s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:28:15]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.106s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:28:25]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.101s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:28:35]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.108s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:28:45]  Normal operation.
+rps: 26.5 (26.5/pod), p95: 0.101s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:28:55]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:29:05]  Normal operation.
+rps: 26.3 (26.3/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:29:15]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.109s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:29:25]  Normal operation.
+rps: 26.5 (26.5/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:29:35]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.105s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:29:45]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.104s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:29:55]  Normal operation.
+rps: 26.4 (26.4/pod), p95: 0.106s, errors: 0.0%, replicas: 1 (ready 1), prediction: 1 (score +1.000)
+[23:30:05]  Normal operation.
+
+⏹️ Monitoring stopped by user.
+
+--- Monitor summary (48.1 min) ---
+  Readings evaluated:          269
+  Anomalous readings:          0 (0.0%)
+  Woke the agent:              0 (0.0/hour)
+  Pod-count changes followed:  8 (0 readings waited, 0 ended UNSTABLE)
+  Waits for post-change data:  16 (readings before 20 s of data after a change)
+  Skipped readings:            low_traffic=1 missing_metrics=2
+  Capacity requests (svm-hpa): 8 (8 applied by the HPA, 0 not within 90s)
+  Agent busy (svm-hpa):        0 readings with an anomaly inside the band while the agent worked
+  Waits for the agent (A40):   0 readings before its action; 0 recalibration(s) undone after UNSTABLE

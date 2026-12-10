@@ -72,8 +72,45 @@ The comparison is against the native Kubernetes HPA.
             (`5-ml-training/cpu_cost/cpu_cost_noise.py`, A40 §4).
           - The SVM then sees throughput × (2-min median k) in the score, the band and the target.
           - It switches off at k ≤ 1.331, and is undone on UNSTABLE (re-wake).
-          - The tool refuses when k ≤ 1.331 or k cannot be measured.
-        - New observation tool `get_request_mix()`: shares by endpoint against the trained mix.
+          - The tool refuses when k cannot be measured, and (since A40 §12) when k stays ≤ 1.331 for 2 min.
+        - The request mix (shares by endpoint against the trained mix): an observation tool `get_request_mix()` until
+          5/12; since A40 §12 a section of the incident message (`agent_tools.request_mix_text`, last 30 s).
+        - **A40 §11 (4–5/12, the user's decision):** one usage profile + one qualitative change (logins rise; `mixshift`
+          as is); α = 1; lighter, random, unknown or learned mixes are outside the assumption.
+        - **A40 §12 (5/12, code; commit `af63521` = A40 before it):** the mix of the last 30 s in the agent's message
+          (the prompt takes a shift towards endpoints with a longer handler time as evidence by itself); a recalibration
+          asked while k ≤ 1.331 waits up to 2 min for it (`capacity_cost.switch_on(wait_seconds=120)`), and meanwhile
+          the detector does not hold the pod count (`capacity_cost.waiting()`). smolagents cuts a code block at 30 s, so
+          svm-hpa's CodeAgent gets 150 s.
+        - **Campaign `campaign-v16-2026-12-05`** (5/12 18:49 → 6/12 12:54, 16 + 16 runs, label `llm-v16`).
+          - Code: `af63521` + `4-load-testing/archive/campaign-v16-2026-12-05.code.patch`. Report: `<TAG>.md`, made with
+            `AGENT_LABEL=llm-v16`.
+          - Normal load: cost 129.3 vs HPA 136.0 (p = 0.014), violation 0/60/30/230 vs 0/0/70/110 s.
+          - Stuck 3/4 (the 4th: 10× "No action … needs a human", the run's own reset restart read through the prompt's
+            rule); cpuhog 4/4; HPA 0/8.
+          - Mixshift: violation 170–240 vs HPA 0–90 s.
+          - One run relabelled `llm-v16-INVALID` by the machine-stall rule A40 §15 and repeated.
+        - **v16.1 (A41, 6/12, the user: "the agent is supposed to do the reasoning"):** svm-hpa's system prompt is the
+          situation, the goal and the constraints the code enforces (`variants._SVM_HPA_SITUATION`).
+          - Gone: the capacity table, the per-action rules, the pre-written answers, and the minimum pod count in the
+            facts.
+          - v15 and after-hpa byte-identical.
+          - Label `llm-v16.1`; `full_campaign.sh` now passes the method's label to the reports.
+          - **Campaign `campaign-v16.1-2026-12-06`** (6/12 15:24 → 7/12 07:39).
+            - Stopped by the user at 07:33, so there are 30/32 runs: the 4th normal-load round is missing.
+            - Code: `af63521` + `4-load-testing/archive/campaign-v16.1-2026-12-06.code.patch`.
+            - Reports made by hand with `AGENT_LABEL=llm-v16.1`. Results in A41 «Αποτελέσματα».
+          - Results:
+            - Faults 8/8 vs HPA 0/8: stuck 107 s, cpuhog 135 s (one run 220 s from 4 Gemini 503s).
+            - Normal load: violation 0/0/0 vs HPA 100/20/0 s; cost 128.9 vs 135.6 (−4.9%, p = 0.050, the minimum for
+              n = 3 + 3); 0 wake-ups.
+            - Mixshift: violation 192.5 vs HPA 65 s (p = 0.014); cost 64.3 vs 68.1 (p = 0.029). Only 2/4 runs had no
+              restart.
+          - Three mixshift mechanisms, open proposals awaiting the user:
+            - a restart on a transient without evidence;
+            - the recalibration switches off without hysteresis;
+            - k's mean-vs-tail limit leaves an in-band wake at the 2-pod top with no right action, so the agent
+              restarts (v16 answered it with the canned "No action").
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
@@ -745,7 +782,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (147, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (157, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
 - After changing the backend: `docker build -t aiops-backend:latest 2-target-app/software-backend/ && kind load docker-image aiops-backend:latest --name aiops-cluster && kubectl rollout restart deployment/aiops-backend-deployment`.

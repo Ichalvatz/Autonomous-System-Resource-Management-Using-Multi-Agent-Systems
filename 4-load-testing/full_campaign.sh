@@ -36,6 +36,10 @@ FAULT_RUNS=${FAULT_RUNS:-4}
 MIXSHIFT_RUNS=${MIXSHIFT_RUNS:-0}
 MAX_WAIT_H=${MAX_WAIT_H:-8}
 AGENT_METHOD=${AGENT_METHOD:-llm}
+# The agent's label in the reports (6/12: campaign-v16-2026-12-05's reports came out with the default llm-v15 and no
+# agent runs): run_experiment.sh's default label of this method, unless AGENT_LABEL is set.
+DEFAULT_AGENT_LABEL=$(sed -n "s/^\[ \"\$STRATEGY\" = \"$AGENT_METHOD\" \] \&\& DEFAULT_LABEL=\([^ ]*\).*/\1/p" 4-load-testing/run_experiment.sh)
+export AGENT_LABEL=${AGENT_LABEL:-${DEFAULT_AGENT_LABEL:-llm-v15}}
 LOG=4-load-testing/${TAG}.log
 PY=.venv/bin/python3
 log(){ echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -46,7 +50,7 @@ fi
 caffeinate -dimsu -w $$ &
 
 # Provenance: the exact code, model, data and load this campaign measured.
-log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MIXSHIFT_RUNS=$MIXSHIFT_RUNS MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD"
+log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MIXSHIFT_RUNS=$MIXSHIFT_RUNS MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD AGENT_LABEL=$AGENT_LABEL"
 log "git HEAD $(git rev-parse --short HEAD), uncommitted files: $(git status --porcelain | wc -l | tr -d ' ')"
 log "backend image $(kubectl get pods -l app=aiops-backend -o jsonpath='{.items[0].status.containerStatuses[0].imageID}')"
 shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_detector.py 3-ai-agent/health_model.py \

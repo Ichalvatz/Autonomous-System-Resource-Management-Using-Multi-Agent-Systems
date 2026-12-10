@@ -1,0 +1,9 @@
+[05:20:10] scenario=stuck strategy=hpa: reset to 1 replica(s)
+[05:20:10] env: AIOPS_MEMORY=on AIOPS_ACT_GUARD=on LABEL=hpa
+[05:20:10] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[05:20:23] rollout history reset: 1 ReplicaSet(s) left
+[05:20:25] k6 token pool ready
+[05:22:30] k6 stuck.js started
+[05:26:30] inject stuck -> aiops-backend-deployment-657f569467-mpr8f: {"stuck":true,"since":"2026-12-07T03:26:30.724Z","delayMs":3000}
+[05:38:30] k6 finished (exit 0)
+[05:38:51] done

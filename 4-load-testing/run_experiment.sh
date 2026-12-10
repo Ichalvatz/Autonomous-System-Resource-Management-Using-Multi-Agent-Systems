@@ -14,7 +14,7 @@
 #             3-ai-agent/svm_scaledobject.yaml, reading the detector's /desired); the detector + agent run with
 #             AIOPS_ROLE=svm-hpa (the agent woken only for anomalies with the load inside the band; no scale tool) and
 #             AIOPS_MODEL = the model with even overlaps (data_study/candidates/p025_d0.5, the user's choice) unless set.
-#             Default label llm-v16.
+#             Default label llm-v16.1 (A41, 6/12: the prompt without scripted rules; campaign-v16-2026-12-05 = llm-v16).
 #   (rules, rules-v2, static-1 and static-3 were the phase-1 baselines; removed 2026-10-22: git tag v8.1-campaign.)
 #
 # SCENARIO=baseline (default): normal traffic, 1 -> 2 -> 3 -> 2 -> 1 pods needed; scored by SLO violation,
@@ -41,7 +41,7 @@ SCENARIO=${SCENARIO:-baseline}
 DEFAULT_LABEL=$STRATEGY
 [ "$STRATEGY" = "llm" ] && DEFAULT_LABEL=llm-v15
 [ "$STRATEGY" = "hybrid" ] && DEFAULT_LABEL=llm-v15-afterhpa
-[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v16
+[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v16.1   # v16.1 (A41); campaign-v16-2026-12-05 was llm-v16
 SVM_SCALEDOBJECT=3-ai-agent/svm_scaledobject.yaml
 V16_MODEL=5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
 LABEL=${LABEL:-$DEFAULT_LABEL}

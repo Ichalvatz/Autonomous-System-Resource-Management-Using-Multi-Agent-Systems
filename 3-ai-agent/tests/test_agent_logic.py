@@ -722,6 +722,24 @@ def test_facts_take_the_minimum_pod_count_from_the_health_model_and_the_load_tre
     assert ": 1 (the smallest count" in idle3 and "Current: 3." in idle3
 
 
+def test_svm_hpa_facts_state_the_band_not_the_minimum():
+    """v16.1 (A41): under svm-hpa the agent does not scale and is woken with the load inside the band, so the facts give
+    where the load sits in the current count's band and no minimum pod count (also while the capacity is recalibrated)."""
+    import agent
+    import variants
+    with mock.patch.object(variants, "ROLE", "svm-hpa"), \
+         mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
+         mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods):
+        hog = agent._computed_facts({**metrics(1, 35, p95=1.4, score=-4.0), "load_trend_rps_per_min": 0.0})
+        mix = agent._computed_facts({**metrics(2, 70, p95=0.44, score=-1.7), "cost_factor": 1.59})
+    assert "Minimum pod count" not in hog and "inside it, so the load alone does not explain" in hog
+    assert "Minimum pod count" not in mix and "counts the 70.0 rps as 111.3 rps. The band below is in counted rps." in mix
+    with mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
+         mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods):
+        assert "The bands and the minimum below are in counted rps." in agent._computed_facts(
+            {**metrics(2, 70, p95=0.44, score=-1.7), "cost_factor": 1.59})          # v15's text as it was
+
+
 def test_system_prompt_classifies_by_the_minimum_pod_count_and_states_the_nfrs():
     import agent
     p = agent.SYSTEM_PROMPT

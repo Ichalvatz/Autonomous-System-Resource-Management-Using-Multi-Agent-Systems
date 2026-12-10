@@ -1,0 +1,98 @@
+[2026-12-06 15:24:48] campaign campaign-v16.1-2026-12-06: NORMAL_RUNS=4 FAULT_RUNS=4 MIXSHIFT_RUNS=4 MAX_WAIT_H=8 AGENT_METHOD=svmhpa AGENT_LABEL=llm-v16.1
+[2026-12-06 15:24:48] git HEAD af63521, uncommitted files: 70
+[2026-12-06 15:24:48] backend image sha256:8951b616e46e4bccbdd9643ee0175e45848a56343427d043f6e73efb2ea0659a
+bdca9facad153094a18266cba66d97f1f6b9f903391e61be85b82f2efb2c1a3e  3-ai-agent/agent.py
+de7135f134ef8f561775e0300bab14e44a726ddc903e572fd4966487a68bcf0c  3-ai-agent/agent_tools.py
+4d48fdfded4d8e3209ce441f86e4604c802d3c18a286890c9b2cf267e9340a8d  3-ai-agent/anomaly_detector.py
+2802a9083af8ab34a82910c9027e9395003688f75c740cbc99ba5aa545f0af98  3-ai-agent/health_model.py
+f5acc8dba7374493ac6b263986dc45330add49a8f8c6845193ba1e9479a737f2  3-ai-agent/nfr_metrics.py
+7309e4cde9378939767dcd8e3b7a894c192c2d7aada0a383183195eaea4f06d1  3-ai-agent/variants.py
+2ad07bdcde97f749a26eb92ca41fc26450c474241b8a79594d0313568da95e12  3-ai-agent/svm_scaledobject.yaml
+973fa1ba83c698d99b3b6eb901ca045950e05b53ff0e9523515ed906fb757a83  5-ml-training/health_model.pkl
+286a48153c50c1e2f9cf33d358ebecfbdac2af0be7dc9f089ebafb461ca2cd9c  5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+2d71d29f3034344c09a2aac33db5a2f72538d144413fb23581b32dc9276998ee  5-ml-training/capacity_table.json
+6b0f875e9118d16a670ad15e3f3ab09c4a251ef660758a5f3820e6b92a276c7a  4-load-testing/baselines/hpa.yaml
+c1fd7f61c011501b16b3f7f7816eef232510fe7615ef412c70ef18cb812e146b  2-target-app/backend-deployment.yaml
+c644029b8582829920cb4d4aa43b8970a98255606db0c517ceb51deffad8c720  4-load-testing/k6/lib/mix.js
+f52619f4f39895fee8efce96699b821cf16cb8eafcdc76ff902a691094d207d0  4-load-testing/k6/baseline.js
+ea1de0cb98b28114612b58948fb6d4d6d610a8cf031cbd60cb80a7a159591a0c  4-load-testing/k6/stuck.js
+1c977c294e6dccd89e9a4bc4d6bb0c7d4edd2127154e219b24dc9ef04965dd58  4-load-testing/k6/cpuhog.js
+895966a215ad0ff902ff176fc8ad1c5083a9ff1a68421bc1be508f19cdb4e8b7  4-load-testing/k6/mixshift.js
+6dd388f62b66ed2d3fc5b8908e52e87b6e0633e0f46349e6e5512fe87ffcf927  3-ai-agent/capacity_cost.py
+incident memory emptied (1 incidents from before the campaign)
+[15:25:02] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 15:25:03] start stuck svmhpa (memory off)
+[2026-12-06 15:43:52] end   stuck svmhpa (exit 0)
+[2026-12-06 15:46:52] start stuck hpa
+[2026-12-06 16:05:36] end   stuck hpa (exit 0)
+[16:09:11] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 16:09:11] start cpuhog svmhpa (memory off)
+[2026-12-06 16:28:01] end   cpuhog svmhpa (exit 0)
+[2026-12-06 16:31:01] start cpuhog hpa
+[2026-12-06 16:49:45] end   cpuhog hpa (exit 0)
+[16:53:00] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 16:53:00] start mixshift svmhpa (memory off)
+[2026-12-06 17:27:45] end   mixshift svmhpa (exit 0)
+[2026-12-06 17:30:45] start mixshift hpa
+[2026-12-06 18:05:29] end   mixshift hpa (exit 0)
+[18:08:42] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 18:08:43] start baseline svmhpa (memory on)
+[2026-12-06 18:59:32] end   baseline svmhpa (exit 0)
+[2026-12-06 19:02:32] start baseline hpa
+[2026-12-06 19:53:11] end   baseline hpa (exit 0)
+[19:56:25] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 19:56:25] start stuck svmhpa (memory off)
+[2026-12-06 20:15:14] end   stuck svmhpa (exit 0)
+[2026-12-06 20:18:14] start stuck hpa
+[2026-12-06 20:36:58] end   stuck hpa (exit 0)
+[20:40:13] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 20:40:14] start cpuhog svmhpa (memory off)
+[2026-12-06 20:59:03] end   cpuhog svmhpa (exit 0)
+[2026-12-06 21:02:03] start cpuhog hpa
+[2026-12-06 21:20:48] end   cpuhog hpa (exit 0)
+[21:24:02] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 21:24:02] start mixshift svmhpa (memory off)
+[2026-12-06 21:58:47] end   mixshift svmhpa (exit 0)
+[2026-12-06 22:01:47] start mixshift hpa
+[2026-12-06 22:36:32] end   mixshift hpa (exit 0)
+[22:39:46] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-06 22:39:46] start baseline svmhpa (memory on)
+[2026-12-06 23:30:31] end   baseline svmhpa (exit 0)
+[2026-12-06 23:33:31] start baseline hpa
+[2026-12-07 00:24:11] end   baseline hpa (exit 0)
+[00:27:25] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 00:27:25] start stuck svmhpa (memory off)
+[2026-12-07 00:46:14] end   stuck svmhpa (exit 0)
+[2026-12-07 00:49:14] start stuck hpa
+[2026-12-07 01:07:53] end   stuck hpa (exit 0)
+[01:11:14] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 01:11:14] start cpuhog svmhpa (memory off)
+[2026-12-07 01:29:59] end   cpuhog svmhpa (exit 0)
+[2026-12-07 01:32:59] start cpuhog hpa
+[2026-12-07 01:51:43] end   cpuhog hpa (exit 0)
+[01:54:56] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 01:54:57] start mixshift svmhpa (memory off)
+[2026-12-07 02:29:42] end   mixshift svmhpa (exit 0)
+[2026-12-07 02:32:42] start mixshift hpa
+[2026-12-07 03:07:26] end   mixshift hpa (exit 0)
+[03:10:39] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 03:10:39] start baseline svmhpa (memory on)
+[2026-12-07 04:01:29] end   baseline svmhpa (exit 0)
+[2026-12-07 04:04:29] start baseline hpa
+[2026-12-07 04:55:08] end   baseline hpa (exit 0)
+[04:58:22] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 04:58:22] start stuck svmhpa (memory off)
+[2026-12-07 05:17:07] end   stuck svmhpa (exit 0)
+[2026-12-07 05:20:07] start stuck hpa
+[2026-12-07 05:38:51] end   stuck hpa (exit 0)
+[05:42:06] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 05:42:06] start cpuhog svmhpa (memory off)
+[2026-12-07 06:00:51] end   cpuhog svmhpa (exit 0)
+[2026-12-07 06:03:51] start cpuhog hpa
+[2026-12-07 06:22:35] end   cpuhog hpa (exit 0)
+[06:25:49] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-07 06:25:49] start mixshift svmhpa (memory off)
+[2026-12-07 07:00:38] end   mixshift svmhpa (exit 0)
+[2026-12-07 07:03:39] start mixshift hpa
+[2026-12-07 07:33:03] stopped by the user's request (07:33): no further runs; the running mixshift hpa run finishes; reports run by hand
+[2026-12-07 07:39:01] reports by hand: comparison_nfr.md + timelines, 4-load-testing/campaign-v16.1-2026-12-06.md (AGENT_LABEL=llm-v16.1)

@@ -9,9 +9,10 @@ in campaign-v15-2026-11-26; each variant changes one thing.
   AIOPS_ROLE=svm-hpa         v16 (A39, 2026-11-29): the SVM decides the pod count and the Kubernetes HPA applies it (KEDA
                              reads the detector's /desired, 3-ai-agent/svm_scaledobject.yaml): a confirmed anomaly with the
                              load outside the current count's healthy band is capacity (the detector asks for the model's
-                             minimum), inside it the agent is woken; the agent's prompt as after-hpa, and (A40, 2026-12-03)
-                             the request mix and recalibrate_capacity() for requests that became heavier; the detector
-                             waits for the agent until its action
+                             minimum), inside it the agent is woken; (A40, 2026-12-03) the request mix and
+                             recalibrate_capacity() for requests that became heavier; the detector waits for the agent
+                             until its action. v16.1 (A41, 2026-12-06): the prompt gives the situation, the goal and the
+                             enforced constraints only (no capacity table, no rules per action, no minimum in the facts)
   AIOPS_CAPACITY_STREAK=<n>  svm-hpa only (A39.1, 2026-11-29 13:40, declared before its run): the readings in a row with
                              the load outside the band before a capacity request. Default 1 since A39.3 (the user: "if
                              you think we do it right, go"; A39 had 3). The agent is still woken only after 3 anomalous
@@ -168,30 +169,36 @@ _AFTER_HPA_DECIDE = (
     "the current one, and latency or errors are above the safe level.\n"
     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
     "system refuses a restart until you have used both), then act on the cause.\n")
-_SVM_HPA_DECIDE = (
-    "1. The pod count is not your job here: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model "
-    "asks for. The monitor wakes you only when the load is inside the healthy band of the current pod count and latency "
-    "or errors are still bad, so the pods should be enough for requests like those of the traffic the model learned. "
-    "The monitor waits for your action; after it, the autoscaler keeps following the load.\n"
-    "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
-    "system refuses a restart or a recalibration until you have used both), then act on the cause. "
-    "The requests by endpoint in the incident show whether the requests have changed in kind.\n")
 _AFTER_HPA_CAPACITY = "   - If it turns out to be capacity, scale as in 2A.\n"
 _AFTER_HPA_CAPACITY_NEW = ("   - If it turns out to be capacity after all, take no action: answer \"No action taken: "
                            "capacity, left to the autoscaler\".\n")
-# A40 §3 (2026-12-03): requests that became heavier than the trained traffic are the one capacity case the model cannot
-# see in requests per second; the agent tells it so, the code measures by how much, the autoscaler brings the pods.
-# A40 §12 (2026-12-05): the shift of the mix is evidence on its own, because the CPU per request is a 1-minute rate that
-# shows the change up to a minute later (the agent, woken ~36 s after it, saw 1.1-1.2 times the reference, A40 §8).
-_SVM_HPA_CAPACITY = (
-    "   - If all pods are ready and alike, the logs show no errors and no stuck or runaway job, and the requests have "
-    "become heavier than the traffic the health model learned (the requests by endpoint in the incident have shifted "
-    "towards endpoints with a longer handler time, or every serving pod costs clearly more CPU per request than the "
-    "healthy reference), call recalibrate_capacity(): the monitor then counts the load by its measured cost, and the "
-    "autoscaler brings the pods the heavier load needs. The CPU per request shows a change of the mix up to a minute "
-    "later; if it has not shown yet, the tool waits for it up to 2 minutes, and refuses if it never rises. "
-    "If it is capacity for another reason, take no action: answer \"No action taken: "
-    "capacity, left to the autoscaler\".\n")
+# svm-hpa, v16.1 (A41, 2026-12-06; the user: "I don't like giving explicit instructions, the agent is supposed to do the
+# reasoning"): the agent's situation, its goal and the constraints the code enforces anyway; no classification, no
+# rule per action, no pre-written answers, no capacity table (the agent does not scale; the facts give the band of the
+# current count). What each tool changes and cannot fix is in the tools' docstrings, unchanged. Measured v16 (A39-A40,
+# campaign-v16-2026-12-05) had v15's "How to decide" with svm-hpa's own rules, and its stuck run of 6/12 08:22 answered
+# "No action taken: the deployment change ... needs a human decision" ten times: the run's own reset restart, read
+# through the pre-written rule. Its code: 4-load-testing/archive/campaign-v16-2026-12-05.code.patch (on af63521).
+_SVM_HPA_SITUATION = (
+    "## Your situation\n"
+    "The pod count is not your job: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model asks "
+    "for, and keeps following the load. The monitor wakes you only when the load is inside the healthy band of the "
+    "current pod count and latency or errors are still bad, and it waits for your decision.\n"
+    "\n"
+    "## What you do\n"
+    "Find the cause from the evidence and decide what removes it: one of your actions, or none.\n"
+    "- Look with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step, before you act; "
+    "the system refuses an action until you have.\n"
+    "- Each tool's description says what it changes and what it cannot fix. You have no tool to undo a change to the "
+    "deployment.\n"
+    "- Apply at most one action. The system then follows the health score: it waits while the state improves, and wakes "
+    "you again at once if it gets worse or stops improving. Your recent actions and their verdicts are in the incident.\n"
+    "- Report in a later step than the action: final_answer(\"Root cause: <one sentence, with the evidence>. Action: "
+    "<what you did and why>.\") or final_answer(\"No action taken: <reason>\").\n"
+    "\n")
+_EXAMPLE_SVM_HPA = "Thoughts: I look at the pods first."
+_ARGS_V15 = "- Pass tool arguments by name, e.g. scale_kubernetes_deployment(replicas=3). You need no imports"
+_ARGS_SVM_HPA = "- You need no imports"          # svm-hpa's four tools take no arguments
 
 
 def _replace_once(text, old, new):
@@ -203,18 +210,22 @@ def _replace_once(text, old, new):
 def system_prompt(v15_prompt, table):
     """The system prompt of this process's variant, from v15's (identical for the default)."""
     p = v15_prompt
-    if no_scale_tool():
+    if ROLE == "svm-hpa":       # v16.1 (A41): v15's sections from "What each pod count serves" to "How you work" replaced
+        start, end = p.index("## What each pod count serves\n"), p.index("## How you work\n")
+        p = p[:start] + _SVM_HPA_SITUATION + p[end:]
+        p = _replace_once(p, _EXAMPLE_V15, _EXAMPLE_SVM_HPA)
+        p = _replace_once(p, _ARGS_V15, _ARGS_SVM_HPA)
+        return _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
+                             "If you did not call restart_kubernetes_deployment or recalibrate_capacity")
+    if no_scale_tool():         # after-hpa (A38 4.1), as measured
         decide_start = p.index("1. Classify the incident with the computed facts you are given.\n")
         decide_end = p.index("2B. Something else: ")
         rest = p[decide_end:]
         rest = rest[rest.index("\n") + 1:]          # drop the 2B header line: step 2 above replaces it
-        svm = ROLE == "svm-hpa"
-        p = p[:decide_start] + (_SVM_HPA_DECIDE if svm else _AFTER_HPA_DECIDE) + rest
-        p = _replace_once(p, _AFTER_HPA_CAPACITY, _SVM_HPA_CAPACITY if svm else _AFTER_HPA_CAPACITY_NEW)
-        p = _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
-                          "If you did not call restart_kubernetes_deployment or recalibrate_capacity" if svm else
-                          "If you did not call restart_kubernetes_deployment")
-        return p
+        p = p[:decide_start] + _AFTER_HPA_DECIDE + rest
+        p = _replace_once(p, _AFTER_HPA_CAPACITY, _AFTER_HPA_CAPACITY_NEW)
+        return _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
+                             "If you did not call restart_kubernetes_deployment")
     if PROMPT == "v15":
         return p
     if PROMPT == "free":
@@ -228,7 +239,10 @@ def system_prompt(v15_prompt, table):
 
 
 def facts_show_minimum():
-    """Whether the computed facts state the minimum pod count (4.4: not in no-minimum / no-table / examples)."""
+    """Whether the computed facts state the minimum pod count (4.4: not in no-minimum / no-table / examples; v16.1, A41:
+    not in svm-hpa, where the agent does not scale and is woken only with the load inside the current count's band)."""
+    if ROLE == "svm-hpa":
+        return False
     return no_scale_tool() or PROMPT in ("v15", "free")
 
 
