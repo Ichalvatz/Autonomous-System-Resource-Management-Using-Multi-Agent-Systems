@@ -120,6 +120,15 @@ The comparison is against the native Kubernetes HPA.
           - **Topic 1 done (10/12, A42):** ChromaDB removed from code, infrastructure, harness and cluster (153 tests).
           - **Topic 2 closed (10/12, A43):** the Isolation Forest stays in the notes for the paper (its history, and a check
             on the v16 data: `thesis_notes/figures/if_check_v16.py`); nothing changes in code or deck.
+          - **Topic 3 closed (10/12):** "κομπλέ" with the training data (A37); no change.
+          - **Topic 5 analysed (10/12, before topic 4, the user's request; the proposal awaits the user):** the supervisors
+            want the 0.25 s safe level as a percentage that gives another NFR its own level automatically.
+            - `5-ml-training/data_study/safe_fraction.py` → `.md`, from recorded data only.
+            - 0.25 s = 86.9% of the load where the NFR breaks (76.5–93.2%).
+            - Latency rises steeply near the limit, so a share of the latency does not transfer to another NFR; a share
+              of capacity does.
+            - L1 bounds p to 87.4–92.8%. Request → new pod ready: 40 s median (30–51) in 28 scale-ups.
+            - Proposal: safe = p × capacity, p by a rule declared first, plus 3 capacity runs with fine steps.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
