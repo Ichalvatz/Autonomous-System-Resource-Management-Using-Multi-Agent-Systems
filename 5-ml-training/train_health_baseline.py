@@ -314,12 +314,9 @@ def main():
     counts = sorted(bands_of(health))
     found = {n: intervals(bundle, n) for n in counts}
     bundle["bands"] = {n: [round(iv[0][0], 1), round(iv[-1][1], 1)] for n, iv in found.items() if iv}
-    # Memory: "similar" = closer than the model's own separation of a healthy state from an early overload of the
-    # same pod count (the median distance mid-band -> ABOVE over the counts), instead of v9's fixed 1.5.
     bands = bands_of(health)
-    bundle["memory_similar_max"] = float(np.median([
-        np.linalg.norm(np.diff(hm.transform(params, rows_at([(lo + hi) / 2, ABOVE * hi], n)), axis=0))
-        for n, (lo, hi) in bands.items()]))
+    # (Until 2026-12-10 also bundle["memory_similar_max"], the incident memory's "similar" distance: the median
+    # distance mid-band -> ABOVE over the counts. Removed with the memory, A42; older bundles still carry it, unused.)
     bundle.update(trained_at=datetime.now().isoformat(timespec="seconds"), n_train=len(health))
     joblib.dump(bundle, MODEL_FILE)
 
@@ -353,8 +350,7 @@ def main():
     train_s = hm.scores(bundle, health)
     overlap = {f"{n}-{n + 1}": [bundle["bands"][n + 1][0], bundle["bands"][n][1]] for n in counts[:-1]}
     print(f"\nHealthy training readings below 0: {(train_s < 0).sum()}/{len(health)}; noise_eps {bundle['noise_eps']:.3f}; "
-          f"bands (rps, latency and errors at the safe level): {bundle['bands']}; deadbands {overlap}; memory "
-          f"'similar' within {bundle['memory_similar_max']:.2f}")
+          f"bands (rps, latency and errors at the safe level): {bundle['bands']}; deadbands {overlap}")
     failed = [j["label"] for j in judged if not j["passed"]]
     accept = {"all_probes_pass": not failed, "monotone_in_latency_and_errors": mono_ok,
               f"held_out_wakes_<=_{MAX_HELD_OUT_WAKES}": best["held_out_wakes"] <= MAX_HELD_OUT_WAKES,
@@ -365,7 +361,7 @@ def main():
         "chosen": best, "candidates": results, "acceptance": accept, "noise_eps": bundle["noise_eps"],
         "decision_noise": bundle["decision_noise"], "params": params, "bands": bundle["bands"], "deadbands": overlap,
         "pos_ref": bundle["pos_ref"], "tolerance": tol,
-        "memory_similar_max": bundle["memory_similar_max"], "train_below_zero": int((train_s < 0).sum()),
+        "train_below_zero": int((train_s < 0).sum()),
         "n_train": len(health), "n_train_by_segment": health["segment"].value_counts().to_dict(), "rejected": reasons,
         "monotonicity": {"flips": flips, "worst_rise": worst},
         "probes": [{"no": j["no"], "label": j["label"], "passed": j["passed"],

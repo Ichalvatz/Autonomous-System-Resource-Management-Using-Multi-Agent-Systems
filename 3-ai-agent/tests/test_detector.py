@@ -443,7 +443,7 @@ def test_svm_hpa_a_recalibration_counts_the_load_by_its_cost_and_brings_pods_fir
     assert r.finish.call_count == 1
     run, verdict, detail = r.finish.call_args.args[:3]
     assert verdict == "STABLE" and "the autoscaler changed the pods meanwhile (1->2)" in detail
-    assert r.finish.call_args.kwargs["memory"] is True        # the new pods are the recalibration's purpose
+    assert r.finish.call_args.kwargs == {}
     assert ad.capacity_cost.is_on() is False                   # reset after the run (the fixture)
 
 

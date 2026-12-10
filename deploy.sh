@@ -48,7 +48,6 @@ helm install keda kedacore/keda --version 2.21.1 --namespace keda --create-names
 echo "App Deployment..."
 kubectl apply -f 2-target-app/backend-deployment.yaml
 kubectl apply -f 2-target-app/frontend-deployment.yaml
-kubectl apply -f 1-infrastructure/chromadb.yaml
 
 # 5. Setup ServiceMonitor
 echo "Enabling metrics..."

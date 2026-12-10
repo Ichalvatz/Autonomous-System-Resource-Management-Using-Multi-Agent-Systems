@@ -7,7 +7,7 @@
 #   4. the health model (train_health_baseline.py: gamma by the pre-declared rule of A28 / A31)
 #   5. the noise of a post-change comparison in the new model's units (measure_window_noise.py, from saved readings)
 #   6. the healthy pod reference (lag, throttling, CPU per request) from the collection window (measure_healthy_lag.py)
-#   7. the incident memory emptied (its embeddings live in the model's space)
+#   (7. until 2026-12-10 the incident memory was emptied here: its embeddings lived in the model's space; A42)
 # No LLM call. Detector OFF and no other traffic. Usage (repo root):  ./4-load-testing/v15_prepare.sh
 # The whole body is one { ... } block, so editing this file while it runs cannot break the running copy.
 {
@@ -39,7 +39,6 @@ $PY $ML/measure_window_noise.py > $ML/runs/noise_v15.out 2>&1
 log "window noise measured"
 $PY $ML/measure_healthy_lag.py --window "$START" "$END" > $ML/runs/healthy_lag_v15.out 2>&1
 log "healthy pod reference measured"
-$PY reset_chroma.py >> "$LOG" 2>&1
-log "incident memory emptied; pipeline done"
+log "pipeline done"
 exit
 }

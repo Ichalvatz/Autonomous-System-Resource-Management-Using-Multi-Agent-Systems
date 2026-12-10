@@ -1,9 +1,9 @@
 """
 Unit tests for the deterministic parts of the AIOps runtime (agent v10, phase 2): safety guards, the verification
-by the health score's trajectory, incident memory in the model's space, the scale-down rollback, the re-wake
-signal, the computed facts, the LLM retry wrapper and the observation tools. Kubernetes, Prometheus and
-ChromaDB are mocked: nothing touches the cluster. (The rule baseline, pod restart and rollback tools and their
-tests were removed on 2026-10-22; git tag v8.1-campaign.)
+by the health score's trajectory, the scale-down rollback, the re-wake signal, the computed facts, the LLM retry
+wrapper and the observation tools. Kubernetes and Prometheus are mocked: nothing touches the cluster. (The rule
+baseline, pod restart and rollback tools and their tests were removed on 2026-10-22; git tag v8.1-campaign. The
+incident memory (ChromaDB) and its tests were removed on 2026-12-10, A42; git tag v16.1-campaign.)
 
 Run from the repo root:  .venv/bin/python3 -m pytest 3-ai-agent/tests -q
 """
@@ -25,7 +25,7 @@ PARAMS = {"safe_p95": 0.25, "nfr_p95": 0.35, "safe_errors": 0.001, "nfr_errors":
 # The noise of a comparison after a change, by seconds since it (as measured for the v12 model, window_noise.json).
 WINDOW_NOISE = {"step": {"30": 0.38, "40": 0.22, "50": 0.14, "60": 0.10, "120": 0.13},
                 "span": {"50": 0.47, "60": 0.30, "120": 0.25}}
-BUNDLE = {"params": PARAMS, "noise_eps": 0.15, "memory_similar_max": 0.45, "window_noise": WINDOW_NOISE,
+BUNDLE = {"params": PARAMS, "noise_eps": 0.15, "window_noise": WINDOW_NOISE,
           "bands": {1: [4.0, 87.0], 2: [73.7, 162.4], 3: [123.7, 251.5]}}
 
 
@@ -230,91 +230,6 @@ def test_judge_trajectory(points, expected):
     assert health_model.judge_trajectory(BUNDLE, points).startswith(expected)
 
 
-# ---------------------------------------------------------------- incident memory (the model's space)
-
-class FakeCollection:
-    """The ChromaDB calls the memory uses; distances are squared L2 like ChromaDB's default."""
-    def __init__(self, items=()):
-        self.items = list(items)   # (id, embedding, document, metadata)
-
-    def count(self):
-        return len(self.items)
-
-    def get(self, where, include):
-        return {"ids": [i for i, _, _, m in self.items if m["status"] == where["status"]]}
-
-    def query(self, query_embeddings, n_results, where, include):
-        q = query_embeddings[0]
-        hits = sorted(((sum((a - b) ** 2 for a, b in zip(q, e)), d, m) for _, e, d, m in self.items
-                       if m["status"] == where["status"]), key=lambda h: h[0])[:n_results]
-        return {"distances": [[h[0] for h in hits]], "documents": [[h[1] for h in hits]],
-                "metadatas": [[h[2] for h in hits]]}
-
-    def add(self, ids, embeddings, documents, metadatas):
-        self.items += list(zip(ids, embeddings, documents, metadatas))
-
-
-def _stored(state, action, status="resolved"):
-    return (f"id-{action}", health_model.embedding({"params": PARAMS}, state), f"state for {action}",
-            {"status": status, "actions": action, "recovery_s": 70, "diagnosis": f"why {action}", "time": "t"})
-
-
-STORED = [
-    _stored(metrics(2, 170, p95=0.45), "scale 2->3"),           # overload at 2 pods
-    _stored(metrics(2, 30), "scale 2->1"),                      # waste at 2 pods
-    _stored(metrics(1, 40, p95=3.0, err=0.6), "restart"),       # stuck at 1 pod
-    _stored(metrics(2, 30), "scale 2->1 FAILED", "failed"),     # failures are never returned
-]
-
-
-def memory_for(state, items=STORED):
-    with mock.patch.object(agent_tools, "_get_collection", return_value=FakeCollection(items)), \
-         mock.patch.object(agent_tools, "_health_bundle", return_value=BUNDLE):
-        return agent_tools.query_knowledge_base(state)
-
-
-def test_memory_returns_the_waste_incident_for_a_waste_state():
-    text = memory_for(metrics(2, 32))
-    assert "Action: scale 2->1, verified STABLE in 70 s." in text.split("\n")[2]
-    assert "FAILED" not in text and agent_tools.MEMORY_HIT.match(text)
-
-
-def test_memory_returns_the_overload_incident_for_an_overload_state():
-    text = memory_for(metrics(2, 165, p95=0.5))
-    assert text.splitlines()[0].startswith("1 of the 3 verified past incidents is close to this state")
-    assert "scale 2->3" in text.splitlines()[2] and "scale 2->1" not in text   # the far one is not listed
-
-
-def test_memory_says_no_similar_incident_for_a_different_situation():
-    """A stuck app at 3 pods must not be shown 2-pod capacity incidents as similar (the pod count is far apart)."""
-    text = memory_for(metrics(3, 120, p95=3.0, err=0.3))
-    assert text.startswith("No similar past incident") and "does not carry over" in text
-    assert not agent_tools.MEMORY_HIT.match(text) and "These are hints" not in text
-
-
-def test_memory_without_verified_incidents_and_unreachable():
-    assert memory_for(metrics(1, 40), items=[STORED[3]]).startswith("No verified past incidents yet (1 stored")
-    with mock.patch.object(agent_tools, "_get_collection", return_value=None):
-        assert "unavailable" in agent_tools.query_knowledge_base(metrics(1, 5))
-
-
-def test_save_incident_stores_status_embedding_and_trajectory():
-    collection = FakeCollection()
-    agent_tools.reset_run_outcome()
-    agent_tools.run_outcome.update(detail="STABLE\nHealth score: ...", recovery_s=85, score_after=0.07)
-    state = {**metrics(1, 40, p95=3.0, err=0.5, score=-1.1), "explanation": ["p95 latency 3.00 s is above ..."]}
-    with mock.patch.object(agent_tools, "_get_collection", return_value=collection), \
-         mock.patch.object(agent_tools, "_health_bundle", return_value=BUNDLE):
-        assert agent_tools.save_incident(state, ["restart"], "STABLE", "Root cause: pool leak", "v10").startswith(
-            "Success: incident saved as resolved")
-        agent_tools.save_incident(state, ["scale 1->2"], "UNSTABLE", "", "v10")
-    (_, emb, doc, meta), (_, _, _, meta2) = collection.items
-    assert emb == health_model.embedding({"params": PARAMS}, state)
-    assert meta["status"] == "resolved" and meta["recovery_s"] == 85 and meta["score_before"] == -1.1
-    assert meta["actions"] == "restart" and meta["agent_version"] == "v10" and "p95 latency 3.00 s" in doc
-    assert meta2["status"] == "failed"
-
-
 # ---------------------------------------------------------------- rollback
 
 def test_rollback_only_for_scale_down():
@@ -348,39 +263,35 @@ def _trigger(actions, verdict, detail=None):
     with mock.patch.object(agent.sre_agent, "run", side_effect=fake_run), \
          mock.patch.object(agent, "verify_metrics_stabilization", side_effect=fake_verify), \
          mock.patch.object(agent, "scale_kubernetes_deployment", side_effect=fake_scale), \
-         mock.patch.object(agent, "query_knowledge_base", return_value="none"), \
-         mock.patch.object(agent, "save_incident", return_value="Success: saved") as save, \
          mock.patch.object(agent, "_log_incident", side_effect=logged.append):
         result = agent.trigger_ai_agent(json.dumps(metrics(3, 30, score=-0.2)))
-    return result, logged[0], save
+    return result, logged[0]
 
 
-def test_failed_scale_down_is_rolled_back_logged_saved_as_failed_and_not_rewoken():
+def test_failed_scale_down_is_rolled_back_logged_and_not_rewoken():
     """The rollback goes through the scale tool, which resets run_outcome; the logged verdict must still be the
     agent action's (UNSTABLE). Code already undid it, so no re-wake."""
-    result, row, save = _trigger(["scale 3->1"], "UNSTABLE", "UNSTABLE: worse than before the action")
+    result, row = _trigger(["scale 3->1"], "UNSTABLE", "UNSTABLE: worse than before the action")
     assert result == {"resolved": False, "rewake": False, "verdict": "UNSTABLE: worse than before the action",
                       "changed_at": None,     # the fake verification sets no rollout time
                       "rolled_back": True}    # the detector follows the restored count
     assert row["verification"] == "UNSTABLE" and row["actions"] == "scale 3->1; rollback to 3"
-    assert save.call_args.args[2] == "UNSTABLE"
 
 
 def test_failed_restart_asks_for_a_rewake():
-    result, row, _ = _trigger(["restart"], "UNSTABLE", "UNSTABLE: not improving (...)")
+    result, row = _trigger(["restart"], "UNSTABLE", "UNSTABLE: not improving (...)")
     assert result["rewake"] is True and row["rewake"] is True
 
 
-def test_stable_action_is_resolved_and_saved():
-    result, row, save = _trigger(["restart"], "STABLE")
-    assert result["resolved"] is True and result["rewake"] is False and row["saved_to_memory"] is True
-    save.assert_called_once()
+def test_stable_action_is_resolved():
+    result, row = _trigger(["restart"], "STABLE")
+    assert result["resolved"] is True and result["rewake"] is False and row["verification"] == "STABLE"
+    assert row["memory_hit"] == "" and row["saved_to_memory"] == ""     # the memory's columns, empty since A42
 
 
-def test_no_action_is_not_verified_or_saved():
-    result, row, save = _trigger([], "")
+def test_no_action_is_not_verified():
+    result, row = _trigger([], "")
     assert result["resolved"] is True and row["actions"] == "" and row["verification"] == ""
-    save.assert_not_called()
 
 
 # ---------------------------------------------------------------- LLM retry wrapper
@@ -757,15 +668,15 @@ def test_incident_message_states_the_reading_its_window_and_ends_with_the_task()
          "avg_cpu_per_pod": 0.71}
     with mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
          mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods):
-        full = agent.incident_message({**m, "window": "1m"}, "MEMORY", "RECENT")
-        short = agent.incident_message({**m, "window": "40s"}, "MEMORY", "RECENT")
-        unknown = agent.incident_message({**m, "load_trend_rps_per_min": None}, "MEMORY", "RECENT")
+        full = agent.incident_message({**m, "window": "1m"}, "RECENT")
+        short = agent.incident_message({**m, "window": "40s"}, "RECENT")
+        unknown = agent.incident_message({**m, "load_trend_rps_per_min": None}, "RECENT")
     assert full.startswith("## Incident at 19:12:10") and "at the ingress, over the last minute)" in full
     assert "over the 40 s since the last change to the pods took effect" in short
     assert "169.7 rps on 2 pod(s) (84.8 per pod); trend over the last minute: rising, +21.6 rps per minute." in full
     assert "Pods ready: 2 of 2. CPU: 0.71 cores per pod." in full and "p95 latency: 0.22 s. Errors: 0.0%." in full
     assert "trend over the last minute: unknown" in unknown
-    assert full.index("Computed facts") < full.index("RECENT") < full.index("MEMORY")
+    assert full.index("Computed facts") < full.index("RECENT") and "memory" not in full.lower()
     assert full.splitlines()[-1].startswith("Classify this incident and act on it")
     assert "{" not in full and "Signature" not in full       # no raw JSON, no signature (until v13)
 
@@ -874,9 +785,9 @@ def test_under_svm_hpa_the_incident_shows_the_request_mix_and_v15s_does_not():
     with mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
          mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods), \
          mock.patch.object(agent_tools, "_prom_by_route", side_effect=[MIX_RPS, MIX_P50]):
-        v15 = agent.incident_message(m, "MEMORY", "RECENT")
+        v15 = agent.incident_message(m, "RECENT")
         with mock.patch.object(agent.variants, "ROLE", "svm-hpa"):
-            v16 = agent.incident_message(m, "MEMORY", "RECENT")
+            v16 = agent.incident_message(m, "RECENT")
     assert "Requests by endpoint" not in v15 and "req/s" not in v15
     assert "### Requests by endpoint (last 30 s, against the trained mix)" in v16
     assert v16.index("Computed facts") < v16.index("Requests by endpoint") < v16.index("RECENT")

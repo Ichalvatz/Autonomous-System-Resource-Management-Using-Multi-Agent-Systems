@@ -73,7 +73,7 @@ def test_scale_description_variants():
         assert f"{top}, at most {variants.FREE_SCALE_DELTA} more" in variants.scale_description(d)
 
 
-def test_episode_chain_and_recent_unstable():
+def test_recent_unstable():
     import time
     import agent
     saved = list(agent.RECENT_ACTIONS)
@@ -87,11 +87,9 @@ def test_episode_chain_and_recent_unstable():
              "detail": "UNSTABLE: not improving", "error": "", "answer": "", "metrics": {"replicas": 1.0}},
         ]
         assert agent._recent_unstable(now)
-        chain = agent._episode(now)
-        assert [r["actions"] for r in chain] == [["scale 1->2"]] and chain[0]["metrics"] == {"replicas": 1.0}
         agent.RECENT_ACTIONS.append({"t": now - 10, "woke_at": "x", "actions": ["restart"], "verdict": "STABLE",
                                      "detail": "", "error": "", "answer": "", "metrics": {}})
-        assert not agent._recent_unstable(now) and agent._episode(now) == []
+        assert not agent._recent_unstable(now)
     finally:
         agent.RECENT_ACTIONS[:] = saved
 

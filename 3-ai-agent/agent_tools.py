@@ -3,7 +3,8 @@ Tools of the AIOps agent and the code around them (agent v9, thesis phase 2, 202
 thesis_notes/design_decisions.md A24). v8.1 and earlier: git tag v8.1-campaign, thesis_notes/removed_and_archived.md.
 
 Agent v10 (2026-10-26, design_decisions.md A28): the verification follows the v10 health score reading by reading, and
-the memory's "similar" distance comes from the model. Tools, guards and safety bounds as in v9. Agent v11 (2026-10-27,
+the incident memory's "similar" distance came from the model (the memory was removed on 2026-12-10, A42). Tools,
+guards and safety bounds as in v9. Agent v11 (2026-10-27,
 A30): the same, with the v11 health model (inputs in NFR units, no tuned weights). Agent v12 (2026-11-01, A31): the
 verification judges the trajectory from 10 s after the rollout instead of 60 s. Agent v13 (2026-11-02, A32): the
 verification's rule comes from health_model.judge_trajectory, which the detector also uses to follow a
@@ -36,10 +37,9 @@ CODE AROUND THE LLM (not tools, so the LLM can neither skip nor fake them):
     restart (active only during an agent run)
   - verification of every action by the trajectory of the health model's score (verify_metrics_stabilization),
     called by agent.py after the run: improving -> wait; normal -> STABLE; worse or stuck -> UNSTABLE (re-wake)
-  - incident memory in ChromaDB, in the health model's own space: lookup before the run, save after it
+  - (until 2026-12-10: an incident memory in ChromaDB, lookup before the run, save after it; removed by A42)
 
-Order of this file: configuration, shared helpers, observation tools, action tools, guards, verification,
-incident memory.
+Order of this file: configuration, shared helpers, observation tools, action tools, guards, verification.
 """
 import os
 import re
@@ -48,8 +48,6 @@ import time
 import datetime
 import json
 import requests
-# pyrefly: ignore [missing-import]
-import chromadb
 from smolagents import tool
 from kubernetes import client, config
 
@@ -102,7 +100,7 @@ _last_restart_action_at = 0.0
 # themselves so that success is judged from facts, not from the LLM's wording.
 #   actions:      actions actually applied to the cluster
 #   verification: STABLE / UNSTABLE / UNVERIFIABLE for the latest action, or None
-#   detail:       the verification's reason and score trajectory (for the logs, recent actions and memory)
+#   detail:       the verification's reason and score trajectory (for the logs and the recent actions)
 #   recovery_s:   seconds from the end of the rollout to the STABLE verdict
 #   score_after:  the last score the verification saw
 #   acted_at:     time.monotonic() of the last action (A40, 2026-12-03): svm-hpa's detector waits for the agent until
@@ -953,127 +951,3 @@ def _check_stabilization(pre_action_metrics_json):
             f"{run_outcome.get('rollout') or '?'}), on data since then only: "
             f"{trajectory} by +{points[-1][0]:.0f} s (>= 0 = healthy, below 0 = distance)\n"
             f"First reading: {_describe(first)}\nLast reading:  {_describe(last)}{why}")
-
-
-# ===== Incident memory (code, before and after the LLM) =========================================
-# Not LLM tools: the lookup runs before the agent (its result goes into the prompt) and the save runs after the
-# verification, both from agent.py. ChromaDB (through the chromadb.aiops ingress) is connected lazily and retried
-# on every use: a single attempt at import time once failed silently while ChromaDB was still starting.
-# Phase 2 (2026-10-22): every incident is stored with its embedding = the reading in the health model's own space
-# (health_model.embedding: log load, p95 above the safe level, errors, replica count, weighted as the model sees them),
-# and the lookup is ChromaDB's own nearest-neighbour search in that space, among the STABLE ones. Until then ChromaDB
-# computed text embeddings nobody used and the distance was computed by hand on other scales. Failed runs are
-# stored too (status "failed"), for the record only: the lookup never returns them, and what failed recently is
-# in the prompt's "YOUR RECENT ACTIONS" (agent.py, 15 min). The volume is persistent since 2026-10-22.
-COLLECTION = "incidents_nfr"
-MEMORY_MATCHES = 2
-# "Similar" = closer, in the model's space (Euclidean), than the model's own separation of a healthy state from an
-# early overload of the same pod count (bundle["memory_similar_max"], set in training; A28). A different pod
-# count is health_model.POD_SEPARATION away, so only the same count is similar. (v9: a fixed 1.5.)
-_collection = None
-
-
-def _similar_max():
-    return float(_health_bundle()["memory_similar_max"])
-
-
-def _get_collection():
-    global _collection
-    if _collection is None:
-        try:
-            chroma_client = chromadb.HttpClient(host='chromadb.aiops', port=80)
-            _collection = chroma_client.get_or_create_collection(name=COLLECTION, embedding_function=None)
-        except Exception as e:
-            print(f"⚠️ ChromaDB connection warning: {e}")
-    return _collection
-
-
-def _drop_collection():
-    """Forget the cached handle so the next call reconnects (e.g. ChromaDB restarted)."""
-    global _collection
-    _collection = None
-
-
-def query_knowledge_base(metrics: dict) -> str:
-    """Return the most similar resolved past incidents (nearest in the health model's space) as prompt text."""
-    collection = _get_collection()
-    if collection is None:
-        return "Incident memory unavailable (ChromaDB unreachable)."
-    try:
-        embedding = health_model.embedding(_health_bundle(), metrics)
-        total = collection.count()
-        resolved = len(collection.get(where={"status": "resolved"}, include=[])["ids"]) if total else 0
-        if not resolved:
-            return f"No verified past incidents yet ({total} stored in total)."
-        found = collection.query(query_embeddings=[embedding], n_results=min(MEMORY_MATCHES, resolved),
-                                 where={"status": "resolved"}, include=["documents", "metadatas", "distances"])
-    except Exception as e:
-        _drop_collection()
-        return f"Incident memory unavailable (query failed: {e})."
-
-    # ChromaDB's "l2" distance is the squared Euclidean distance.
-    matches = [(math.sqrt(max(d, 0.0)), doc, meta) for d, doc, meta in
-               zip(found["distances"][0], found["documents"][0], found["metadatas"][0])]
-    return format_memory(matches, resolved, _similar_max())
-
-
-# The memory section of the incident message. v14 (A33): the same content as v9-v13 in the system prompt's calm
-# register. The "no similar incident" case still says plainly that the closest one does not carry over: on 2026-10-01
-# a stuck app was shown far-away scale-down incidents under a neutral header, and the agent reused "scale 3->1".
-MEMORY_HIT = re.compile(r"\d+ of the \d+ verified past incidents (is|are) close to this state")
-
-
-def format_memory(matches, resolved, limit):
-    """matches: (distance, document, metadata) of the nearest resolved incidents, nearest first."""
-    similar = [m for m in matches if m[0] <= limit]
-    if not similar:
-        lines = [f"No similar past incident: the closest verified one (distance {matches[0][0]:.1f}; similar means up "
-                 f"to {limit:.2f}) is a different situation, so its action does not carry over to this one; decide "
-                 "from the current reading. For reference only:"]
-        matches = matches[:1]
-    else:
-        lines = [f"{len(similar)} of the {resolved} verified past incidents {'is' if len(similar) == 1 else 'are'} "
-                 f"close to this state (distance up to {limit:.2f} in the health model's space; 0 = the same state). "
-                 "Most similar first:"]
-        matches = similar
-    for distance, doc, meta in matches:
-        recovery = meta.get("recovery_s")
-        lines.append(f"- {str(meta.get('time', '?')).replace('T', ' ')[:16]} (distance {distance:.1f}): {doc.rstrip('.')}.\n"
-                     f"  Action: {meta.get('actions')}, verified STABLE"
-                     f"{' in ' + str(recovery) + ' s' if recovery not in (None, '') else ''}.\n"
-                     f"  Diagnosis then: {meta.get('diagnosis')}")
-    lines.append("These are hints: check them against the current reading." if similar else "")
-    return "\n".join(lines).rstrip()
-
-
-def save_incident(metrics: dict, actions: list, verdict: str, diagnosis: str, agent_version: str) -> str:
-    """Store one agent run that applied an action: "resolved" if verified STABLE, "failed" otherwise."""
-    collection = _get_collection()
-    if collection is None:
-        return "Error: ChromaDB is unreachable for storage."
-    status = "resolved" if verdict == "STABLE" else "failed"
-    try:
-        embedding = health_model.embedding(_health_bundle(), metrics)
-    except Exception as e:
-        return f"Error: no embedding for this reading: {e}"
-    explanation = metrics.get("explanation") or []
-    document = (f"{_describe(metrics)}; score {metrics.get('score', 0):+.2f}"
-                + (f": {'; '.join(explanation)}" if explanation else ""))
-    metadata = {
-        "status": status, "time": datetime.datetime.now().isoformat(timespec="seconds"), "agent_version": agent_version,
-        "replicas": int(round(metrics["replicas"])), "rps": round(float(metrics["throughput"]), 2),
-        "rps_per_pod": round(float(metrics["rps_per_pod"]), 2), "p95": round(float(metrics["latency_p95"]), 4),
-        "error_rate": round(float(metrics.get("error_rate") or 0.0), 4),
-        "score_before": round(float(metrics.get("score") or 0.0), 4),
-        "score_after": run_outcome["score_after"] if run_outcome["score_after"] is not None else "",
-        "recovery_s": run_outcome["recovery_s"] if run_outcome["recovery_s"] is not None else "",
-        "actions": "; ".join(actions), "verdict": run_outcome["detail"].split("\n", 1)[0][:200] or verdict,
-        "diagnosis": (diagnosis or "")[:500],
-    }
-    incident_id = f"incident_{time.time_ns()}"
-    try:
-        collection.add(ids=[incident_id], embeddings=[embedding], documents=[document], metadatas=[metadata])
-    except Exception as e:
-        _drop_collection()
-        return f"Error: saving to ChromaDB failed: {e}"
-    return f"Success: incident saved as {status} with ID {incident_id}."

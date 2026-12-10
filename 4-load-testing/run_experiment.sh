@@ -27,7 +27,7 @@
 # SCENARIO=mixshift (A40 §7, 2026-12-03): the traffic changes in kind: logins 10% -> 20% at 6:00 and back at 20:00,
 #   at 45 and 90 rps (k6/mixshift.js). Needs pods the health model's rps bands do not see: the CPU HPA by CPU, v16 by
 #   the agent's recalibration. results_nfr_mixshift.csv; the change at 6:00 is fault_at (recovery_s).
-# Env switches passed through to the controller: AIOPS_MEMORY (on|off), AIOPS_ACT_GUARD (on|off), LABEL (result
+# Env switches passed through to the controller: AIOPS_ACT_GUARD (on|off), LABEL (result
 #   label; default llm-v15 for the agent (llm-v14 in campaign-v14-2026-11-08), hpa for the HPA).
 # Output: 4-load-testing/eval_[<scenario>_]<strategy>_<time>/ + one row in the results CSV
 # The whole body is one { ... } block: bash parses it completely before running, so editing
@@ -96,7 +96,7 @@ caffeinate -dimsu -w $$ &
 stop_all_controllers
 START_REPLICAS=1
 log "scenario=$SCENARIO strategy=$STRATEGY: reset to $START_REPLICAS replica(s)"
-log "env: AIOPS_MEMORY=${AIOPS_MEMORY:-on} AIOPS_ACT_GUARD=${AIOPS_ACT_GUARD:-on} LABEL=$LABEL"
+log "env: AIOPS_ACT_GUARD=${AIOPS_ACT_GUARD:-on} LABEL=$LABEL"
 log "env (A37 / A38 variants): AIOPS_MODEL=${AIOPS_MODEL:-v15} AIOPS_RULE_FIRST=${AIOPS_RULE_FIRST:-off} AIOPS_PROMPT=${AIOPS_PROMPT:-v15} AIOPS_ROLE=${AIOPS_ROLE:-agent-first} (hybrid / svmhpa set the role of their detector)"
 # Fresh pods for every run: a pod left stuck or hogged by an earlier run (by a strategy that never restarts)
 # stays that way. Until 2026-10-22 00:55 only fault runs restarted, so the normal-load HPA run of

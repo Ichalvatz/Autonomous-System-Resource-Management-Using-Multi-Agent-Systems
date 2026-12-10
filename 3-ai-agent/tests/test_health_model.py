@@ -1,6 +1,6 @@
 """
-The phase-2 modules shared by the detector, the verification, the memory and the ML scripts: health_model.py (the
-v10 transform in NFR units, the score read as a distance, the minimum healthy pod count, explain, embedding, the
+The phase-2 modules shared by the detector, the verification and the ML scripts: health_model.py (the
+v10 transform in NFR units, the score read as a distance, the minimum healthy pod count, explain, the
 bundle check; design_decisions.md A28; the factorisation the range probes rely on, A31) and nfr_metrics.py (one reading from Prometheus, the NFR values).
 judge_trajectory is tested in test_agent_logic.py with the verification that uses it.
 
@@ -100,8 +100,7 @@ def test_every_support_vector_sits_on_the_load_axis_so_the_decision_factorises(b
             assert hm.decision(bundle, reading(rps=rps, p95=p95, err=err))[0] + rho == pytest.approx(k * math.exp(-g * r2))
 
 
-def test_embedding_and_bundle_check(bundle, tmp_path):
-    assert hm.embedding(bundle, reading()) == [round(float(v), 5) for v in hm.transform(PARAMS, reading())[0]]
+def test_bundle_check(bundle, tmp_path):
     joblib.dump(bundle, tmp_path / "ok.pkl")
     assert hm.load(tmp_path / "ok.pkl", window_noise=False)["params"] == PARAMS
     with pytest.raises(ValueError):                       # the noise after a change is required at run time (A32.1)

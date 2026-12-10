@@ -15,11 +15,8 @@ import agent_tools
 import variants
 from agent_tools import (
     _health_bundle,
-    query_knowledge_base,
-    MEMORY_HIT,
     get_kubernetes_logs,
     scale_kubernetes_deployment,
-    save_incident,
     verify_metrics_stabilization,
     restart_kubernetes_deployment,
     recalibrate_capacity,
@@ -209,7 +206,7 @@ def _capacity_table():
 # The agent: v14 (2026-11-03; design_decisions.md A33): v13 with the prompt rewritten. The stable instructions (role,
 # objectives, what each pod count serves, how to decide, how to work, the tools) are our own system prompt in place of
 # smolagents' generic one; each wake-up sends only the incident (the reading with its window, the computed facts, the
-# recent actions, the memory) and ends with the task. One code format (```python, code_block_tags="markdown"): until v13
+# recent actions) and ends with the task. One code format (```python, code_block_tags="markdown"): until v13
 # smolagents asked for <code> while the prompt asked for ```python, and 15 of 581 phase-2 steps failed on a stray
 # "python" line. The decision procedure is v9's. v13's prompt: 4-load-testing/archive/prompt_v13/.
 # The investigation (2026-11-08; A34): the data and the logs, two observation tools. The deployment's last change is a
@@ -232,13 +229,13 @@ def _capacity_table():
 # v16.1 (A41, 2026-12-06): svm-hpa's prompt without scripted rules (variants.system_prompt); measured v16 =
 # campaign-v16-2026-12-05, its code 4-load-testing/archive/campaign-v16-2026-12-05.code.patch on af63521.
 AGENT_VERSION = "v16.1" if variants.ROLE == "svm-hpa" else "v15"
-_DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up, memory as v15"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
+_DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
 # minimum pod count; capacity -> scale to it; anything else -> both observation tools, then act on the cause), in
 # a calm, direct register with the reason for each rule, as Google's Gemini 3 prompting guide advises. The tools'
 # descriptions come from their docstrings (smolagents renders them in the Jinja block at the end).
-SYSTEM_PROMPT = f"""You are the SRE agent of one Kubernetes deployment, the backend of the web application "myWorld Travel". A health monitor watches the service and wakes you when it leaves its healthy state. Your job is to find what kind of problem it is and act on it with your tools. Code around you checks every action afterwards and keeps a memory of past incidents, so you only decide and act.
+SYSTEM_PROMPT = f"""You are the SRE agent of one Kubernetes deployment, the backend of the web application "myWorld Travel". A health monitor watches the service and wakes you when it leaves its healthy state. Your job is to find what kind of problem it is and act on it with your tools. Code around you checks every action afterwards, so you only decide and act.
 
 ## Service objectives (the non-functional requirements)
 - Latency: p95 below {nfr_metrics.NFR_P95:g} s, measured at the ingress, as users see it.
@@ -293,8 +290,8 @@ PROMPT_TEMPLATES = yaml.safe_load(
 SYSTEM_PROMPT = variants.system_prompt(SYSTEM_PROMPT, _capacity_table())
 PROMPT_TEMPLATES["system_prompt"] = SYSTEM_PROMPT
 
-# The LLM decides and acts; code does everything around it (memory lookup before
-# the run, verification and memory save after it). add_base_tools=False: the
+# The LLM decides and acts; code does everything around it (the verification after
+# the run, the incident log). add_base_tools=False: the
 # default extras (web search, page visits, ...) have no place in an SRE agent.
 # The guards (agent_tools) are wired through smolagents' hooks: a step callback counts the LLM's
 # steps, and the final-answer checks refuse a guessed answer or a claimed action no tool executed.
@@ -345,7 +342,9 @@ INCIDENT_LOG_FIELDS = [
     "ready_replicas", "avg_cpu_per_pod", "score", "explanation", "memory_hit", "actions", "verification",
     "verification_detail", "recovery_s", "score_after", "rewake", "saved_to_memory", "agent_error", "llm_calls",
     "llm_retries", "llm_fallback_calls", "llm_fenced", "agent_seconds", "total_seconds", "final_answer",
-]  # llm_fenced (v14, A33): replies that were bare code and got their fence (agent._fence_bare_code); empty before v14
+]  # llm_fenced (v14, A33): replies that were bare code and got their fence (agent._fence_bare_code); empty before v14.
+# memory_hit, saved_to_memory: the incident memory's (ChromaDB), kept for the rows until 2026-12-10; empty since it was
+# removed (A42).
 
 
 def _rollback_failed_scale_down(actions):
@@ -386,7 +385,8 @@ def generate_deterministic_signature(metrics_json):
 # Short-term memory of this detector process (YOUR RECENT ACTIONS in the prompt): what the agent did in the last
 # minutes and how verification judged it. On 2026-10-01 the agent repeated the same failed 3->1 three times in six
 # minutes: each wake-up had no trace of the previous failure. Kept in-process on purpose: it expires by itself
-# and cannot teach a stale lesson to a later, different incident (ChromaDB keeps failures only for the record).
+# and cannot teach a stale lesson to a later, different incident. Since 2026-12-10 (A42) it is the agent's only memory:
+# the incident memory in ChromaDB was removed.
 RECENT_ACTIONS = []
 RECENT_WINDOW_SECONDS = 15 * 60
 
@@ -401,18 +401,6 @@ def _recent_unstable(now=None):
     now = now or time.time()
     acted = [r for r in RECENT_ACTIONS if now - r["t"] <= RECENT_WINDOW_SECONDS and r["actions"]]
     return bool(acted) and str(acted[-1]["verdict"]).startswith("UNSTABLE")
-
-
-def _episode(now=None):
-    """A38 5: the runs of the last 15 minutes that end in this one: the UNSTABLE actions right before it (newest last).
-    Their first one's state is where the episode started."""
-    now = now or time.time()
-    chain = []
-    for r in reversed([r for r in RECENT_ACTIONS if now - r["t"] <= RECENT_WINDOW_SECONDS and r["actions"]]):
-        if not str(r["verdict"]).startswith("UNSTABLE"):
-            break
-        chain.insert(0, r)
-    return chain
 
 
 def _recent_actions_text(now=None):
@@ -538,7 +526,7 @@ def _computed_facts(metrics):
     return "\n".join(lines)
 
 
-def incident_message(metrics, memory, recent):
+def incident_message(metrics, recent):
     """The task of one wake-up (v14, A33): the incident only, since the instructions are in the system prompt. Context
     first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide).
     svm-hpa (A40 §12, 2026-12-05): the request mix of the last 30 s follows the facts, so the agent always sees whether
@@ -558,9 +546,6 @@ def incident_message(metrics, memory, recent):
         "### Your recent actions (last 15 minutes, with the verification's verdict)",
         recent,
         "",
-        "### Incident memory (similar verified past incidents)",
-        memory,
-        "",
         "Classify this incident and act on it as your instructions say: one tool per step, decide only after you have "
         "read an observation, and at most one remediation action.",
     ])
@@ -568,7 +553,7 @@ def incident_message(metrics, memory, recent):
 
 def start_agent_run(metrics_json):
     """
-    The first half of an agent run (A39.3, 2026-11-29): the memory lookup, the prompt, the LLM and its tools; no
+    The first half of an agent run (A39.3, 2026-11-29): the prompt, the LLM and its tools; no
     verification. Returns the run's record for finish_agent_run. svm-hpa calls it in a thread
     (anomaly_detector.AgentRunner) and the detector judges the action itself, so the pod count never waits for the agent;
     trigger_ai_agent (agent-first, after-hpa) calls it and then verifies, as since v10.
@@ -577,15 +562,12 @@ def start_agent_run(metrics_json):
     woke_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     strict_signature = generate_deterministic_signature(metrics_json)
     metrics = json.loads(metrics_json)
-    # AIOPS_MEMORY=off: ablation for the RAG research question (no lookup, nothing saved).
-    memory_on = os.getenv("AIOPS_MEMORY", "on").lower() != "off"
-    memory = query_knowledge_base(metrics) if memory_on else "Incident memory disabled for this run."
-    prompt = incident_message(metrics, memory, _recent_actions_text())
+    prompt = incident_message(metrics, _recent_actions_text())
 
     print(f"\n🤖 [AIOps Agent] Agent woke up ({AGENT_VERSION})! Assigned Signature: {strict_signature}")
     if variants.describe() != _DEFAULT_VARIANT:
         print(f"🧪 [{variants.describe()}]")
-    print(f"🧠 [Memory] {memory}\n")
+    print()
 
     reset_run_outcome()
     model.reset_stats()
@@ -616,7 +598,7 @@ def start_agent_run(metrics_json):
     guard_stop()
     # Success is judged from what the tools recorded, not from the LLM's text.
     return {"started": started, "woke_at": woke_at, "signature": strict_signature, "metrics": metrics,
-            "metrics_json": metrics_json, "memory_on": memory_on, "memory": memory, "response": response,
+            "metrics_json": metrics_json, "response": response,
             "agent_error": agent_error, "agent_seconds": time.monotonic() - started,
             "actions": list(run_outcome["actions"]), "acted_at": run_outcome.get("acted_at"),
             "llm": dict(model.stats)}
@@ -628,25 +610,7 @@ def run_actions():
     return list(run_outcome["actions"]), run_outcome.get("acted_at")
 
 
-def _save_memory(run, verdict):
-    """The incident memory after a run that acted (and the A38 5 episode). save_incident reads the verification's
-    detail, recovery and last score from run_outcome, which the verification or finish_agent_run has set."""
-    actions, resolved = run["actions"], verdict == "STABLE"
-    diagnosis = run["response"] or f"(no LLM summary: {run['agent_error'][:150]})"
-    saved = (save_incident(run["metrics"], actions, verdict, diagnosis, AGENT_VERSION)
-             if run["memory_on"] else "Not saved: memory disabled (AIOPS_MEMORY=off).")
-    print(f"💾 [Memory] {saved}")
-    chain = _episode() if variants.MEMORY_EPISODE and resolved else []
-    if chain and chain[0].get("metrics"):
-        # A38 5: the episode under the state of its first wake-up, with every action and verdict, so the next
-        # time that state comes the memory shows what the first action led to and what resolved it
-        steps = [f"{'; '.join(r['actions'])} (verification: {(r.get('detail') or r['verdict']).split(chr(10), 1)[0]})"
-                 for r in chain] + [f"{'; '.join(actions)} (verification: STABLE)"]
-        print(f"💾 [Memory, episode] {save_incident(chain[0]['metrics'], [' then '.join(steps)], 'STABLE', diagnosis, AGENT_VERSION + '-episode')}")
-    return saved
-
-
-def _record_run(run, actions, verdict, detail, saved, rewake):
+def _record_run(run, actions, verdict, detail, rewake):
     """The run in "Your recent actions" (the next prompt) and its incident_log.csv row."""
     metrics, llm = run["metrics"], run["llm"]
     _remember_run(run["woke_at"], actions, verdict, detail, run["agent_error"], run["response"], metrics)
@@ -657,14 +621,14 @@ def _record_run(run, actions, verdict, detail, saved, rewake):
         **{k: metrics.get(k) for k in ["throughput", "rps_per_pod", "latency_p95", "error_rate", "replicas",
                                        "ready_replicas", "avg_cpu_per_pod", "score"]},
         "explanation": "; ".join(metrics.get("explanation") or []),
-        "memory_hit": bool(MEMORY_HIT.match(run["memory"])),
+        "memory_hit": "",
         "actions": "; ".join(actions),
         "verification": verdict,
         "verification_detail": detail.split("\n", 1)[0][:200],
         "recovery_s": run_outcome["recovery_s"] if actions else "",
         "score_after": run_outcome["score_after"] if actions else "",
         "rewake": rewake,
-        "saved_to_memory": saved.startswith("Success"),
+        "saved_to_memory": "",
         "agent_error": run["agent_error"][:300],
         "llm_calls": llm["calls"],
         "llm_retries": llm["retries"],
@@ -676,24 +640,17 @@ def _record_run(run, actions, verdict, detail, saved, rewake):
     })
 
 
-def finish_agent_run(run, verdict="", detail="", recovery_s=None, score_after=None, rewake=False, memory=True):
+def finish_agent_run(run, verdict="", detail="", recovery_s=None, score_after=None, rewake=False):
     """
     The second half of a svm-hpa run (A39.3): the detector has judged the action with judge_trajectory, as it judges
-    every change of the HPA (verdict STABLE / UNSTABLE, detail its line), or there was no action (verdict ""). Saves the
-    memory, the recent actions and the incident_log row, as trigger_ai_agent does after its own verification.
-    memory=False (A40 §2): a restart judged while the HPA changed the pod count is not a clean "the action solved it",
-    so it is not saved to the incident memory.
+    every change of the HPA (verdict STABLE / UNSTABLE, detail its line), or there was no action (verdict ""). Records
+    the run in the recent actions and the incident_log row, as trigger_ai_agent does after its own verification.
     """
     run_outcome.update(verification=verdict or None, detail=detail, recovery_s=recovery_s, score_after=score_after)
-    saved = ""
-    if run["actions"] and not memory:
-        saved = "Not saved: the pod count changed while the action was judged."
-        print(f"💾 [Memory] {saved}")
-    elif run["actions"]:
-        saved = _save_memory(run, verdict)
+    if run["actions"]:
         state = "verified STABLE" if verdict == "STABLE" else f"not confirmed ({detail or verdict})"
         print(f"\n [AIOps Agent] Actions {run['actions']} {state} (judged by the detector).")
-    _record_run(run, list(run["actions"]), verdict, detail, saved, rewake)
+    _record_run(run, list(run["actions"]), verdict, detail, rewake)
 
 
 def trigger_ai_agent(metrics_json):
@@ -708,7 +665,7 @@ def trigger_ai_agent(metrics_json):
     """
     run = start_agent_run(metrics_json)
     actions = list(run["actions"])
-    verdict, detail, saved, rewake, changed_at, rolled_back = "", "", "", False, None, False
+    verdict, detail, rewake, changed_at, rolled_back = "", "", False, None, False
     if not actions:
         resolved = not run["agent_error"]
         print(f"\n [AIOps Agent] No action applied to the cluster.\nAgent Final Output: {run['response']}")
@@ -720,7 +677,6 @@ def trigger_ai_agent(metrics_json):
         changed_at = run_outcome.get("changed_at")
         recovery_s, score_after = run_outcome["recovery_s"], run_outcome["score_after"]
         resolved = verdict == "STABLE"
-        saved = _save_memory(run, verdict)
         if resolved:
             print(f"\n [AIOps Agent] Actions {actions} verified STABLE.\nSummary: {run['response']}")
         else:
@@ -732,6 +688,6 @@ def trigger_ai_agent(metrics_json):
                 rolled_back = not rollback.endswith("FAILED")   # a failed one leaves the new count: seen as a change
             rewake = verdict == "UNSTABLE" and not rollback
         run_outcome.update(recovery_s=recovery_s, score_after=score_after)
-    _record_run(run, actions, verdict, detail, saved, rewake)
+    _record_run(run, actions, verdict, detail, rewake)
     return {"resolved": resolved, "rewake": rewake, "verdict": detail.split("\n", 1)[0] if detail else verdict,
             "changed_at": changed_at, "rolled_back": rolled_back}

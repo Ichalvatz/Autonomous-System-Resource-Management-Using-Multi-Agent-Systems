@@ -317,3 +317,23 @@ LLM) → `prompt_eval_cases.json`, `prompt_eval_results.jsonl`, `prompt_eval.md`
 | Α39.2(α): η επαλήθευση του agent τελείωνε όταν το φορτίο έβγαινε από τη ζώνη | `agent_tools._check_stabilization` | Δεν χρειάζεται: το svm-hpa δεν καλεί την επαλήθευση του agent, και ο detector δεν κρίνει όσο το φορτίο είναι έξω από τη ζώνη. Το παλιό: commit `593c2eb`. |
 | Α39.2(β) και το κλαδί «χωρητικότητα μετά από streak» | `anomaly_detector.run_monitor` | Η ερώτηση της χωρητικότητας σε κάθε μέτρηση, πρώτη (Α39.3). |
 | `AIOPS_CAPACITY_STREAK` default 3 | `3-ai-agent/variants.py` | Default 1 (Α39.1). |
+
+## 16. Η μνήμη περιστατικών, ChromaDB (2026-12-10, Α42)
+
+Η απόφαση των επιβλεπόντων (7/12) και η ιστορία της μνήμης από τη φάση 1: `design_decisions.md` Α42. Ο κώδικας όπως
+μετρήθηκε: tags `v16.1-campaign` (6d4f078) και `v16-campaign` (06db424), π.χ. `git show v16.1-campaign:reset_chroma.py`.
+Η ChromaDB ήταν άδεια τη στιγμή της αφαίρεσης, οπότε δεν κρατήθηκε αντίγραφο. Τα παλιά αντίγραφα μένουν στο
+`4-load-testing/archive/memory_snapshots/`.
+
+| Τι έφυγε | Από πού | Τι μένει / γιατί |
+|---|---|---|
+| `query_knowledge_base`, `format_memory`, `MEMORY_HIT`, `save_incident`, `_get_collection`, `_drop_collection`, `_similar_max`, `COLLECTION`, `MEMORY_MATCHES`, `import chromadb` | `3-ai-agent/agent_tools.py` | Τίποτα: η αναζήτηση και η αποθήκευση γίνονταν από κώδικα, όχι από το LLM (Α1). |
+| Η αναζήτηση πριν από το run, `_save_memory`, `_episode`, η ενότητα «Incident memory» του `incident_message`, η παράμετρος `memory` του `finish_agent_run`, η φράση «and keeps a memory of past incidents» του system prompt | `3-ai-agent/agent.py` | Το «Your recent actions» (15 λεπτά, στη διεργασία, Α15) είναι η μόνη μνήμη. Οι στήλες `memory_hit` και `saved_to_memory` του `incident_log.csv` μένουν για τις παλιές γραμμές και γράφονται κενές. |
+| Η σημαία `memory` της Α40 §2 (ένα restart που κρίθηκε ενώ άλλαζαν τα pods δεν σωζόταν) | `3-ai-agent/anomaly_detector.py` | Η γραμμή «the autoscaler changed the pods meanwhile» μένει στο detail της ετυμηγορίας. |
+| `AIOPS_MEMORY=episode` (`MEMORY_EPISODE`) | `3-ai-agent/variants.py` | Η μελέτη της Α38 §5 έγινε (27/11). |
+| `health_model.embedding` | `3-ai-agent/health_model.py` | Το χρησιμοποιούσε μόνο η μνήμη. |
+| `memory_similar_max` | `5-ml-training/train_health_baseline.py`, `5-ml-training/data_study/study.py` | Τα bundles που έχουν ήδη εκπαιδευτεί το έχουν ακόμα, αχρησιμοποίητο. |
+| `reset_chroma.py`, `3-ai-agent/memory_snapshot.py` | ρίζα, `3-ai-agent/` | Στο git. |
+| `1-infrastructure/chromadb.yaml` (Deployment, Service, PVC 1 Gi), το host `chromadb.aiops`, η γραμμή του `deploy.sh`, το `chromadb==1.5.8` | `1-infrastructure/`, `deploy.sh`, `requirements.txt` | Σβήστηκαν και από το cluster στις 10/12 (το ingress ξαναεφαρμόστηκε). |
+| Το άδειασμα της μνήμης στην αρχή της καμπάνιας, `AIOPS_MEMORY` on / off ανά σενάριο, η γραμμή του env, το βήμα 7 του `v15_prepare.sh` | `4-load-testing/full_campaign.sh`, `run_experiment.sh`, `v15_prepare.sh` | Ένα πρωτόκολλο χωρίς τη μεταβλητή της μνήμης. |
+| Τα 5 tests της μνήμης και το mock της στα tests του trigger | `3-ai-agent/tests/` | 158 → 153 tests. |

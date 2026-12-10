@@ -3,8 +3,8 @@
 Thesis project: **autonomous resource management of a Kubernetes workload with an LLM agent (AIOps)**, built around the
 service's **non-functional requirements (NFRs)**. A monitor scores the NFR metrics, measured at the ingress, with one
 One-Class SVM. When the SVM flags an anomaly, it wakes an LLM "SRE agent" (smolagents `CodeAgent` + Gemini via LiteLLM).
-The agent reads code-computed facts, a measured capacity table and similar past incidents from ChromaDB, investigates
-with observation tools, and then scales or restarts the backend. Code verifies every action by following the SVM score.
+The agent reads code-computed facts, a measured capacity table and its own recent actions (the incident memory in
+ChromaDB was removed on 2026-12-10, A42), investigates with observation tools, and then scales or restarts the backend. Code verifies every action by following the SVM score.
 The comparison is against the native Kubernetes HPA.
 
 **Two phases.**
@@ -50,7 +50,7 @@ The comparison is against the native Kubernetes HPA.
           request came 10 s after the verification's first reading, and the time from the fault to healthy was 116 s.
       - `agent.AGENT_VERSION` is "v16" under svm-hpa.
       - **A39.3 (29/11 evening, the user's idea; replaces A39.2): the SVM never stops; the agent runs in parallel.**
-        - In svm-hpa the agent runs in a thread (`anomaly_detector.AgentRunner` → `agent.start_agent_run`: memory, LLM,
+        - In svm-hpa the agent runs in a thread (`anomaly_detector.AgentRunner` → `agent.start_agent_run`: prompt, LLM,
           tools, no verification).
         - The capacity question is asked at every reading, first, even while the agent works or while post-change data
           is awaited. `AIOPS_CAPACITY_STREAK` is now 1 by default (A39.1).
@@ -111,6 +111,13 @@ The comparison is against the native Kubernetes HPA.
             - the recalibration switches off without hysteresis;
             - k's mean-vs-tail limit leaves an in-band wake at the 2-pod top with no right action, so the agent
               restarts (v16 answered it with the canned "No action").
+          - **Committed and pushed 10/12** (the user's request; branch `nfr-v16` on origin for the first time):
+            `06db424` = v16 as measured (tag `v16-campaign`), `6d4f078` = v16.1 as measured with both campaigns' data
+            (tag `v16.1-campaign`).
+        - **The supervisors' meeting of 7/12** ("went very well"): the user's notes, cleaned up, in
+          `thesis_notes/meeting_2026-12-07.md`. They are analysed one topic at a time, from the easiest to the most
+          complex; the order and the status are in `thesis_notes/after_meeting_2026-12-07.md`.
+          - **Topic 1 done (10/12, A42):** ChromaDB removed from code, infrastructure, harness and cluster (153 tests).
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
@@ -253,17 +260,17 @@ The comparison is against the native Kubernetes HPA.
 
 | Folder | What it is |
 |---|---|
-| `1-infrastructure/` | kind cluster config (ports 80/443), kube-prometheus-stack values, ServiceMonitors (backend `/metrics`; `ingress-metrics.yaml` for ingress-nginx :10254), ingresses, ChromaDB (pinned digest, PVC at `/data`) |
+| `1-infrastructure/` | kind cluster config (ports 80/443), kube-prometheus-stack values, ServiceMonitors (backend `/metrics`; `ingress-metrics.yaml` for ingress-nginx :10254), ingresses (ChromaDB until 2026-12-10, A42) |
 | `2-target-app/` | The **system under management**: "myWorld Travel" (from a Software Engineering II course project). `software-backend/`: Node 18 / Express, in-memory DB, bcryptjs login, prom-client metrics, `/health` (shallow), `/ready`, `POST /chaos/stuck`, `POST /chaos/cpuhog` (declared before the request log and the metrics, so an injection leaves no trace; A34; since 2026-11-18 the job's log line no longer says "event loop blocked 600ms per iteration"). `software-frontend/`: React + Vite behind nginx. The k8s manifests sit at this folder's top level (`backend-deployment.yaml`: 750m CPU since v15 (1 core until v14), memory request 512Mi / limit 1Gi, readiness and liveness probes, `SEED_DATASET=load`). |
-| `3-ai-agent/` | The runtime: `anomaly_detector.py` (main loop) → `agent.py` (facts, prompt, CodeAgent, LLM retries) → `agent_tools.py` (4 tools, guards, verification, memory). Shared modules: `nfr_metrics.py` (every PromQL query), `health_model.py` (the SVM transform, score, explanation, embedding, trajectory judgement). `memory_snapshot.py` saves / restores the memory. |
+| `3-ai-agent/` | The runtime: `anomaly_detector.py` (main loop) → `agent.py` (facts, prompt, CodeAgent, LLM retries) → `agent_tools.py` (4 tools, guards, verification, memory). Shared modules: `nfr_metrics.py` (every PromQL query), `health_model.py` (the SVM transform, score, explanation, embedding, trajectory judgement). (`memory_snapshot.py` and the incident memory: removed 2026-12-10, A42.) |
 | `4-load-testing/` | k6 scenarios in `k6/` (generated, frozen); `manual/` (2026-11-20): the same scenarios for hand tests, one command each (`cd 4-load-testing/manual && k6 run baseline.js / demo.js / stuck.js / cpuhog.js`; stuck and cpuhog send the fault themselves at 4 min, `-e FAULT_AT=`; baseline / demo take `-e FAULT=`); the experiment harness, campaign scripts and reports (see "Evaluation harness") |
 | `5-ml-training/` | Capacity discovery, healthy data, training (see "ML pipeline"); artifacts; `phase1/` (archived phase-1 pipeline and data) |
 | `thesis_notes/` | `README.md` (start here), `system_overview.md` (the whole picture: before / after / now), design decisions (A1–A31), worklogs, results summary, study guide, defense Q&A, manual testing guide, figures; superseded versions in `history/` |
-| root | `deploy.sh` (full cluster bootstrap), `reset_chroma.py` (empty the `incidents_nfr` collection) |
+| root | `deploy.sh` (full cluster bootstrap) |
 
 ## Hostnames (ingress, need `/etc/hosts` → 127.0.0.1)
-`mwtback.aiops` (backend :3001), `myworldtravel.aiops` (frontend), `chromadb.aiops` (ChromaDB :8000), `prometheus.aiops`,
-`grafana.aiops`. All Python code talks to Prometheus and ChromaDB through these hostnames. Nothing uses port-forwards.
+`mwtback.aiops` (backend :3001), `myworldtravel.aiops` (frontend), `prometheus.aiops`, `grafana.aiops`
+(`chromadb.aiops` until 2026-12-10). All Python code talks to Prometheus through these hostnames. Nothing uses port-forwards.
 
 ## NFRs and the metric contract
 - **NFRs:** p95 latency < 0.35 s and errors (5xx) < 1%, as users see them, i.e. at **ingress-nginx**. Cost NFR: at most
@@ -299,8 +306,8 @@ The comparison is against the native Kubernetes HPA.
 
 ## ML pipeline (`5-ml-training/`)
 Run the steps in order, with the detector **off** and no other traffic. Each script drives k6 itself through
-`k6_driver.py` (`make_token_pool`, `run_k6`, `scale`, `restart_and_wait`). Keep Docker's CPU allocation fixed, and run
-`reset_chroma.py` after retraining: memory embeddings live in the model's space.
+`k6_driver.py` (`make_token_pool`, `run_k6`, `scale`, `restart_and_wait`). Keep Docker's CPU allocation fixed. (Until 2026-12-10 the
+incident memory had to be emptied after retraining; A42.)
 1. **`capacity_discovery.py`** (~75 min): for 1–4 pods, fresh pods, then the mix at fixed rates in 90 s steps.
    - safe = the highest rate with p95 ≤ 0.25 s and errors ≤ 0.1% (headroom below 0.35 s for the time a scale-up takes);
    - a breaking reading counts only if a second step at the same rate also breaks.
@@ -454,16 +461,13 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
   - A failed scale-down is undone by code (`agent._rollback_failed_scale_down`: restores the pod count, not a version).
     Any other UNSTABLE asks for a re-wake.
   - Success is decided by `agent_tools.run_outcome`, never by parsing the LLM's text.
-- **Memory** (ChromaDB collection `incidents_nfr`, `embedding_function=None`):
-  - the embedding is the model's transformed feature vector (`health_model.embedding`);
-  - every outcome is saved: `status` resolved or failed, with metrics, score before / after, actions, verdict,
-    diagnosis and recovery time;
-  - retrieval (`query_knowledge_base`) returns the top-2 **resolved** incidents closer than the model's
-    `memory_similar_max` (its separation of a healthy state from an early overload); otherwise the prompt says there is
-    no similar incident;
-  - `AIOPS_MEMORY=off` disables lookup and save;
-  - ChromaDB is connected lazily and retried. The volume is at `/data`, so memory survives restarts (in phase 1 it was
-    lost on every ChromaDB restart).
+- **Memory: removed on 2026-12-10** (A42, the supervisors on 7/12: "no future, take it out, not even in the paper").
+  - Until then: ChromaDB collection `incidents_nfr`; the embedding was the model's feature vector; lookup of the top-2
+    resolved incidents before the run, save after it; on for normal load, off for faults.
+  - In v16 / v16.1 it found nothing in 72 wake-ups. The history from phase 1 (RAG, research question 2) is in A42, and the
+    list of what went is in `removed_and_archived.md` §16.
+  - The agent's only memory now is "Your recent actions" (`agent.RECENT_ACTIONS`, 15 min, in-process, A15).
+  - The measured code with the memory: tags `v16-campaign`, `v16.1-campaign` and older.
 - **LLM:** primary `gemini/gemini-3.1-flash-lite`; fallback `gemini/gemini-2.5-flash` (`AIOPS_FALLBACK_MODEL=<model>|off`).
   - `RetryingLiteLLMModel` retries transient errors and empty responses after 5 / 15 / 30 s, then tries the fallback;
     it is the only retry policy (smolagents' own uncounted 60 s / 120 s retry of 429s is off, `retry=False`), and the log
@@ -473,7 +477,7 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
     on 3–4/11.
   - **The key is on Gemini's free tier:** the fallback has 20 requests per day (quota resets at 10:00 Greek time), so it
     helps only for a few calls a day.
-- **`3-ai-agent/incident_log.csv`:** one row per agent run (reading, score, memory hit, actions, verdict, recovery,
+- **`3-ai-agent/incident_log.csv`:** one row per agent run (reading, score, memory hit (empty since A42), actions, verdict, recovery,
   re-wake, LLM calls / retries / fallback / fenced replies (v14), seconds, final answer). It is the source of the per-incident numbers. A run cut
   by SIGTERM leaves no row; `campaign_report.py` finds such wake-ups in the run's `controller.log`.
 
@@ -548,7 +552,7 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
   - writes `eval_[<scenario>_]<strategy>_<time>/`: controller.log, k6.log, `k6_summary.json`, `series.json`,
     `events.txt`, `pods_at_end.txt`, `power.log` (AC or battery every 30 s), window and score;
   - appends one row to `results_nfr.csv` / `results_nfr_stuck.csv` / `results_nfr_cpuhog.csv`;
-  - env: `AIOPS_MEMORY`, `AIOPS_ACT_GUARD`, `LABEL` (default `llm-v14` / `hpa`; `*-INVALID` rows are excluded).
+  - env: `AIOPS_ACT_GUARD`, `LABEL` (`AIOPS_MEMORY` until A42) (default `llm-v14` / `hpa`; `*-INVALID` rows are excluded).
     `compare_results.py` / `campaign_report.py` take `AGENT_LABEL` (default `llm-v14`; `llm-v12` for campaign-2026-11-01, `llm-v11` for campaign-2026-10-28,
     `llm-v10` for campaign-2026-10-26, `llm-v9` for campaign-2026-10-23).
   - Never run two strategies at once (`queue.sh` runs them back to back).
@@ -560,7 +564,7 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
   - for agent runs, the incidents from `incident_log.csv`.
 - **`full_campaign.sh [TAG]`:** the comparison in one go.
   - `NORMAL_RUNS` × baseline and `FAULT_RUNS` × each fault per method, agent and HPA alternating.
-  - Memory is emptied at the start; it is on for normal load, off for faults.
+  - (Until A42, 2026-12-10: memory emptied at the start, on for normal load, off for faults.)
   - Every run waits for AC power; an agent run waits until `llm_ready.py` gets 3/3 answers from the primary model.
   - sha256 of code, model and scenarios are logged.
   - At the end it runs `compare_results.py TAG` (→ `comparison_nfr.md` + timelines, **this campaign's runs only**) and
@@ -782,7 +786,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (157, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (153 since A42, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
 - After changing the backend: `docker build -t aiops-backend:latest 2-target-app/software-backend/ && kind load docker-image aiops-backend:latest --name aiops-cluster && kubectl rollout restart deployment/aiops-backend-deployment`.

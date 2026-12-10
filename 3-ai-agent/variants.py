@@ -1,7 +1,8 @@
 """
-The variants of the agent's role and memory (design_decisions.md A38, 2026-11-27; the supervisors' meeting of 20/11,
-topics 4 and 5). Each one is off unless its environment variable asks for it, so the default is agent v15 as measured
-in campaign-v15-2026-11-26; each variant changes one thing.
+The variants of the agent's role (design_decisions.md A38, 2026-11-27; the supervisors' meeting of 20/11, topic 4).
+The memory variant of topic 5 (AIOPS_MEMORY=episode) went with the incident memory on 2026-12-10 (A42). Each one is
+off unless its environment variable asks for it, so the default is agent v15 as measured in campaign-v15-2026-11-26
+(without the incident memory since A42); each variant changes one thing.
 
   AIOPS_MODEL=<path>         another health_model.pkl (its window_noise.json next to it): the SVM candidates of A37
   AIOPS_ROLE=after-hpa       the HPA scales; the detector wakes the agent only for anomalies capacity does not explain;
@@ -21,8 +22,6 @@ in campaign-v15-2026-11-26; each variant changes one thing.
   AIOPS_RULE_FIRST=on        code applies the prompt's step 2A (capacity -> scale to the minimum) with no LLM (4.3)
   AIOPS_PROMPT=no-minimum | no-table | examples | free
                              what the prompt says about the pod counts (4.4) and the freedom of the scale (4.5)
-  AIOPS_MEMORY=episode       memory on, and a chain of actions that ends STABLE is also saved under the state of its
-                             first wake-up (5: "scale and then restart")
   AIOPS_SCALE_DOC=max        the scale tool's description says 1 to MAX_PODS replicas instead of v14's "1 to 3" (the
                              guard stays +-2). Added 2026-11-27 23:20, after the live run of `examples`: without the table
                              the LLM took "1 to 3" as the limit and never scaled above 3 pods (A38)
@@ -35,7 +34,6 @@ import nfr_metrics
 ROLE = os.getenv("AIOPS_ROLE", "agent-first").lower()
 RULE_FIRST = os.getenv("AIOPS_RULE_FIRST", "off").lower() == "on"
 PROMPT = os.getenv("AIOPS_PROMPT", "v15").lower()
-MEMORY_EPISODE = os.getenv("AIOPS_MEMORY", "on").lower() == "episode"
 MODEL_PATH = os.getenv("AIOPS_MODEL") or None
 SCALE_DOC_MAX = os.getenv("AIOPS_SCALE_DOC", "v15").lower() == "max"
 CAPACITY_STREAK = int(os.getenv("AIOPS_CAPACITY_STREAK", "1"))   # svm-hpa: readings outside the band before a request
@@ -57,8 +55,7 @@ def no_scale_tool():
 
 def describe():
     """One line for the logs: which variant this process runs."""
-    parts = [f"role {ROLE}", f"prompt {PROMPT}", "rule-first" if RULE_FIRST else "LLM for every wake-up",
-             "episode memory" if MEMORY_EPISODE else "memory as v15"]
+    parts = [f"role {ROLE}", f"prompt {PROMPT}", "rule-first" if RULE_FIRST else "LLM for every wake-up"]
     if MODEL_PATH:
         parts.append(f"model {MODEL_PATH}")
     if SCALE_DOC_MAX:

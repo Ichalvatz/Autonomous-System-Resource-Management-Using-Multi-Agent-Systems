@@ -172,7 +172,7 @@ class AgentRunner:
     """
     svm-hpa (A39.3, 2026-11-29, the user's idea: "while the agent works the SVM keeps working; if the agent is busy it
     is not woken again, but if a scale is needed it is done"): one agent run at a time in a daemon thread
-    (agent.start_agent_run: memory, LLM, tools, no verification), so the detector's loop never waits for it and the
+    (agent.start_agent_run: prompt, LLM, tools, no verification), so the detector's loop never waits for it and the
     HPA keeps getting the model's pod count. The detector judges the run's action itself (judge_trajectory) and then
     records it (agent.finish_agent_run). smolagents 1.24 times out code with a ThreadPoolExecutor, not signals, and
     LiteLLM with its timeout argument, so both work outside the main thread.
@@ -524,19 +524,15 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                     following = None
             if judged_run and agent_run is not None:
                 # the agent's action, judged as any change (the verification's rule on post-change data), from the
-                # moment it was applied (A40: until 3/12 from the end of the agent's thread); recorded in the memory
-                # and incident_log.csv once the agent's run has ended (it may still be writing its answer)
+                # moment it was applied (A40: until 3/12 from the end of the agent's thread); recorded in the recent
+                # actions and incident_log.csv once the agent's run has ended (it may still be writing its answer)
                 what = "; ".join(agent_run["actions"])
                 recalibrated = any(a.startswith("recalibrate") for a in agent_run["actions"])
                 detail = f"{follow} (judged by the detector on data since the action: {_trajectory_text(points)})"
                 if agent_run["pods"]:
                     detail += f"; the autoscaler changed the pods meanwhile ({', '.join(agent_run['pods'])})"
-                # A40 §2: a restart judged across a change of the pod count is not a clean "the restart solved it";
-                # for a recalibration the new pods are its purpose
-                memory = recalibrated or not agent_run["pods"]
                 if follow == "STABLE":
-                    verdict = (("STABLE", detail, round(now - agent_run["acted_at"]), round(score, 4)),
-                               {"memory": memory})
+                    verdict = (("STABLE", detail, round(now - agent_run["acted_at"]), round(score, 4)), {})
                     rewakes_in_a_row = 0
                     cooldown_until = now + AGENT_COOLDOWN_SECONDS
                     print(f"[{timestamp}] The agent's {what}: STABLE.")
@@ -547,7 +543,7 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                         print(f"[{timestamp}] The recalibration did not help: undone, the model counts the measured "
                               "load again.")
                     again = rewakes_in_a_row < MAX_REWAKES
-                    verdict = (("UNSTABLE", detail, None, round(score, 4)), {"rewake": again, "memory": memory})
+                    verdict = (("UNSTABLE", detail, None, round(score, 4)), {"rewake": again})
                     if again:
                         rewakes_in_a_row += 1
                         rewake_pending = True

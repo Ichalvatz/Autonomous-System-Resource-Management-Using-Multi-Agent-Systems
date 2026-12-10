@@ -95,10 +95,7 @@ def train(health, level):
     bundle = tb.make_bundle(params, model, best["gamma"], health)
     bundle["bands"] = {n: [round(iv[0][0], 1), round(iv[-1][1], 1)]
                        for n, iv in ((n, tb.intervals(bundle, n)) for n in sorted(tb.bands_of(health))) if iv}
-    bands = tb.bands_of(health)
-    bundle["memory_similar_max"] = float(np.median([
-        np.linalg.norm(np.diff(hm.transform(params, tb.rows_at([(a + b) / 2, tb.ABOVE * b], n)), axis=0))
-        for n, (a, b) in bands.items()]))
+    # (until 2026-12-10 also bundle["memory_similar_max"], the incident memory's distance; removed with it, A42)
     return best, bundle, results
 
 

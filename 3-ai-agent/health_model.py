@@ -14,9 +14,9 @@ of each pod count (the bands, which the latency set through the safe level), and
 distance above the safe level (A28.1, A30). The only choice in training is gamma. Since every support vector then sits
 on the load axis, the kernel sum of N pods is exp(-gamma * r^2) * K_N(ln rps), r = the distance above the safe level:
 healthy <=> r^2 <= ln(K_N / rho) / gamma, so a scan along the load covers every reading (A31).
-Shared by the detector, the verification of an action, the detector's follow of a pod-count change (A32), the incident
-memory (its embedding space), the agent's facts (the minimum pod count) and the training script, so they all see a
-reading the same way.
+Shared by the detector, the verification of an action, the detector's follow of a pod-count change (A32), the agent's
+facts (the minimum pod count) and the training script, so they all see a reading the same way. (Until 2026-12-10 also
+the incident memory, whose embedding was the reading in this space: removed by A42.)
 
 Inputs (constants in the bundle's params, from nfr_metrics at training time):
   x0 = ln(throughput)                                              1 = e times the load
@@ -113,11 +113,6 @@ def score(bundle, reading):
     return float(scores(bundle, reading)[0])
 
 
-def embedding(bundle, reading):
-    """The reading in the model's space (a list of 4 floats): the incident memory's embedding."""
-    return [round(float(x), 5) for x in transform(bundle["params"], reading)[0]]
-
-
 def min_healthy_pods(bundle, throughput):
     """The smallest pod count the model calls healthy for this throughput (latency and errors at the safe level), from
     the counts it was trained on: (count, True); when none is, (the smallest count whose band does not end below this
@@ -134,7 +129,7 @@ def min_healthy_pods(bundle, throughput):
 def explain(bundle, reading):
     """Which metrics are outside what the model calls healthy for this pod count, in physical units: the load against
     the model's band (latency and errors at the safe level), latency and errors against the safe level, with the
-    objectives next to them. The physical reading of a negative score, for the agent, the logs and the memory."""
+    objectives next to them. The physical reading of a negative score, for the agent and the logs."""
     n = int(round(reading["replicas"]))
     band = bundle["bands"].get(n)
     if band is None:

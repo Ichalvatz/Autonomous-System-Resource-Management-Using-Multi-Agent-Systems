@@ -17,10 +17,9 @@
 #   AGENT_METHOD=llm the agent's strategy in run_experiment.sh (svmhpa for v16, A39: the SVM's count applied by an HPA)
 # Stop:  pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh; pkill -f "k6 run .*4-load-testing/k6/"  (bash runs its trap only after k6 ends)
 #
-# Protocol: agent fault runs with AIOPS_MEMORY=off (diagnosis without hints), normal-load runs with memory on,
-# as in phase 1. The incident memory (ChromaDB collection incidents_nfr) is emptied at the start, so nothing
-# from the smoke runs leaks in. Agent and HPA runs alternate, so both are sampled across the whole night; an
-# agent run starts only when llm_ready.py gets 3 answers in a row from the primary model.
+# Protocol: agent and HPA runs alternate, so both are sampled across the whole night; an agent run starts only
+# when llm_ready.py gets 3 answers in a row from the primary model. (Until 2026-12-10 the incident memory in
+# ChromaDB was emptied at the start, on for normal load and off for faults: removed by A42.)
 # Every run waits for AC power first: on battery macOS slows the CPU and the numbers are not comparable.
 # At the end: compare_results.py TAG (comparison_nfr.md + timelines, this campaign's runs only) and campaign_report.py (<TAG>.md).
 # Time: ~46 min per normal-load run (v15: ~54), ~27 min per fault run, ~38 min per mixshift run: ~13 h with the
@@ -59,16 +58,6 @@ shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_d
   4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml 4-load-testing/k6/lib/mix.js \
   4-load-testing/k6/baseline.js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
   4-load-testing/k6/mixshift.js 3-ai-agent/capacity_cost.py >> "$LOG"
-$PY - >> "$LOG" 2>&1 <<'PYEOF'
-import chromadb
-c = chromadb.HttpClient(host="chromadb.aiops", port=80)
-names = [x.name for x in c.list_collections()]
-if "incidents_nfr" in names:
-    print(f"incident memory emptied ({c.get_collection('incidents_nfr').count()} incidents from before the campaign)")
-    c.delete_collection("incidents_nfr")
-else:
-    print("incident memory: empty at the start")
-PYEOF
 
 on_ac(){ pmset -g batt | head -1 | grep -q "AC Power"; }
 wait_for_ac(){
@@ -80,15 +69,11 @@ wait_for_ac(){
 llm_ready(){ $PY 4-load-testing/llm_ready.py >> "$LOG" 2>&1; }
 
 run(){  # run <scenario> <method>; method = llm | hpa (llm = the agent's strategy, AGENT_METHOD)
-  local scenario=$1 method=$2 memory=""
-  [ "$method" = llm ] && { method=$AGENT_METHOD; memory=on; [ "$scenario" != baseline ] && memory=off; }
+  local scenario=$1 method=$2
+  [ "$method" = llm ] && method=$AGENT_METHOD
   wait_for_ac
-  log "start $scenario $method${memory:+ (memory $memory)}"
-  if [ -n "$memory" ]; then
-    env SCENARIO="$scenario" AIOPS_MEMORY="$memory" ./4-load-testing/run_experiment.sh "$method" "$TAG" >> "$LOG.runs" 2>&1
-  else
-    env SCENARIO="$scenario" ./4-load-testing/run_experiment.sh "$method" "$TAG" >> "$LOG.runs" 2>&1
-  fi
+  log "start $scenario $method"
+  env SCENARIO="$scenario" ./4-load-testing/run_experiment.sh "$method" "$TAG" >> "$LOG.runs" 2>&1
   log "end   $scenario $method (exit $?)"
   sleep 180   # host idle between runs
 }
