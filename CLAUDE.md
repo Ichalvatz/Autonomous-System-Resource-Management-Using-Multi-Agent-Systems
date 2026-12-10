@@ -118,6 +118,8 @@ The comparison is against the native Kubernetes HPA.
           `thesis_notes/meeting_2026-12-07.md`. They are analysed one topic at a time, from the easiest to the most
           complex; the order and the status are in `thesis_notes/after_meeting_2026-12-07.md`.
           - **Topic 1 done (10/12, A42):** ChromaDB removed from code, infrastructure, harness and cluster (153 tests).
+          - **Topic 2 closed (10/12, A43):** the Isolation Forest stays in the notes for the paper (its history, and a check
+            on the v16 data: `thesis_notes/figures/if_check_v16.py`); nothing changes in code or deck.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
