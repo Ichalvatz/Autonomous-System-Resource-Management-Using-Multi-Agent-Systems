@@ -175,18 +175,22 @@ _SVM_HPA_DECIDE = (
     "The monitor waits for your action; after it, the autoscaler keeps following the load.\n"
     "2. Investigate with both observation tools, get_pod_breakdown() and get_kubernetes_logs(), one per step (the "
     "system refuses a restart or a recalibration until you have used both), then act on the cause. "
-    "get_request_mix() shows whether the requests have changed in kind.\n")
+    "The requests by endpoint in the incident show whether the requests have changed in kind.\n")
 _AFTER_HPA_CAPACITY = "   - If it turns out to be capacity, scale as in 2A.\n"
 _AFTER_HPA_CAPACITY_NEW = ("   - If it turns out to be capacity after all, take no action: answer \"No action taken: "
                            "capacity, left to the autoscaler\".\n")
 # A40 §3 (2026-12-03): requests that became heavier than the trained traffic are the one capacity case the model cannot
 # see in requests per second; the agent tells it so, the code measures by how much, the autoscaler brings the pods.
+# A40 §12 (2026-12-05): the shift of the mix is evidence on its own, because the CPU per request is a 1-minute rate that
+# shows the change up to a minute later (the agent, woken ~36 s after it, saw 1.1-1.2 times the reference, A40 §8).
 _SVM_HPA_CAPACITY = (
-    "   - If every serving pod costs clearly more CPU per request than the healthy reference, alike, while all pods are "
-    "ready and the logs show no errors and no stuck or runaway job, the requests have become heavier than the traffic "
-    "the health model learned (get_request_mix() shows whether the mix of endpoints changed). Call "
-    "recalibrate_capacity(): the monitor then counts the load by its measured cost, and the autoscaler brings the pods "
-    "the heavier load needs. If it is capacity for another reason, take no action: answer \"No action taken: "
+    "   - If all pods are ready and alike, the logs show no errors and no stuck or runaway job, and the requests have "
+    "become heavier than the traffic the health model learned (the requests by endpoint in the incident have shifted "
+    "towards endpoints with a longer handler time, or every serving pod costs clearly more CPU per request than the "
+    "healthy reference), call recalibrate_capacity(): the monitor then counts the load by its measured cost, and the "
+    "autoscaler brings the pods the heavier load needs. The CPU per request shows a change of the mix up to a minute "
+    "later; if it has not shown yet, the tool waits for it up to 2 minutes, and refuses if it never rises. "
+    "If it is capacity for another reason, take no action: answer \"No action taken: "
     "capacity, left to the autoscaler\".\n")
 
 

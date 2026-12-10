@@ -23,6 +23,11 @@ WHETHER the requests got heavier; the code measures HOW MUCH, at every reading.
   off      when the smoothed k returns to normal (<= SWITCH_OFF, the 99th percentile of k in normal operation, A40 §4),
            when the detector judges the recalibration UNSTABLE (it undoes it and wakes the agent again), or on a restart
            of the detector.
+  wait     (A40 §12, 2026-12-05) asked while k now is still <= SWITCH_OFF, the switch-on waits up to WAIT_SECONDS for it
+           to rise, instead of refusing: the p95 rises within seconds of a mix change (the logins queue), while k is a
+           1 m rate that reaches its value ~60 s later, so the agent, woken at ~36 s, saw k 1.1-1.2 (A40 §8, §10). The
+           agent decides WHETHER (from the request mix), the code measures HOW MUCH and WHEN it shows. While it waits,
+           waiting() is True and the detector does not hold the pod count for the agent (the decision is made).
 
 The detector (one process) measures it at every reading and the agent's tool switches it on from the agent's thread; a
 lock keeps the two apart.
@@ -47,19 +52,21 @@ SMOOTH_SECONDS = 120
 MIN_SMOOTH_READINGS = 3
 NOW_SECONDS = 30            # 3 readings: normal operation exceeds SWITCH_OFF in 29 of 5231 (all on 1 pod; offline, 3/12)
 MIN_NOW_READINGS = 2
+WAIT_SECONDS = 120          # A40 §12 (the user, 4-5/12: "up to 2 minutes"); k reached its value ~60 s after the change
+POLL_SECONDS = 5            # the detector records k every 10 s
 
 _POD = 'namespace="default", pod=~"aiops-backend-deployment-.*"'
 CPU_BY_POD = f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{_POD}, container!=""}}[1m]))'
 RPS_BY_POD = f'sum by (pod) (rate(http_requests_total{{{_POD}, app="aiops-backend"}}[1m]))'
 
 _lock = threading.Lock()
-STATE = {"on": False, "since": None, "since_clock": None, "history": deque(), "last_factor": 1.0}
+STATE = {"on": False, "since": None, "since_clock": None, "history": deque(), "last_factor": 1.0, "waiting": False}
 
 
 def reset():
     """Off, with no history (a new detector process; the tests)."""
     with _lock:
-        STATE.update(on=False, since=None, since_clock=None, history=deque(), last_factor=1.0)
+        STATE.update(on=False, since=None, since_clock=None, history=deque(), last_factor=1.0, waiting=False)
 
 
 def reference(rps_per_pod):
@@ -139,6 +146,11 @@ def is_on():
     return STATE["on"]
 
 
+def waiting():
+    """A switch-on is waiting for the cost to show (A40 §12): the agent's decision is made."""
+    return STATE["waiting"]
+
+
 def factor():
     """What the health model multiplies the throughput by: 1 when off. When on and k cannot be measured now (no pod
     serves enough requests), the last factor stays: there is no evidence that the cost went back."""
@@ -150,26 +162,41 @@ def factor():
     return STATE["last_factor"]
 
 
-def switch_on(now=None):
-    """The agent's recalibration, checked on the k of the last NOW_SECONDS. (True, k) when switched on; (False, why)
-    when refused or already on. It counts from the latest reading (the one the check read), on the detector's clock."""
+def switch_on(now=None, wait_seconds=0.0, sleep=time.sleep, clock=time.monotonic):
+    """The agent's recalibration, checked on the k of the last NOW_SECONDS. (True, k, waited_s) when switched on;
+    (False, why, waited_s) when refused or already on. It counts from the latest reading (the one the check read), on
+    the detector's clock. With wait_seconds > 0 (A40 §12) a k still within the normal range is read again every
+    POLL_SECONDS (the detector keeps recording it) until it rises or wait_seconds pass; a k that cannot be measured is
+    refused at once (no pod serves enough requests: not a heavier mix)."""
     if STATE["on"]:
         k = smoothed()
         return False, (f"the capacity is already recalibrated (since {STATE['since_clock']}; requests now cost "
                        f"{k:.2f} times the trained traffic's CPU)." if k is not None else
-                       f"the capacity is already recalibrated (since {STATE['since_clock']}).")
+                       f"the capacity is already recalibrated (since {STATE['since_clock']})."), 0.0
     k = now_k()
+    waited = 0.0
+    if k is not None and k <= SWITCH_OFF and wait_seconds > 0:
+        start = clock()
+        STATE["waiting"] = True
+        try:
+            while k is not None and k <= SWITCH_OFF and clock() - start < wait_seconds:
+                sleep(POLL_SECONDS)
+                k = now_k()
+        finally:
+            STATE["waiting"] = False
+        waited = clock() - start
     if k is None:
         return False, ("the CPU cost per request cannot be measured now: no pod has served at least "
-                       f"{MIN_POD_RPS:g} requests/s over the last {NOW_SECONDS} s.")
+                       f"{MIN_POD_RPS:g} requests/s over the last {NOW_SECONDS} s."), waited
     if k <= SWITCH_OFF:
-        return False, (f"the requests are not measurably heavier: the CPU per request is {k:.2f} times the healthy "
-                       f"reference for this load (median of the serving pods over the last {NOW_SECONDS} s), within "
-                       f"the normal range (up to {SWITCH_OFF:g}).")
+        after = f" after waiting {waited:.0f} s for it to rise" if waited else ""
+        return False, (f"the requests are not measurably heavier{after}: the CPU per request is {k:.2f} times the "
+                       f"healthy reference for this load (median of the serving pods over the last {NOW_SECONDS} s), "
+                       f"within the normal range (up to {SWITCH_OFF:g})."), waited
     since = _latest() if now is None else now          # outside the lock: _latest takes it (a Lock is not reentrant)
     with _lock:
         STATE.update(on=True, since=since, since_clock=time.strftime("%H:%M:%S"), last_factor=k ** EXPONENT)
-    return True, k
+    return True, k, waited
 
 
 def switch_off():

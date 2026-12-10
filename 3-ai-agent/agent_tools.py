@@ -21,10 +21,12 @@ THE 4 LLM TOOLS: the only things the LLM can call (agent.py passes them to the C
     3. scale_kubernetes_deployment(replicas)      capacity: 1-3 replicas, at most +-2 per call, 30 s cooldown
     4. restart_kubernetes_deployment()            bad state in the running processes: rolling restart of the
                                                   whole app, 60 s cooldown
-  v16 under AIOPS_ROLE=svm-hpa (A39, A40 §3, 2026-12-03): no scale tool (the HPA sets the model's count), and two more:
-    get_request_mix()                 observe: requests by endpoint over the last minute against the trained mix
+  v16 under AIOPS_ROLE=svm-hpa (A39, A40 §3, 2026-12-03): no scale tool (the HPA sets the model's count), and one more:
     recalibrate_capacity()            act: the requests got heavier; the monitor counts the load x the measured cost
-                                      per request (capacity_cost.py), so the HPA brings the pods; same guard as restart
+                                      per request (capacity_cost.py), so the HPA brings the pods; same guard as restart.
+                                      Asked before the cost shows (k <= 1.331), it waits up to 2 min for it (A40 §12)
+  The request mix by endpoint (request_mix_text) is in the incident message itself since A40 §12 (5/12); until then
+  it was a third observation tool, get_request_mix().
   Removed 2026-10-22 (the user's decision for phase 2): restart of one pod, rollback of a revision.
   Removed 2026-11-08 (A34, the user's decision): get_deployment_history(), the recent revisions; its one fact a
   decision needs is the deployment line of get_pod_breakdown().
@@ -485,11 +487,14 @@ def get_kubernetes_logs() -> str:
     return "\n".join(report)
 
 
-# --- get_request_mix (svm-hpa, A40 §3, 2026-12-03) ---
+# --- The request mix (svm-hpa, A40 §3, 2026-12-03; in the incident message since A40 §12, 2026-12-05) ---
 # What the requests are, by endpoint, against the mix of the traffic the health model was trained on (k6/lib/mix.js):
 # the evidence that the traffic changed in kind, not only in amount. The backend counts every request with its method and
 # Express route (http_requests_total); a request that never reaches a route (a 404, the stuck fault's 503s) carries its
 # raw path instead, so those are grouped with their ids replaced. The probes and the scrapes are left out.
+# Until 5/12 the tool get_request_mix() (1 m window); in the live mixshift check of 3/12 05:48 the agent never called it
+# and restarted. Now agent.incident_message shows it at every svm-hpa wake-up, over the last 30 s: the window of the cost
+# k the agent reads (capacity_cost.NOW_SECONDS), and ~36 s after a change a 1 m window still holds half the old mix.
 MIX_ENDPOINTS = {      # (method, Express route) -> (endpoint as the API names it, share in the trained traffic)
     ("GET", "/search"): ("GET /places/search", 0.30),
     ("GET", "/:placeId"): ("GET /places/:id", 0.25),
@@ -501,11 +506,15 @@ MIX_ENDPOINTS = {      # (method, Express route) -> (endpoint as the API names i
 }
 MIX_IGNORED_ROUTES = ("/ready", "/health", "/metrics")
 MIX_SHIFT_POINTS = 0.03    # a share this far from the trained one is named in the summary line
-MIX_QUERIES = {
-    "rps": 'sum by (method, route) (rate(http_requests_total{app="aiops-backend"}[1m]))',
-    "p50": ('histogram_quantile(0.5, sum by (method, route, le) '
-            '(rate(http_request_duration_seconds_bucket{app="aiops-backend"}[1m])))'),
-}
+MIX_WINDOW = "30s"         # = capacity_cost.NOW_SECONDS; scrapes every 10 s, so 3 points
+
+
+def mix_queries(window=MIX_WINDOW):
+    return {
+        "rps": f'sum by (method, route) (rate(http_requests_total{{app="aiops-backend"}}[{window}]))',
+        "p50": ('histogram_quantile(0.5, sum by (method, route, le) '
+                f'(rate(http_request_duration_seconds_bucket{{app="aiops-backend"}}[{window}])))'),
+    }
 
 
 def _prom_by_route(query):
@@ -530,22 +539,15 @@ def _endpoint(method, route):
     return f"{method} {_ID_SEGMENT.sub('/<id>', route)} (no route matched)"
 
 
-@tool
-def get_request_mix() -> str:
-    """
-    Shows what the requests to the backend are, by endpoint, over the last minute: requests per
-    second, their share of all requests next to the share in the normal traffic the health model
-    was trained on, and the handler time (median) of each endpoint. Endpoints can differ a lot in
-    cost, so a change in the mix changes how many requests per second a pod can serve. Use it when
-    the pods are busier than the load suggests, to see whether the traffic has changed in kind and
-    not only in amount.
-    """
-    _guard_observed("get_request_mix")
+def request_mix_text(window=MIX_WINDOW):
+    """The requests to the backend by endpoint over the last `window`: req/s, their share next to the share in the
+    trained traffic, the handler time (median), and one line naming the shares that moved. For the incident message."""
+    queries = mix_queries(window)
     try:
-        rps = _prom_by_route(MIX_QUERIES["rps"])
-        p50 = _prom_by_route(MIX_QUERIES["p50"])
+        rps = _prom_by_route(queries["rps"])
+        p50 = _prom_by_route(queries["p50"])
     except Exception as e:
-        return f"Error reading the request mix: {e}"
+        return f"The request mix is not available ({str(e)[:120]})."
     by_endpoint = {}
     for (method, route), value in rps.items():
         if route in MIX_IGNORED_ROUTES:
@@ -556,10 +558,11 @@ def get_request_mix() -> str:
         if (method, route) in p50 and value > 0:
             entry["p50"] = p50[(method, route)]
     total = sum(e["rps"] for e in by_endpoint.values())
+    span = "the last minute" if window == "1m" else f"the last {window.replace('s', ' s')}"
     if total < 0.5:
-        return "Too few requests in the last minute to show a request mix."
+        return f"Too few requests over {span} to show a request mix."
     trained = {name: share for name, share in MIX_ENDPOINTS.values()}
-    lines = [f"Requests to the backend over the last minute, all pods: {total:.1f} req/s. The trained share is the mix "
+    lines = [f"Requests to the backend over {span}, all pods: {total:.1f} req/s. The trained share is the mix "
              "of the normal traffic the health model learned its load bands on.",
              "| Endpoint | req/s | Share now | Trained share | Handler time (median) |", "|---|---|---|---|---|"]
     shifts = []
@@ -716,20 +719,26 @@ def recalibrate_capacity() -> str:
     each pod serves fewer requests per second than the monitor's healthy load bands assume. From
     then on the monitor measures, at every reading, how many times more CPU a request costs than
     the healthy reference (the median over the serving pods) and counts the load as that many
-    times larger, so the autoscaler brings the pods the heavier load needs. It switches off by
-    itself when the cost per request returns to normal, and the system undoes it if the state
-    does not improve. More pods help only if the extra cost is in every pod alike: a bad state
-    inside one process also raises its CPU per request, and new pods do not fix that.
+    times larger, so the autoscaler brings the pods the heavier load needs. The CPU cost is a
+    one-minute rate, so it shows up to a minute after the requests change: if it is not yet
+    clearly above normal, the tool waits for it up to 2 minutes and refuses if it never rises. It
+    switches off by itself when the cost per request returns to normal, and the system undoes it if
+    the state does not improve. More pods help only if the extra cost is in every pod alike: a bad
+    state inside one process also raises its CPU per request, and new pods do not fix that.
     """
     refusal = _guard_refusal() or _diagnosis_refusal("a recalibration changes how the whole service is sized")
     if refusal:
         return refusal
-    switched, value = capacity_cost.switch_on()
+    # A40 §12 (2026-12-05): asked before the cost shows, it waits for it (the detector keeps the pods following the load)
+    switched, value, waited = capacity_cost.switch_on(wait_seconds=capacity_cost.WAIT_SECONDS)
     if not switched:
         return f"Refused: {value}"
-    _record_action(f"recalibrate (cost x{value:.2f})")
-    print(f"[SAFETY] capacity recalibrated: requests cost {value:.2f} x the trained traffic's CPU")
-    return (f"✅ Capacity recalibrated: requests now cost {value:.2f} times the CPU of the trained traffic, so the "
+    _record_action(f"recalibrate (cost x{value:.2f}" + (f", after {waited:.0f} s for the cost to show)" if waited
+                                                        else ")"))
+    print(f"[SAFETY] capacity recalibrated: requests cost {value:.2f} x the trained traffic's CPU"
+          + (f" (waited {waited:.0f}s for it to show)" if waited else ""))
+    return ((f"✅ The cost per request rose above normal after {waited:.0f} s. " if waited else "✅ ")
+            + f"Capacity recalibrated: requests now cost {value:.2f} times the CPU of the trained traffic, so the "
             f"monitor counts the load as {value:.2f} times larger and the autoscaler sizes the pods for it.")
 
 

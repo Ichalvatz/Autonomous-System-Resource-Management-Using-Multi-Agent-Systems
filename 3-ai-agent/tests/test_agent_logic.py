@@ -780,7 +780,7 @@ def test_the_cost_factor_is_smoothed_and_applied_only_while_on(fresh_cost):
     assert fresh_cost.smoothed() == pytest.approx(1.6)                                   # the median, not the last
     r = metrics(1, 40.0)
     assert fresh_cost.factor() == 1.0 and fresh_cost.apply(r) is r                      # off: the reading itself
-    assert fresh_cost.switch_on() == (True, pytest.approx(1.6))
+    assert fresh_cost.switch_on() == (True, pytest.approx(1.6), 0.0)
     seen = fresh_cost.apply(r)
     assert seen["throughput"] == pytest.approx(64.0) and seen["throughput_measured"] == 40.0
     assert seen["cost_factor"] == pytest.approx(1.6) and seen["rps_per_pod"] == pytest.approx(64.0)
@@ -792,8 +792,8 @@ def test_the_recalibration_is_refused_without_a_measurably_heavier_cost(fresh_co
     assert not fresh_cost.switch_on()[0] and "cannot be measured" in fresh_cost.switch_on()[1]
     for t in range(3):
         fresh_cost.record(1.2, 1000 + 10 * t)                  # within the normal range (<= 1.331, A40 §4)
-    ok, why = fresh_cost.switch_on()
-    assert not ok and "not measurably heavier" in why and "1.20" in why
+    ok, why, waited = fresh_cost.switch_on()
+    assert not ok and "not measurably heavier: " in why and "1.20" in why and waited == 0.0
     for t in range(3, 9):
         fresh_cost.record(1.6, 1000 + 10 * t)
     assert fresh_cost.switch_on()[0]
@@ -827,18 +827,117 @@ def test_the_restart_refusal_text_is_v15s():
         agent_tools.guard_stop()
 
 
-def test_get_request_mix_compares_the_shares_with_the_trained_mix():
-    rps = {("GET", "/search"): 9.0, ("GET", "/:placeId"): 7.5, ("GET", "/:placeId/reviews"): 4.5,
+MIX_RPS = {("GET", "/search"): 9.0, ("GET", "/:placeId"): 7.5, ("GET", "/:placeId/reviews"): 4.5,
            ("GET", "/:userId/recommendations"): 3.0, ("POST", "/login"): 8.0, ("POST", "/:placeId/reviews"): 1.5,
            ("POST", "/:userId(\\d+)/favourite-places"): 1.5, ("GET", "/ready"): 0.4,
            ("GET", "/places/100004/reviews"): 0.5}
-    p50 = {("POST", "/login"): 0.086, ("GET", "/search"): 0.012}
-    with mock.patch.object(agent_tools, "_prom_by_route", side_effect=[rps, p50]):
-        out = agent_tools.get_request_mix()
-    assert "all pods: 35.5 req/s" in out                                 # the probes left out
+MIX_P50 = {("POST", "/login"): 0.086, ("GET", "/search"): 0.012}
+
+
+def test_the_request_mix_compares_the_shares_with_the_trained_mix_over_the_last_30_s():
+    """A40 §12: the window of the cost k the agent reads (capacity_cost.NOW_SECONDS); the text goes into the incident."""
+    prom = mock.Mock(side_effect=[MIX_RPS, MIX_P50])
+    with mock.patch.object(agent_tools, "_prom_by_route", prom):
+        out = agent_tools.request_mix_text()
+    assert all("[30s]" in c.args[0] for c in prom.call_args_list)
+    assert agent_tools.MIX_WINDOW == f"{capacity_cost.NOW_SECONDS}s"
+    assert "over the last 30 s, all pods: 35.5 req/s" in out             # the probes left out
     assert "| POST /auth/login | 8.0 | 22.5% | 10% | 86 ms |" in out
     assert "| GET /places/<id>/reviews (no route matched) | 0.5 | 1.4% | - | n/a |" in out
     assert "POST /auth/login 10% -> 23%" in out.splitlines()[-1]
+    with mock.patch.object(agent_tools, "_prom_by_route", side_effect=agent_tools.requests.ConnectionError("down")):
+        assert agent_tools.request_mix_text().startswith("The request mix is not available (down)")
+    assert not hasattr(agent_tools, "get_request_mix")                   # no longer a tool
+
+
+def test_under_svm_hpa_the_incident_shows_the_request_mix_and_v15s_does_not():
+    import agent
+    m = {**metrics(1, 45.0, p95=0.40, score=-0.3), "load_trend_rps_per_min": 0.0, "timestamp": "06:36:10"}
+    with mock.patch.object(agent, "_health_bundle", return_value=BUNDLE), \
+         mock.patch.object(agent.health_model, "min_healthy_pods", side_effect=_fake_min_pods), \
+         mock.patch.object(agent_tools, "_prom_by_route", side_effect=[MIX_RPS, MIX_P50]):
+        v15 = agent.incident_message(m, "MEMORY", "RECENT")
+        with mock.patch.object(agent.variants, "ROLE", "svm-hpa"):
+            v16 = agent.incident_message(m, "MEMORY", "RECENT")
+    assert "Requests by endpoint" not in v15 and "req/s" not in v15
+    assert "### Requests by endpoint (last 30 s, against the trained mix)" in v16
+    assert v16.index("Computed facts") < v16.index("Requests by endpoint") < v16.index("RECENT")
+    assert "POST /auth/login 10% -> 23%" in v16 and v16.splitlines()[-1].startswith("Classify this incident")
+
+
+def _ks_after_each_poll(fresh_cost, ks, start=1000):
+    """A fake sleep: each poll of the tool sees the detector record the next k (10 s apart) on a fake clock."""
+    clock = {"t": 0.0, "i": 0}
+
+    def sleep(seconds):
+        clock["t"] += seconds
+        if clock["i"] < len(ks):
+            fresh_cost.record(ks[clock["i"]], start + 10 * (clock["i"] + 3))
+            clock["i"] += 1
+    return sleep, (lambda: clock["t"])
+
+
+def test_a_recalibration_asked_before_the_cost_shows_waits_for_it(fresh_cost):
+    """A40 §12: woken ~36 s after the mix change the agent saw k 1.1-1.2 (A40 §8); the tool waits for k to rise."""
+    for t in range(3):
+        fresh_cost.record(1.1, 1000 + 10 * t)
+    seen_waiting = []
+    sleep, clock = _ks_after_each_poll(fresh_cost, [1.2, 1.5, 1.6, 1.6])
+
+    def watching_sleep(s):
+        seen_waiting.append(fresh_cost.waiting())
+        sleep(s)
+    ok, k, waited = fresh_cost.switch_on(wait_seconds=fresh_cost.WAIT_SECONDS, sleep=watching_sleep, clock=clock)
+    assert ok and k == pytest.approx(1.5) and waited == 3 * fresh_cost.POLL_SECONDS   # the median of 1.2, 1.5, 1.6
+    assert all(seen_waiting) and not fresh_cost.waiting() and fresh_cost.is_on()
+
+
+def test_a_recalibration_whose_cost_never_rises_is_refused_after_two_minutes(fresh_cost):
+    for t in range(3):
+        fresh_cost.record(1.1, 1000 + 10 * t)
+    sleep, clock = _ks_after_each_poll(fresh_cost, [1.1] * 40)
+    ok, why, waited = fresh_cost.switch_on(wait_seconds=fresh_cost.WAIT_SECONDS, sleep=sleep, clock=clock)
+    assert not ok and waited == fresh_cost.WAIT_SECONDS and "not measurably heavier after waiting 120 s" in why
+    assert not fresh_cost.waiting() and not fresh_cost.is_on()
+
+
+def test_a_recalibration_with_no_measurable_cost_is_refused_at_once(fresh_cost):
+    """No pod serves >= 5 rps (stuck): not a heavier mix, so no waiting."""
+    sleep = mock.Mock()
+    ok, why, waited = fresh_cost.switch_on(wait_seconds=fresh_cost.WAIT_SECONDS, sleep=sleep)
+    assert not ok and "cannot be measured" in why and waited == 0.0 and sleep.call_count == 0
+
+
+def test_recalibrate_capacity_waits_and_says_how_long(fresh_cost):
+    agent_tools.reset_run_outcome()
+    for t in range(3):
+        fresh_cost.record(1.1, 1000 + 10 * t)
+    sleep, clock = _ks_after_each_poll(fresh_cost, [1.6, 1.6, 1.6])
+    real = capacity_cost.switch_on
+    agent_tools.guard_start(enforce=True)
+    try:
+        agent_tools._guard_observed("get_pod_breakdown")
+        agent_tools._guard_observed("get_kubernetes_logs")
+        agent_tools.guard_step_done()
+        with mock.patch.object(capacity_cost, "switch_on",
+                               side_effect=lambda **kw: real(**kw, sleep=sleep, clock=clock)) as on:
+            out = agent_tools.recalibrate_capacity()
+    finally:
+        agent_tools.guard_stop()
+    assert on.call_args.kwargs == {"wait_seconds": capacity_cost.WAIT_SECONDS}
+    assert out.startswith("✅ The cost per request rose above normal after 10 s. Capacity recalibrated: requests now "
+                          "cost 1.60 times")
+    assert agent_tools.run_outcome["actions"] == ["recalibrate (cost x1.60, after 10 s for the cost to show)"]
+
+
+def test_under_svm_hpa_a_code_block_may_run_as_long_as_the_recalibration_waits():
+    """smolagents cuts a code block after 30 s (MAX_EXECUTION_TIME_SECONDS); v15 keeps that."""
+    import agent
+    from smolagents.local_python_executor import MAX_EXECUTION_TIME_SECONDS
+    llm = mock.Mock()
+    assert agent.make_sre_agent(llm).python_executor.timeout_seconds == MAX_EXECUTION_TIME_SECONDS == 30
+    with mock.patch.object(agent.variants, "ROLE", "svm-hpa"):
+        assert agent.make_sre_agent(llm).python_executor.timeout_seconds == capacity_cost.WAIT_SECONDS + 30
 
 
 def test_the_facts_count_the_load_by_the_cost_factor_while_recalibrated():
@@ -860,7 +959,7 @@ def test_right_after_a_mix_change_the_check_reads_k_now_not_the_two_minute_media
         fresh_cost.record(k, 990 + 10 * t)                    # after it (990-1010)
     assert fresh_cost.smoothed() == pytest.approx(1.0)        # what the first version checked
     assert fresh_cost.now_k() == pytest.approx(1.5)
-    assert fresh_cost.switch_on() == (True, pytest.approx(1.5))
+    assert fresh_cost.switch_on() == (True, pytest.approx(1.5), 0.0)
     assert fresh_cost.factor() == pytest.approx(1.5)          # no reading from before the change in it
     fresh_cost.record(1.6, 1020)
     assert fresh_cost.factor() == pytest.approx(1.55) and fresh_cost.back_to_normal() is None

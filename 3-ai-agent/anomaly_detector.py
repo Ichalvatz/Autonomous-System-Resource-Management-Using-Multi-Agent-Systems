@@ -404,8 +404,13 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                 history.append((now, throughput))
                 while history and now - history[0][0] > TREND_WINDOW_SECONDS:
                     history.popleft()
-                # A40 §1-§2: until the agent acts, the monitor waits for its decision (one actor at a time)
-                if runner is not None and runner.busy() and agent_run is None:
+                # A40 §1-§2: until the agent acts, the monitor waits for its decision (one actor at a time).
+                # A40 §12: once it has decided to recalibrate and its tool waits for the cost to show, the decision is
+                # made: the pods follow the load meanwhile (the agent is still running, so it is not woken again).
+                if runner is not None and runner.busy() and agent_run is None and capacity_cost.waiting():
+                    print(f"[{timestamp}] The agent decided to recalibrate; its tool waits for the cost per request to "
+                          f"show ({now - runner.started_at:.0f}s since the wake-up). The pods follow the load meanwhile.")
+                elif runner is not None and runner.busy() and agent_run is None:
                     stats["agent_waits"] += 1
                     anomaly_streak = 0
                     print(f"[{timestamp}] {throughput:.1f} rps on {replicas:.0f} pod(s), p95 "

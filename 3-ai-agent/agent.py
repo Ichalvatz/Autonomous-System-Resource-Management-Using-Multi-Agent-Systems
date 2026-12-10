@@ -18,7 +18,6 @@ from agent_tools import (
     query_knowledge_base,
     MEMORY_HIT,
     get_kubernetes_logs,
-    get_request_mix,
     scale_kubernetes_deployment,
     save_incident,
     verify_metrics_stabilization,
@@ -306,8 +305,9 @@ SRE_TOOLS = [
 if variants.no_scale_tool():      # A38 4.1 / A39 (svm-hpa): the HPA scales; the agent investigates and restarts
     SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
 if variants.ROLE == "svm-hpa":    # A40 §3 (2026-12-03): heavier requests -> the agent recalibrates, the HPA scales
-    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, get_request_mix, restart_kubernetes_deployment,
-                 recalibrate_capacity]
+    # (A40 §12, 5/12: the request mix is in the incident message, no longer the tool get_request_mix)
+    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, restart_kubernetes_deployment, recalibrate_capacity]
+CODE_TIMEOUT_SVM_HPA = agent_tools.capacity_cost.WAIT_SECONDS + 30
 if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
     agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)
     scale_kubernetes_deployment.description = variants.scale_description(scale_kubernetes_deployment.description)
@@ -316,7 +316,11 @@ if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count i
 
 
 def make_sre_agent(llm, tools=SRE_TOOLS):
-    """The CodeAgent of every run (prompt_eval.py builds the same one around recorded tool outputs)."""
+    """The CodeAgent of every run (prompt_eval.py builds the same one around recorded tool outputs).
+    svm-hpa (A40 §12, 2026-12-05): smolagents cuts a code block after 30 s (MAX_EXECUTION_TIME_SECONDS), and
+    recalibrate_capacity may wait up to capacity_cost.WAIT_SECONDS for the cost to show, so the limit is raised to
+    CODE_TIMEOUT_SVM_HPA there; v15 keeps smolagents' default. Each LLM call has its own 60 s limit."""
+    extra = ({"executor_kwargs": {"timeout_seconds": CODE_TIMEOUT_SVM_HPA}} if variants.ROLE == "svm-hpa" else {})
     return CodeAgent(
         tools=list(tools),
         model=llm,
@@ -326,6 +330,7 @@ def make_sre_agent(llm, tools=SRE_TOOLS):
         max_steps=10,  # investigation (2 calls) + action + final_answer, with room for refused calls
         step_callbacks=[guard_step_done],
         final_answer_checks=[guard_final_answer_check, claim_final_answer_check],
+        **extra,
     )
 
 
@@ -532,7 +537,11 @@ def _computed_facts(metrics):
 
 def incident_message(metrics, memory, recent):
     """The task of one wake-up (v14, A33): the incident only, since the instructions are in the system prompt. Context
-    first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide)."""
+    first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide).
+    svm-hpa (A40 §12, 2026-12-05): the request mix of the last 30 s follows the facts, so the agent always sees whether
+    the requests changed in kind (until then the tool get_request_mix, which it did not call in the check of 3/12)."""
+    mix = (["", f"### Requests by endpoint (last {agent_tools.MIX_WINDOW.replace('s', ' s')}, against the trained mix)",
+            agent_tools.request_mix_text()] if variants.ROLE == "svm-hpa" else [])
     return "\n".join([
         f"## Incident at {metrics.get('timestamp') or datetime.now().strftime('%H:%M:%S')}",
         "The health monitor flagged the current state of the service as anomalous.",
@@ -541,6 +550,7 @@ def incident_message(metrics, memory, recent):
         "",
         "### Computed facts (from the health model and the reading; use them, do not recompute them)",
         _computed_facts(metrics),
+        *mix,
         "",
         "### Your recent actions (last 15 minutes, with the verification's verdict)",
         recent,

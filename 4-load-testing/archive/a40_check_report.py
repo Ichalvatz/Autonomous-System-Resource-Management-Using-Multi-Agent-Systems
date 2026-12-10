@@ -37,6 +37,10 @@ FINISHED = re.compile(r"^\[(\d\d:\d\d:\d\d)\] The agent finished after (\d+)s(.*
 RECAL_ON = re.compile(r"\[SAFETY\] capacity recalibrated: requests cost ([\d.]+)")
 RECAL_OFF = re.compile(r"^\[(\d\d:\d\d:\d\d)\] Capacity recalibration off: requests cost ([\d.]+)", re.M)
 UNDONE = re.compile(r"^\[(\d\d:\d\d:\d\d)\] The recalibration did not help: undone", re.M)
+# A40 §12 (5/12): readings while the agent's recalibration waited for the cost to show (the pods followed the load)
+COST_WAIT = re.compile(r"^\[(\d\d:\d\d:\d\d)\] The agent decided to recalibrate; its tool waits .*?\((\d+)s since", re.M)
+RECAL_WAITED = re.compile(r"\[SAFETY\] capacity recalibrated: requests cost [\d.]+ x the trained traffic's CPU "
+                          r"\(waited (\d+)s")
 COUNTED = re.compile(r"^\[(\d\d:\d\d:\d\d)\] Capacity: ([\d.]+) rps \(counted as ([\d.]+): cost x([\d.]+)\) is outside "
                      r"the healthy band of (\d+) pod\(s\): \d+ -> (\d+) requested", re.M)
 
@@ -96,6 +100,7 @@ def report_run(r):
     counted = COUNTED.findall(log)
     off = RECAL_OFF.findall(log)
     undone = UNDONE.findall(log)
+    cost_waits = COST_WAIT.findall(log)
     cap = svm_hpa_log.capacity(r["run_dir"])
     lines = [f"## {r['scenario']} · {r['label']} · {r['start']} (`{r['run_dir']}`)", ""]
     lines.append(f"- NFR violation {r.get('nfr_violation_s')} s · errors {r.get('errors_pct')}% · replica-min "
@@ -111,6 +116,9 @@ def report_run(r):
         if waits:
             lines.append(f"- Readings only logged while the agent investigated (A40 §1): {len(waits)}, the longest "
                          f"{max(int(s) for _, s in waits)} s after its wake-up")
+        if cost_waits:
+            lines.append(f"- Readings while the recalibration waited for the cost (A40 §12): {len(cost_waits)}, from "
+                         f"{cost_waits[0][0]} ({since(cost_waits[0][0])}) to {cost_waits[-1][0]}")
         if acted:
             lines.append("- Actions as the detector saw them: "
                          + "; ".join(f"{t} ({since(t)}): {a} after {s} s" for t, s, a in acted))
@@ -122,7 +130,9 @@ def report_run(r):
                          f"{first[1]} rps counted as {first[2]} (x{first[3]}) on {first[4]} pod(s) → {first[5]}; "
                          f"{len(counted)} such request(s)")
         if RECAL_ON.search(log):
+            waited = RECAL_WAITED.search(log)
             lines.append(f"- Recalibrated at cost x{RECAL_ON.search(log).group(1)}"
+                         + (f" after the tool waited {waited.group(1)} s for it" if waited else "")
                          + (f"; switched off {off[0][0]} ({since(off[0][0])}) at k {off[0][1]}" if off else
                             "; never switched off")
                          + (f"; undone after UNSTABLE at {', '.join(t for t in undone)}" if undone else ""))
@@ -146,7 +156,7 @@ def main():
     rs = runs()
     md = [f"# Οι έλεγχοι της Α40 (`{TAG}`)", "",
           f"Παράγεται από το `archive/a40_check_report.py` ({datetime.now():%Y-%m-%d %H:%M}). Τα κριτήρια είναι στο "
-          "`design_decisions.md` Α40 §8, γραμμένα πριν από τα runs. Έλεγχοι του μηχανισμού (n = 1), όχι καμπάνια.", ""]
+          f"`design_decisions.md` Α40 {'§13' if TAG.startswith('a40-check4') else '§8'}, γραμμένα πριν από τα runs. Έλεγχοι του μηχανισμού (n = 1), όχι καμπάνια.", ""]
     for r in rs:
         md += report_run(r)
     out = os.path.join(HERE, f"{TAG}.md")

@@ -129,7 +129,10 @@ def test_svm_hpa_prompt_and_tools():
         assert "sets the pod count the health model asks for" in p and "2A." not in p
         assert "capacity, left to the autoscaler" in p
         # A40 §3: heavier requests -> recalibrate_capacity(); the monitor waits for the action
-        assert "Call recalibrate_capacity()" in p and "get_request_mix()" in p
+        assert "call recalibrate_capacity()" in p and "get_request_mix" not in p
+        assert "The requests by endpoint in the incident show whether" in p      # A40 §12: in the message, no tool
+        assert "shifted towards endpoints with a longer handler time, or every serving pod costs" in p
+        assert "the tool waits for it up to 2 minutes, and refuses if it never rises" in p
         assert "If you did not call restart_kubernetes_deployment or recalibrate_capacity" in p
         assert "The monitor waits for your action" in p
     with mock.patch.object(variants, "ROLE", "after-hpa"):                             # after-hpa as measured (A38)
@@ -137,4 +140,6 @@ def test_svm_hpa_prompt_and_tools():
         assert "recalibrate" not in p and "If you did not call restart_kubernetes_deployment, your final" in p
     assert not variants.no_scale_tool()                                                # v15 keeps its scale tool
     assert agent.scale_kubernetes_deployment in agent.SRE_TOOLS
-    assert agent.recalibrate_capacity not in agent.SRE_TOOLS and agent.get_request_mix not in agent.SRE_TOOLS
+    assert agent.recalibrate_capacity not in agent.SRE_TOOLS
+    assert [t.name for t in agent.SRE_TOOLS] == ["get_pod_breakdown", "get_kubernetes_logs",
+                                                 "scale_kubernetes_deployment", "restart_kubernetes_deployment"]

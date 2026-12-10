@@ -382,6 +382,16 @@ def test_svm_hpa_until_the_agent_acts_the_monitor_waits_for_its_decision(capsys)
     assert out.count("waiting for the agent's decision") == 2
 
 
+def test_svm_hpa_while_the_recalibration_waits_for_the_cost_the_pods_follow_the_load(capsys):
+    """A40 §12 (2026-12-05): the agent has decided to recalibrate and its tool waits for the cost to show; the decision
+    is made, so the monitor does not hold the pod count, and the busy agent is not woken again."""
+    with mock.patch.object(ad.capacity_cost, "waiting", return_value=True):
+        r = run_svm_hpa([N, A, A, A, OVER_A, A, A, A], runner=FakeRunner(busy=7))
+    out = capsys.readouterr().out
+    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2 and "1 -> 2 requested from the HPA" in out
+    assert "waiting for the agent's decision" not in out and "its tool waits for the cost per request" in out
+
+
 def test_svm_hpa_after_the_agent_acts_the_load_leaving_the_band_goes_to_the_hpa_first(capsys):
     """A40 §1-§2: once the action is applied the monitor goes on at once, even while the agent still writes its
     answer, and pods come first."""
