@@ -20,6 +20,7 @@ import json
 import statistics as st
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -44,6 +45,40 @@ def power():
     return "AC" if "AC Power" in out else "BATTERY"
 
 
+def wait_for_ac():
+    """Added 10/12 23:05 after the charger dropped at 23:00 in repetition 1 (no valid step was lost): a step runs only
+    on AC power, and after a battery spell the machine idles 60 s first."""
+    if power() == "AC":
+        return
+    print("  on battery: waiting for AC power", flush=True)
+    while power() != "AC":
+        time.sleep(30)
+    print("  AC power back", flush=True)
+    time.sleep(IDLE_S)
+
+
+class PowerWatch:
+    """Samples the power source every 5 s during a step: one battery sample marks the whole step."""
+
+    def __init__(self):
+        self.battery, self._stop = False, threading.Event()
+        self._t = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self):
+        while not self._stop.is_set():
+            if power() != "AC":
+                self.battery = True
+            self._stop.wait(5)
+
+    def __enter__(self):
+        self._t.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._t.join()
+
+
 def preflight():
     busy = subprocess.run(["pgrep", "-f", "anomaly_detector|k6 run|run_experiment|full_campaign"], capture_output=True,
                           text=True).stdout.strip()
@@ -55,9 +90,10 @@ def preflight():
 
 def step(rep, n, share, rate, k6_log):
     started = time.time()
-    k6 = run_k6("constant_rate.js", {"RATE": f"{rate:.1f}", "DURATION": f"{STEP_S}s"}, k6_log)
+    with PowerWatch() as watch:
+        k6 = run_k6("constant_rate.js", {"RATE": f"{rate:.1f}", "DURATION": f"{STEP_S}s"}, k6_log)
     row = {"rep": rep, "pods": n, "share": share, "rate": rate, "time": datetime.now().strftime("%H:%M:%S"),
-           "power": power()}
+           "power": "BATTERY" if watch.battery or power() != "AC" else "AC"}
     for t in READ_AT:
         r = nfr_metrics.fetch_reading(at=started + t) or {}
         row[f"tp_{t}"] = r.get("throughput")
@@ -94,13 +130,19 @@ def measure(rep, pods):
     rows = []
     for n in pods:
         print(f"\n=== repetition {rep}, {n} pod(s): fresh pods; capacity (v15) {CAP[n]} rps ===", flush=True)
+        wait_for_ac()
         if not restart_and_wait(n):
             print("  pods not ready in time; going on", flush=True)
         time.sleep(IDLE_S)
         for share in SHARES:
-            row = step(rep, n, share, round(share * CAP[n], 1), k6_log)
-            rows.append(row)
-            save(rows, path)
+            while True:   # a step with any battery sample is kept (marked) and repeated on AC power
+                wait_for_ac()
+                row = step(rep, n, share, round(share * CAP[n], 1), k6_log)
+                rows.append(row)
+                save(rows, path)
+                if row["power"] == "AC":
+                    break
+                print(f"  {share:.0%}: battery during the step, repeating it on AC power", flush=True)
             f = lambda x: "-" if x is None else f"{x:.3f}"
             print(f"  {share:.0%} {row['rate']:6.1f} rps: got {row.get('tp_89') or 0:6.1f}, ingress p95 "
                   f"{f(row['p95_60'])} / {f(row['p95_75'])} / {f(row['p95_89'])} s, errors "
@@ -268,14 +310,107 @@ def report():
     print("\n".join(out))
 
 
+def posthoc():
+    """After the data (11/12), NOT part of A44's declared rule: what sets p, how often a step breaks the NFR by share,
+    the first steps after fresh pods, and the same rule for other objectives (0.30 / 0.40 / 0.50 s)."""
+    rows = [r for r in load() if r["power"] == "AC"]
+    reps, pods = sorted({r["rep"] for r in rows}), sorted({r["pods"] for r in rows})
+    series = {(rep, n): sorted((r for r in rows if r["rep"] == rep and r["pods"] == n), key=lambda r: r["rate"])
+              for rep in reps for n in pods}
+    for ss in series.values():
+        for i, s in enumerate(ss):
+            s["index"] = i                       # 0 = the first step after fresh pods and 60 s idle
+
+    def bad(s, nfr):
+        return any(s.get(f"p95_{t}") is None or s[f"p95_{t}"] > nfr or (s.get(f"err_{t}") or 0) > NFR_ERR
+                   for t in READ_AT)
+
+    def capacity(nfr):
+        cap = {}
+        for n in pods:
+            vals = [next((s["rate"] for s in series[(rep, n)]
+                          if s.get("p95_89") is None or s["p95_89"] > nfr or (s.get("err_89") or 0) > NFR_ERR), None)
+                    for rep in reps]
+            vals = [v for v in vals if v is not None]
+            cap[n] = st.mean(vals) if len(vals) == len(reps) else None
+        return cap
+
+    def p_and_binding(nfr, cap):
+        best, binding = None, None
+        for i in range(0, 161):
+            p = 0.50 + 0.005 * i
+            hit = [(rep, n, s) for (rep, n), ss in series.items() if cap.get(n) for s in ss
+                   if s["rate"] <= p * cap[n] and bad(s, nfr)]
+            if hit:
+                binding = hit
+                break
+            best = p
+        return best, binding
+
+    f = lambda x, d=3: "–" if x is None else f"{x:.{d}f}"
+    out = ["# The latency-load curve: checks after the data (not part of A44's declared rule)", "",
+           "Made by `latency_curve.py --posthoc` from the same runs (`latency_curve/run{1,2,3}.csv`, AC only).", ""]
+
+    cap = capacity(NFR_P95)
+    p, binding = p_and_binding(NFR_P95, cap)
+    out += ["## 1. What sets p", "", f"p = {f(p)}. The first steps that break the NFR at a higher p:", ""]
+    for rep, n, s in binding:
+        readings = " / ".join(f(s.get(f"p95_{t}")) for t in READ_AT)
+        out.append(f"- rep {rep}, {n} pod(s): {s['rate']} rps = {s['rate'] / cap[n]:.1%} of C'(N) "
+                   f"({s['share']:.0%} of v15's), ingress {readings} s, k6 {f(s.get('k6_p95'))} s, "
+                   f"step {s['index'] + 1} after fresh pods")
+    out.append("")
+
+    bands = [(0, .7), (.7, .8), (.8, .85), (.85, .9), (.9, .95), (.95, 1.0), (1.0, 1.05), (1.05, 1.1), (1.1, 1.3)]
+    out += ["## 2. How often a step breaks the NFR (any of its three ingress readings), by share of C'(N)", "",
+            "| Share of C'(N) | Steps | Broke the NFR | Share broken | Median p95 (+89) |", "|---|---|---|---|---|"]
+    allsteps = [(s["rate"] / cap[n], s) for (rep, n), ss in series.items() for s in ss]
+    for lo, hi in bands:
+        v = [s for x, s in allsteps if lo <= x < hi]
+        if v:
+            k = sum(bad(s, NFR_P95) for s in v)
+            out.append(f"| {lo:.0%}–{hi:.0%} | {len(v)} | {k} | {k / len(v):.0%} | "
+                       f"{st.median(s['p95_89'] for s in v if s.get('p95_89') is not None):.3f} |")
+    out.append("")
+
+    early = [(rep, n, s) for (rep, n), ss in series.items() for s in ss if s["rate"] / cap[n] < 0.80]
+    hot = [(rep, n, s) for rep, n, s in early if (s.get("p95_89") or 0) > 0.28 or bad(s, 0.30)]
+    out += ["## 3. Steps below 80% of capacity with a p95 above 0.28–0.30 s (the fresh-pod question)", "",
+            f"{len(hot)} of {len(early)} steps below 80%:", ""]
+    for rep, n, s in hot:
+        out.append(f"- rep {rep}, {n} pod(s), {s['rate'] / cap[n]:.0%} of C'(N), step {s['index'] + 1} after fresh "
+                   f"pods: ingress {' / '.join(f(s.get(f'p95_{t}')) for t in READ_AT)} s")
+    out.append("")
+
+    out += ["## 4. The same rule for other objectives", "",
+            "| NFR | C'(N) for 1–5 pods (rps) | p | p95 at p × C'(N), median (range) | as a share of the NFR |",
+            "|---|---|---|---|---|"]
+    for nfr in (0.30, 0.35, 0.40, 0.50):
+        c = capacity(nfr)
+        if any(v is None for v in c.values()):
+            out.append(f"| {nfr} s | not reached in every repetition | | | |")
+            continue
+        pn, _ = p_and_binding(nfr, c)
+        lv = [interp(series[(rep, n)], pn * c[n], "p95_89") for rep in reps for n in pods] if pn else []
+        lv = [v for v in lv if v is not None]
+        out.append(f"| {nfr} s | {' / '.join(f'{c[n]:.1f}' for n in pods)} | {f(pn)} | "
+                   f"{st.median(lv):.3f} ({min(lv):.3f}–{max(lv):.3f}) | {st.median(lv) / nfr:.0%} |")
+    out.append("")
+    (HERE / "latency_curve_posthoc.md").write_text("\n".join(out))
+    print("\n".join(out))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=int)
     ap.add_argument("--pods", default="1,2,3,4,5")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--posthoc", action="store_true")
     a = ap.parse_args()
-    if a.check:
+    if a.posthoc:
+        posthoc()
+    elif a.check:
         check()
     elif a.report:
         report()

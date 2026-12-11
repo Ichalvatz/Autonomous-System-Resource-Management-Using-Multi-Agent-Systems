@@ -129,6 +129,14 @@ The comparison is against the native Kubernetes HPA.
               of capacity does.
             - L1 bounds p to 87.4–92.8%. Request → new pod ready: 40 s median (30–51) in 28 scale-ups.
             - Proposal: safe = p × capacity, p by a rule declared first, plus 3 capacity runs with fine steps.
+            - **Measured 10–11/12 (A44, the user asked for a slow test):** `data_study/latency_curve.py` (slow ladder,
+              2% of capacity per 90 s, 1–5 pods, 3 repetitions, to above the NFR; rule declared first, commit `6a2298d`).
+              - p = 86% of capacity (p95 there 0.235 s); today's 0.25 s sits at 86.8%, so v16's model stays.
+              - v15's capacity holds within ±9%.
+              - The NFR never broke below 85% of capacity (0/96 steps); 85–90% 5%, 95–100% 36%, 100–105% 79%.
+              - Above the NFR the curve is ~1.5× steeper, not 5× (the 10/12 explanation overstated).
+              - For NFR 0.5 s the same rule gives p 92.5%, ~0.31 s.
+              - What transfers is the procedure, not a fixed number. Awaits the user.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
