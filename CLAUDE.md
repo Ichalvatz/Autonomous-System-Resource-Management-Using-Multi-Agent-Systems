@@ -162,6 +162,10 @@ The comparison is against the native Kubernetes HPA.
                   - The margin S → C (1 pod 56.8 → 67.6) is what the reaction uses. In v16.1 the 2nd pod was
                     ready 14–24 s after the request, at 63–67 rps, with p95 ≤ 0.251 s. The trend look-ahead
                     sets how many pods, not when (A39.1).
+                - **One more test after the decision (12/12, the user doubted the 57.7 rps break; rule declared first):**
+                  ladder 8 + a hold of 30 steps at S(1) = 56.8 rps (`latency_curve_hold.py`,
+                  `latency_curve_queue_extra.sh`). 2/30 broke (6.7%; 0–4 agrees with the 5%), both in one slow
+                  ~6-min stretch of the machine. With 8 ladders S(1) = 56.6 (52.5–60.3), p = 0.845. v16 unchanged.
                 - The older A44 scripts accept 1-pod-only repetitions; their md files stay the record of repetitions 1–3.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
