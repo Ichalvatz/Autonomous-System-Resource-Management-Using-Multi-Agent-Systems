@@ -25,6 +25,9 @@ Repeated runs (v15, the user: "3 experiments and take the average"):
       repeat takes ~70 min instead of ~90. The rules are the same.
   python 5-ml-training/capacity_discovery.py --combine capacity_runs/run1.json capacity_runs/run2.json ...
       capacity_table.json = the mean of the runs per count (safe and limit), with every run's values kept.
+Topic 8 (12/12, the system up to 8 pods): --pods 6,7,8 measures only those counts, and --stem names the run's files
+(capacity_runs/<stem>.json and <stem>_log.csv), so the 1-5 runs and capacity_table.json are not touched:
+  python 5-ml-training/capacity_discovery.py --run 1 --pods 6,7,8 --stem p678_run1 --warm-start capacity_runs/p678_seed.json
 """
 import argparse
 import json
@@ -138,21 +141,27 @@ def main():
     parser.add_argument("--run", type=int, help="a repeated run: write capacity_runs/run<N>.json, not capacity_table.json")
     parser.add_argument("--warm-start", help="an earlier run's table: start each ladder near its safe rate")
     parser.add_argument("--combine", nargs="+", help="run tables to average into capacity_table.json")
+    parser.add_argument("--pods", help="comma-separated pod counts (default 1..MAX_PODS)")
+    parser.add_argument("--stem", help="with --run: the run's file name stem (default run<N>)")
     args = parser.parse_args()
+    replica_range = [int(x) for x in args.pods.split(",")] if args.pods else REPLICA_RANGE
     if args.combine:
         combine(args.combine)
         return
     if args.run:
         RUNS_DIR.mkdir(exist_ok=True)
-        LOG_CSV = RUNS_DIR / f"run{args.run}_log.csv"
-        CAPACITY_JSON = RUNS_DIR / f"run{args.run}.json"
+        stem = args.stem or f"run{args.run}"
+        LOG_CSV = RUNS_DIR / f"{stem}_log.csv"
+        CAPACITY_JSON = RUNS_DIR / f"{stem}.json"
+        if CAPACITY_JSON.exists():
+            raise SystemExit(f"{CAPACITY_JSON} exists; not overwriting")
         RUN_LOG = HERE / "runs" / f"capacity_run{args.run}_{datetime.now():%Y%m%d_%H%M}.k6.log"
     earlier = json.loads(Path(args.warm_start).read_text()) if args.warm_start else {}
     RUN_LOG.parent.mkdir(exist_ok=True)
     make_token_pool()
     rows, table = [], {}
     start = START_RPS
-    for replicas in REPLICA_RANGE:
+    for replicas in replica_range:
         start = warm_start(replicas, earlier) or start
         table[replicas] = discover(replicas, start, rows)
         print(f"--> {replicas} pod(s): {table[replicas]}", flush=True)

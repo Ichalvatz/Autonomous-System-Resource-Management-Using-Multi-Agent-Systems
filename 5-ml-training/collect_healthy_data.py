@@ -27,6 +27,11 @@ The training-data study (2026-11-27, design_decisions.md A37; the supervisors' m
       -> data_study/healthy_run<N>.csv: each count's ramp from its start up to its top and back, at the same ramp speed
       as the default collection (the default band is the part between its bottom and its safe rate), so every
       candidate band (safe level, overlap) is a cut of the same readings. The default run is unchanged.
+Topic 8 (12/12, up to 8 pods): --pods 6,7,8 collects only those counts (--starts / --tops then follow --pods), --table
+adds the capacity of counts not in capacity_table.json (the ramp speed is set from it), --stem names the output
+(data_study/<stem>.csv); the 1-pod low end runs only when 1 is among the counts:
+  python 5-ml-training/collect_healthy_data.py --run 1 --pods 6,7,8 --table capacity_runs/p678_mean.json \
+      --stem healthy_p678_run1 --starts ... --tops ...
 """
 import argparse
 import json
@@ -145,12 +150,16 @@ def main():
     parser.add_argument("--run", type=int, help="a study run (A37): write data_study/healthy_run<N>.csv")
     parser.add_argument("--starts", help="per count 1..MAX_PODS, comma-separated: the ramp's start (rps)")
     parser.add_argument("--tops", help="per count 1..MAX_PODS, comma-separated: the ramp's top (rps)")
+    parser.add_argument("--pods", help="comma-separated pod counts (default 1..MAX_PODS)")
+    parser.add_argument("--table", help="JSON with the max_safe_rps of counts not in capacity_table.json")
+    parser.add_argument("--stem", help="with --run: the output's name stem in data_study/ (default healthy_run<N>)")
     args = parser.parse_args()
-    per_count = lambda s: dict(zip(REPLICA_RANGE, (float(x) for x in s.split(",")))) if s else {}
+    replica_range = [int(x) for x in args.pods.split(",")] if args.pods else REPLICA_RANGE
+    per_count = lambda s: dict(zip(replica_range, (float(x) for x in s.split(",")))) if s else {}
     starts, tops = per_count(args.starts), per_count(args.tops)
     if args.run:
         (HERE / "data_study").mkdir(exist_ok=True)
-        OUTPUT_CSV = HERE / "data_study" / f"healthy_run{args.run}.csv"
+        OUTPUT_CSV = HERE / "data_study" / f"{args.stem or f'healthy_run{args.run}'}.csv"
         RUN_LOG = HERE / "runs" / f"collect_study_run{args.run}_{datetime.now():%Y%m%d_%H%M}.k6.log"
         if OUTPUT_CSV.exists():
             sys.exit(f"{OUTPUT_CSV} exists; not overwriting")
@@ -165,11 +174,14 @@ def main():
         collect_low_end(rows)
     else:
         table = {int(k): v for k, v in json.loads(CAPACITY_JSON.read_text()).items()}
+        if args.table:
+            table.update({int(k): v for k, v in json.loads(Path(args.table).read_text()).items() if int(k) not in table})
         rows = []
-        for replicas in REPLICA_RANGE:
+        for replicas in replica_range:
             lo = LOW_RPS if replicas == 1 else OVERLAP * table[replicas - 1]["max_safe_rps"]
             collect(replicas, lo, table[replicas]["max_safe_rps"], rows, starts.get(replicas), tops.get(replicas))
-        collect_low_end(rows)
+        if 1 in replica_range:
+            collect_low_end(rows)
     restart_and_wait(1)
     print(f"\n{len(rows)} readings -> {OUTPUT_CSV}")
     print(f"collection ended {time.time():.0f} ({datetime.now():%Y-%m-%d %H:%M:%S})", flush=True)

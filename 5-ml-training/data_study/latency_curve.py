@@ -13,6 +13,10 @@ No LLM; the detector must be off and no HPA / ScaledObject may exist.
   python3 5-ml-training/data_study/latency_curve.py --run 1 [--pods 1,2,3,4,5]   -> data_study/latency_curve/run1.csv
   python3 5-ml-training/data_study/latency_curve.py --check                       -> one 30 s step at 10 rps, printed
   python3 5-ml-training/data_study/latency_curve.py --report                      -> data_study/latency_curve.md
+Topic 8 (12/12, up to 8 pods): --cap-file adds the C̄(N) of counts not in capacity_table.json ({"6": {"slo_limit_rps":
+...}}), and --stem names the output (latency_curve/<stem>.csv), so the run<N>.csv files of A44 are not touched:
+  python3 5-ml-training/data_study/latency_curve.py --run 1 --pods 6,7,8 --cap-file ../capacity_runs/p678_mean.json \
+      --stem p678_run1
 """
 import argparse
 import csv
@@ -119,10 +123,10 @@ def save(rows, path):
         w.writerows(rows)
 
 
-def measure(rep, pods):
+def measure(rep, pods, stem=None):
     preflight()
     OUT.mkdir(exist_ok=True)
-    path = OUT / f"run{rep}.csv"
+    path = OUT / f"{stem or f'run{rep}'}.csv"
     if path.exists():
         path.rename(path.with_name(f"run{rep}.{datetime.now():%Y%m%d_%H%M%S}.csv"))
     k6_log = ML / "runs" / f"latency_curve_run{rep}_{datetime.now():%Y%m%d_%H%M}.k6.log"
@@ -408,7 +412,12 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--posthoc", action="store_true")
+    ap.add_argument("--cap-file", help="JSON with the C̄(N) (slo_limit_rps) of counts not in capacity_table.json")
+    ap.add_argument("--stem", help="the output's name stem (default run<N>)")
     a = ap.parse_args()
+    if a.cap_file:
+        extra = json.loads(Path(a.cap_file).read_text())
+        CAP.update({int(n): v["slo_limit_rps"] for n, v in extra.items() if int(n) not in CAP})
     if a.posthoc:
         posthoc()
     elif a.check:
@@ -416,7 +425,7 @@ def main():
     elif a.report:
         report()
     elif a.run:
-        measure(a.run, [int(x) for x in a.pods.split(",")])
+        measure(a.run, [int(x) for x in a.pods.split(",")], a.stem)
     else:
         ap.error("--run N, --check or --report")
 
