@@ -174,6 +174,12 @@ The comparison is against the native Kubernetes HPA.
                   ladder 8 + a hold of 30 steps at S(1) = 56.8 rps (`latency_curve_hold.py`,
                   `latency_curve_queue_extra.sh`). 2/30 broke (6.7%; 0–4 agrees with the 5%), both in one slow
                   ~6-min stretch of the machine. With 8 ladders S(1) = 56.6 (52.5–60.3), p = 0.845. v16 unchanged.
+                - **70% of the NFR on 6 NFRs (12/12, `latency_curve_nfr_share.py`):** risk at the alarm ≤ 9% for
+                  0.30–0.35 s, up to 13–28% for 0.40–1.00 s; the share that gives 5% falls 74% → 53%.
+                - **Topic 5 closed for good (12/12, the user's final decision):** safe level = 70% of the NFR = 0.25 s for
+                  us (as in v16); it transfers to nearby NFRs (0.30–0.35 s measured); a very different NFR needs a quick
+                  slow-ladder measurement (the 1-in-20 point per pod count). The margin proposals (look-ahead, a fixed
+                  ramp R) were not adopted; request → new pod ready measured 9–32 s (median 20) in 32 scale-ups.
                 - The older A44 scripts accept 1-pod-only repetitions; their md files stay the record of repetitions 1–3.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
