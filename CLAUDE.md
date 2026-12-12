@@ -121,6 +121,9 @@ The comparison is against the native Kubernetes HPA.
           - **Topic 2 closed (10/12, A43):** the Isolation Forest stays in the notes for the paper (its history, and a check
             on the v16 data: `thesis_notes/figures/if_check_v16.py`); nothing changes in code or deck.
           - **Topic 3 closed (10/12):** "κομπλέ" with the training data (A37); no change.
+          - **Topic 4 closed (12/12, after_meeting §4):** k6 already does not wait (open model). VUs = rate × response
+            time (~5 on average in normal load, 106 in stuck). A waiting VU costs no CPU, and k6 used ~4% of one core at
+            63 rps. No change; k6 on another machine goes with topic 7.
           - **Topic 5 analysed (10/12, before topic 4, the user's request; the proposal awaits the user):** the supervisors
             want the 0.25 s safe level as a percentage that gives another NFR its own level automatically.
             - `5-ml-training/data_study/safe_fraction.py` → `.md`, from recorded data only.
