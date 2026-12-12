@@ -121,7 +121,7 @@ The comparison is against the native Kubernetes HPA.
           - **Topic 2 closed (10/12, A43):** the Isolation Forest stays in the notes for the paper (its history, and a check
             on the v16 data: `thesis_notes/figures/if_check_v16.py`); nothing changes in code or deck.
           - **Topic 3 closed (10/12):** "κομπλέ" with the training data (A37); no change.
-          - **Topic 6 tested (12/12, A45; awaits the user):** which history of its decisions the agent sees, offline
+          - **Topic 6 closed (12/12, A45, the user's decision: A now; A vs C again when topic 11 changes the scenarios and the agent):** which history of its decisions the agent sees, offline
             with the real LLM on the 16 v16.1 wake-ups (`4-load-testing/history_eval.py` → `history_eval.md`, rule
             declared first). A today (15 min) / B the last 10 STABLE / C 15 min + 10 earlier, right and wrong, with
             what followed: mixshift no-restart 12 / 11 / 13 of 16, faults 7 / 8 / 8 of 8. None reaches +3, so A stays.
