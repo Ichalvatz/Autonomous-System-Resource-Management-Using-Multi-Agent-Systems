@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Όριο συναγερμού ανά pod</title>
+<meta name="claude:search" content="Εξηγητική σελίδα με διαγράμματα από τεστ φορτίου: πώς βρίσκεται το φορτίο όπου πρέπει να χτυπά ο συναγερμός για κάθε αριθμό pods. Ο αναγνώστης σύρει τον κίνδυνο και βλέπει πού μπαίνει ο συναγερμός πάνω στην καμπύλη συχνότητας σπασίματος, μια σκάλα φορτίου βήμα-βήμα και το περιθώριο ως τη χωρητικότητα. Λευκό φόντο, μαύρα γράμματα, πορτοκαλοκόκκινο για τα σπασίματα. Explainer, load test, SLO threshold.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@800&family=Fira+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#141414,#f2ebe7);--ink2:light-dark(#5c5c5c,#ab9f99);
+--grid:light-dark(#e9e9e9,#2b2320);--axis:light-dark(#c2c2c2,#4b403c);
+--red:light-dark(#ff4a1c,#ff5a2e);--blue:light-dark(#257de0,#338ced);--gray:light-dark(#c8c8c8,#594e4a);
+--z0:light-dark(rgba(37,125,224,.10),rgba(51,140,237,.16));--z1:light-dark(rgba(255,74,28,.10),rgba(255,90,46,.15));
+--z2:light-dark(rgba(255,74,28,.22),rgba(255,90,46,.30));
+--dark:light-dark(#141414,#1d1512);--onDark:#f2ebe7;--card:light-dark(#f6f6f6,#1d1613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Fira Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Fira Sans Condensed","Fira Sans",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0 0 14px}
+h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+h2{font-size:clamp(26px,3.4vw,38px);max-width:28ch}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;color:var(--ink2);max-width:62ch}
+.scroll{overflow-x:auto;display:flex;gap:18px;padding:12px 0 0;white-space:nowrap}
+.scroll a{flex:none;color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--axis);padding:6px 0;font-size:15px}
+.scroll a:hover,.scroll a:focus-visible{color:var(--ink);border-color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:22px}
+@media(min-width:980px){.hero{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-items:start}}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.fig b{display:block;font:800 clamp(28px,4vw,44px)/1 "Fira Sans Condensed","Fira Sans",sans-serif}
+.fig span{display:block;color:var(--ink2);font-size:14px;margin-top:4px}
+.fig.a b{color:var(--red)}
+svg.ch{display:block;width:100%;overflow:visible}
+.ctl{background:var(--card);padding:18px;border-radius:6px}
+.ctl label{font-weight:600;display:block;margin-bottom:6px}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
+.pre{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+button{font:inherit;font-size:16px;min-height:44px;min-width:56px;padding:0 14px;border-radius:6px;border:1px solid var(--axis);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ro{display:grid;gap:10px}
+.ro div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--grid);padding-top:8px}
+.ro strong{font-size:20px;white-space:nowrap}
+.note{color:var(--ink2);font-size:14.5px}
+figure{margin:18px 0 0}
+figcaption{color:var(--ink2);font-size:15px;margin-top:8px;max-width:75ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14.5px;color:var(--ink2);margin:6px 0 0}
+.key i{display:inline-block;vertical-align:middle;margin-right:6px}
+.kl{width:18px;height:0;border-top:2px solid}
+.kd{width:10px;height:10px;border-radius:50%}
+.kb{width:12px;height:12px;border-radius:2px}
+.kdash{width:18px;height:0;border-top:2px dashed var(--ink2)}
+.kt{width:2px;height:14px;background:var(--ink)}
+.alt{background:var(--card)}
+.rows{margin-top:16px}
+.rw{display:grid;grid-template-columns:70px minmax(0,1fr) 104px;gap:10px;align-items:center;min-height:46px}
+.rw b{font-weight:600}
+.rw .v{text-align:right;font-weight:600;white-space:nowrap}
+.rw .v small{display:block;font-weight:400;color:var(--ink2);font-size:13px}
+.trk{position:relative;height:30px;background:var(--z0);border-radius:4px}
+.trk .zm{position:absolute;top:0;bottom:0;background:var(--z1)}
+.trk .zo{position:absolute;top:0;bottom:0;right:0;background:var(--z2);border-radius:0 4px 4px 0}
+.trk .ci{position:absolute;top:14px;height:2px;background:var(--ink2)}
+.trk .one{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--ink2)}
+.trk .tick{position:absolute;top:3px;bottom:3px;width:2px;background:var(--ink);margin-left:-1px}
+.trk .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
+.ax{position:relative;height:20px;margin-left:80px;margin-right:114px;color:var(--ink2);font-size:13px}
+.ax span{position:absolute;transform:translateX(-50%)}
+.dk{background:var(--dark);color:var(--onDark)}
+.dk h2{color:var(--onDark)}
+.dk .lead,.dk .note{color:#c9bdb7}
+ol.steps{list-style:none;padding:0;margin:20px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+ol.steps li{background:rgba(255,255,255,.07);border-radius:6px;padding:16px 16px 16px;position:relative}
+ol.steps li b{display:block;font:800 22px/1.1 "Fira Sans Condensed","Fira Sans",sans-serif;margin-bottom:6px}
+ol.steps li b::after{content:" →";color:#ff5a2e}
+ol.steps li:last-child b::after{content:""}
+.pick{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:8px}
+@media(min-width:760px){.pick{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pick div{border-top:2px solid #ff5a2e;padding-top:10px}
+.pick div+div{border-top-color:#8f837d}
+.pick b{display:block;font-size:18px;margin-bottom:4px}
+footer{font-size:14px;color:var(--ink2)}
+code{font-size:.92em;overflow-wrap:anywhere}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;max-width:280px;line-height:1.35}
+#tip strong{display:block;font-size:15.5px}
+.grid{stroke:var(--grid);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1}
+.tk{fill:var(--ink2);font-size:12.5px}
+.lab{fill:var(--ink);font-size:13px}
+.lab2{fill:var(--ink2);font-size:12.5px}
+.ref{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.curve{stroke:var(--ink);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fr{fill:var(--red)}.fb{fill:var(--blue)}.fi{fill:var(--ink)}
+.sr{stroke:var(--red)}.sb{stroke:var(--blue)}.si{stroke:var(--ink)}.sg{stroke:var(--gray)}
+.ring{stroke:var(--bg);stroke-width:2}
+.z0{fill:var(--z0)}.z1{fill:var(--z1)}.z2{fill:var(--z2)}
+[data-tip]{cursor:default}
+rect[data-tip]:hover,path[data-tip]:hover,circle[data-tip]:hover{opacity:.78}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="in">
+<h1>Στο 1 pod ο συναγερμός μπαίνει στα 56.8 rps, εκεί όπου το NFR σπάει μία φορά στις είκοσι</h1>
+<p class="lead">Μια <b>σκάλα</b> είναι ένα τεστ: το φορτίο ανεβαίνει σκαλί-σκαλί, 90 s το καθένα, μέχρι λίγο πάνω από εκεί όπου σπάει το NFR. Κάναμε 7 σκάλες για το 1 pod. Ένα σκαλί <b>σπάει</b> όταν έστω μία από τις 3 μετρήσεις του p95 περάσει τα 0.35 s.</p>
+<nav class="scroll" aria-label="Ενότητες">
+<a href="#kampyli">Η καμπύλη</a><a href="#skala">Τι είναι μια σκάλα</a><a href="#polles">Γιατί πολλές σκάλες</a><a href="#perithorio">Το περιθώριο</a><a href="#anapod">Ανά αριθμό pods</a><a href="#allo">Σε άλλο σύστημα</a>
+</nav>
+<div class="hero" id="kampyli">
+<div>
+<div class="figs">
+<div class="fig a"><b id="fA">56.8 rps</b><span>συναγερμός: σπάει το <span id="fR" style="display:inline;margin:0">5</span>% των σκαλιών</span></div>
+<div class="fig"><b>67.6 rps</b><span>χωρητικότητα: σπάει το 50%</span></div>
+<div class="fig"><b id="fM">10.8 rps</b><span>περιθώριο ανάμεσα στα δύο</span></div>
+</div>
+<figure style="margin:0"><svg class="ch" id="hero" role="img" aria-label="Συχνότητα σπασίματος του NFR ανά φορτίο για το 1 pod, από 7 σκάλες, με την καμπύλη που περνά από τα σημεία. Σπάει 5% στα 56.8 rps και 50% στα 67.6 rps."></svg>
+<figcaption>Κάθε στήλη: από όλα τα σκαλιά των 7 σκαλών σε εκείνο το φορτίο, πόσα έσπασαν (π.χ. 4/14 = 4 από 14). Η μαύρη γραμμή είναι η καμπύλη που περνά από τις στήλες· από αυτήν διαβάζουμε το 5% και το 50%. Κάτω από τα 45 rps έσπασαν <span id="below">0</span> σκαλιά. Περάστε τον δείκτη πάνω από μια στήλη για τα νούμερα.</figcaption></figure>
+</div>
+<div class="ctl">
+<label for="risk">Πόσο ρίσκο δεχόμαστε στον συναγερμό</label>
+<input type="range" id="risk" min="1" max="20" step="0.5" value="5" aria-describedby="riskTxt">
+<div class="pre" role="group" aria-label="Έτοιμες τιμές">
+<button type="button" data-r="1">1%</button><button type="button" data-r="5" aria-pressed="true">5%</button><button type="button" data-r="10">10%</button>
+</div>
+<div class="ro" id="riskTxt">
+<div><span>Ρίσκο</span><strong id="rR">5%</strong></div>
+<div><span>Ο συναγερμός χτυπά στα</span><strong id="rA">56.8 rps</strong></div>
+<div><span>Περιθώριο ως τη χωρητικότητα</span><strong id="rM">10.8 rps</strong></div>
+<div><span>Ως ποσοστό της χωρητικότητας</span><strong id="rP">84%</strong></div>
+</div>
+<p class="note" style="margin-top:12px">Λιγότερο ρίσκο: ο συναγερμός χτυπά νωρίτερα, άρα περισσότερα pods (κόστος). Περισσότερο ρίσκο: χτυπά αργότερα και μένει λιγότερο περιθώριο. Το 5% είναι η μόνη τιμή που διαλέξαμε εμείς.</p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band alt" id="skala">
+<div class="in">
+<h2>Μια σκάλα: το φορτίο ανεβαίνει σκαλί-σκαλί για ~40 λεπτά</h2>
+<p>Η σκάλα 5, 1 pod. Κάθε στήλη είναι ένα σκαλί: 90 s σε σταθερό φορτίο. Τα δύο πρώτα (50% και 70% της χωρητικότητας) είναι ζέσταμα· από το 76% το φορτίο ανεβαίνει 2% τη φορά, +1.4 rps. Από κάτω, οι 3 μετρήσεις του p95 κάθε σκαλιού. Αν έστω μία περάσει τα 0.35 s, το σκαλί μετρά «έσπασε».</p>
+<div class="key"><span><i class="kb" style="background:var(--blue)"></i>καθαρό σκαλί / μέτρηση</span><span><i class="kb" style="background:var(--red)"></i>έσπασε</span></div>
+<figure>
+<svg class="ch" id="lad" role="img" aria-label="Το φορτίο κάθε σκαλιού της σκάλας 5, από 34.4 έως 83.8 rps, χρωματισμένο ανάλογα με το αν έσπασε."></svg>
+<svg class="ch" id="lad2" role="img" aria-label="Οι τρεις μετρήσεις p95 κάθε σκαλιού της σκάλας 5, με τη γραμμή του NFR στα 0.35 s."></svg>
+<figcaption>Στα 57.7 rps μία μόνο μέτρηση έφτασε τα 0.364 s, και μετά τα σκαλιά ήταν καθαρά ως τα 67.3 rps. Ένα μεμονωμένο σπάσιμο, όχι ακόμα το όριο. Από τα 68.7 rps σπάει σχεδόν κάθε σκαλί.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="polles">
+<div class="in">
+<h2>Κάθε σκάλα σπάει λίγο αλλού, γι' αυτό μετράμε πόσο συχνά</h2>
+<p>Οι 7 σκάλες του 1 pod: το χειρότερο p95 κάθε σκαλιού. Η τελεία είναι το πρώτο σπάσιμο κάθε σκάλας: 57.7, 66.0, 61.8, 67.3, 57.7, 61.8, 70.1 rps. Το μηχάνημα έχει γρήγορες και αργές περιόδους, και μια σκάλα πέφτει ολόκληρη σε μία από αυτές. Αν κρατούσαμε μία σκάλα, το αποτέλεσμα θα ήταν θέμα τύχης.</p>
+<div class="key"><span><i class="kl" style="border-color:var(--blue)"></i>σκάλα 7, η πιο γρήγορη</span><span><i class="kl" style="border-color:var(--ink)"></i>σκάλα 1, η πιο αργή</span><span><i class="kl" style="border-color:var(--gray)"></i>οι άλλες 5</span><span><i class="kd" style="background:var(--red)"></i>πρώτο σπάσιμο</span></div>
+<figure>
+<svg class="ch" id="var" role="img" aria-label="Το χειρότερο p95 κάθε σκαλιού ανά φορτίο για τις 7 σκάλες του 1 pod. Το πρώτο σπάσιμο κυμαίνεται από 57.7 έως 70.1 rps."></svg>
+<figcaption>Πάνω από 1 s οι γραμμές κόβονται. Μία σκάλα μόνη της θα έδινε ποσοστό από 73% έως 93%· οι 7 μαζί δίνουν 84% (79–89%).</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alt" id="perithorio">
+<div class="in">
+<h2>Το περιθώριο στην πράξη: το 2ο pod ήρθε λίγο πριν από τη χωρητικότητα</h2>
+<p>Καμπάνια v16.1, τα 3 runs κανονικού φορτίου, η αλλαγή από 1 σε 2 pods. Χρόνος 0 = ο συναγερμός, δηλαδή το αίτημα για 2ο pod. Το φορτίο ανεβαίνει ~20 rps το λεπτό.</p>
+<div class="key"><span><i class="kl" style="border-color:var(--ink)"></i>1 pod εξυπηρετεί</span><span><i class="kl" style="border-color:var(--blue)"></i>2 pods εξυπηρετούν</span><span><i class="kd" style="background:var(--blue)"></i>το 2ο pod έτοιμο</span></div>
+<div class="two">
+<figure>
+<svg class="ch" id="tl" role="img" aria-label="Το φορτίο γύρω από το αίτημα για 2ο pod στα 3 runs. Το αίτημα έγινε στα 57 έως 60 rps και το 2ο pod ήταν έτοιμο 14 έως 24 s μετά, στα 63 έως 67 rps."></svg>
+<figcaption>Το αίτημα έγινε στα 57–60 rps. Το 2ο pod ήταν έτοιμο 14–24 s μετά, στα 63–67 rps, λίγο κάτω από το 67.6. Οι ζώνες αφορούν το 1 pod· με 2 pods η χωρητικότητα είναι 133 rps.</figcaption>
+</figure>
+<figure>
+<svg class="ch" id="tl2" role="img" aria-label="Το p95 του λεπτού στο ίδιο διάστημα: έμεινε κάτω από 0.26 s, μακριά από το NFR των 0.35 s."></svg>
+<figcaption>Το p95 έμεινε ≤ 0.251 s, μακριά από τα 0.35 s: 0 s παραβίαση. Το περιθώριο έφτασε, αλλά χρειάστηκε σχεδόν όλο. Με ράμπα δύο φορές πιο απότομη θα τελείωνε πριν έρθει το pod.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band" id="anapod">
+<div class="in">
+<h2>Κάθε αριθμός pods έχει το δικό του όριο</h2>
+<p>Με περισσότερα pods ο θόρυβος μοιράζεται και εξομαλύνεται, οπότε ο συναγερμός πάει πιο κοντά στη χωρητικότητα: 84% στο 1 pod, 89–93% στα 2–5. Αν βάζαμε ένα ποσοστό για όλους, το μικρότερο (84%), τα πολλά pods θα ζητούσαν βοήθεια πολύ νωρίς.</p>
+<div class="key"><span><i class="kd" style="background:var(--red)"></i>συναγερμός S(N), με το διάστημά του</span><span><i class="kt"></i>κορυφή ζώνης του σημερινού μοντέλου v16</span><span><i class="kdash"></i>ένα ποσοστό για όλους (84%)</span></div>
+<div class="rows" id="rows"></div>
+<div class="ax" id="ax"></div>
+<p class="note" style="margin-top:14px">Η μπάρα κάθε γραμμής είναι το φορτίο ως ποσοστό της δικής του χωρητικότητας (100% = σπάει το 50%). Με ένα ποσοστό για όλους, τα 5 pods θα σταματούσαν στα 250 αντί για 271 rps και τα 2 pods στα 112 αντί για 119. Το v16 είναι ήδη στο όριο ή λίγο κάτω, σε κάθε αριθμό pods.</p>
+</div>
+</section>
+
+<section class="band dk" id="allo">
+<div class="in">
+<h2>Σε άλλο σύστημα ή άλλο mix: ίδια διαδικασία, νέα νούμερα</h2>
+<p class="lead">Δεν μεταφέρουμε το 56.8 ούτε το 84%. Μεταφέρουμε τα τέσσερα βήματα.</p>
+<ol class="steps">
+<li><b>Σκάλες</b>Για κάθε αριθμό pods: το φορτίο σκαλί-σκαλί, 90 s το καθένα, ως πάνω από το NFR. Μερικές επαναλήψεις (εδώ ~9 ώρες για 1–5 pods × 3).</li>
+<li><b>Μέτρημα</b>Σε κάθε φορτίο, πόσα σκαλιά έσπασαν το NFR, π.χ. 4 από 14.</li>
+<li><b>Καμπύλη</b>Εκεί όπου σπάει το 5%: ο συναγερμός. Εκεί όπου σπάει το 50%: η χωρητικότητα.</li>
+<li><b>Εκπαίδευση</b>Το SVM μαθαίνει υγιή δεδομένα μέχρι τον συναγερμό κάθε αριθμού pods.</li>
+</ol>
+<div class="pick">
+<div><b>Διαλέγουμε εμείς</b>Το NFR (p95 0.35 s, σφάλματα 1%) και το ρίσκο στον συναγερμό (5%).</div>
+<div><b>Μετριούνται ξανά</b>Όλα τα άλλα: συναγερμός, χωρητικότητα και ποσοστό, για κάθε αριθμό pods, εφαρμογή, mix ή μέγεθος pod.</div>
+</div>
+<p class="note" style="margin-top:18px">Παράδειγμα: με 20% logins κάθε αίτημα είναι πιο βαρύ, οπότε όλη η καμπύλη μετακινείται αριστερά. Μια πρόχειρη μέτρηση έδωσε ασφαλές ~34 rps για το 1 pod αντί για ~57. Αν το mix αλλάξει ενώ τρέχει το σύστημα, το χειρίζεται η επαναβαθμονόμηση της Α40.</p>
+</div>
+</section>
+
+<footer class="band">
+<div class="in">Πηγές, όλες ήδη καταγεγραμμένες (καμία νέα μέτρηση): <code>5-ml-training/data_study/latency_curve/run1–7.csv</code> (σκάλες 10–12/12), <code>latency_curve_p_rule.md</code> (καμπύλη, όρια ανά αριθμό pods), καμπάνια v16.1 (<code>series.json</code>, <code>controller.log</code>), κορυφές v16 από <code>data_study/study.md</code>. Σχέδια: <code>thesis_notes/figures/a44_explainer/</code>.</div>
+</footer>
+<div id="tip" hidden></div>
+
+<script>
+{
+const D = {"ladders":{"1":[{"rate":34.4,"share":0.5,"time":"23:06:24","p95":[0.127,0.118,0.118],"broke":false},{"rate":48.1,"share":0.7,"time":"23:07:55","p95":[0.2,0.201,0.208],"broke":false},{"rate":52.2,"share":0.76,"time":"23:09:26","p95":[0.181,0.186,0.189],"broke":false},{"rate":53.6,"share":0.78,"time":"23:10:56","p95":[0.197,0.234,0.224],"broke":false},{"rate":55.0,"share":0.8,"time":"23:12:27","p95":[0.237,0.213,0.203],"broke":false},{"rate":56.3,"share":0.82,"time":"23:13:57","p95":[0.299,0.234,0.287],"broke":false},{"rate":57.7,"share":0.84,"time":"23:15:27","p95":[0.296,0.313,0.367],"broke":true},{"rate":59.1,"share":0.86,"time":"23:16:58","p95":[0.286,0.27,0.248],"broke":false},{"rate":60.5,"share":0.88,"time":"23:18:28","p95":[0.305,0.398,0.37],"broke":true},{"rate":61.8,"share":0.9,"time":"23:19:59","p95":[0.312,0.373,0.45],"broke":true},{"rate":63.2,"share":0.92,"time":"23:21:29","p95":[0.216,0.216,0.22],"broke":false},{"rate":64.6,"share":0.94,"time":"23:23:00","p95":[0.497,0.497,0.469],"broke":true},{"rate":66.0,"share":0.96,"time":"23:24:30","p95":[0.265,0.262,0.227],"broke":false},{"rate":67.3,"share":0.98,"time":"23:26:01","p95":[0.257,1.088,1.091],"broke":true}],"2":[{"rate":34.4,"share":0.5,"time":"01:48:56","p95":[0.121,0.117,0.099],"broke":false},{"rate":48.1,"share":0.7,"time":"01:50:27","p95":[0.124,0.13,0.134],"broke":false},{"rate":52.2,"share":0.76,"time":"01:51:57","p95":[0.191,0.2,0.2],"broke":false},{"rate":53.6,"share":0.78,"time":"01:53:28","p95":[0.19,0.21,0.191],"broke":false},{"rate":55.0,"share":0.8,"time":"01:54:58","p95":[0.207,0.217,0.216],"broke":false},{"rate":56.3,"share":0.82,"time":"01:56:29","p95":[0.256,0.225,0.226],"broke":false},{"rate":57.7,"share":0.84,"time":"01:57:59","p95":[0.283,0.27,0.253],"broke":false},{"rate":59.1,"share":0.86,"time":"01:59:30","p95":[0.151,0.173,0.185],"broke":false},{"rate":60.5,"share":0.88,"time":"02:01:00","p95":[0.18,0.203,0.242],"broke":false},{"rate":61.8,"share":0.9,"time":"02:02:30","p95":[0.23,0.217,0.178],"broke":false},{"rate":63.2,"share":0.92,"time":"02:04:01","p95":[0.245,0.236,0.226],"broke":false},{"rate":64.6,"share":0.94,"time":"02:05:32","p95":[0.283,0.262,0.274],"broke":false},{"rate":66.0,"share":0.96,"time":"02:07:02","p95":[0.372,0.304,0.26],"broke":true},{"rate":67.3,"share":0.98,"time":"02:08:33","p95":[0.416,0.332,0.316],"broke":true},{"rate":68.7,"share":1.0,"time":"02:10:03","p95":[0.277,0.273,0.287],"broke":false},{"rate":70.1,"share":1.02,"time":"02:11:34","p95":[0.35,0.269,0.261],"broke":false},{"rate":71.4,"share":1.04,"time":"02:13:04","p95":[0.428,0.325,0.33],"broke":true},{"rate":72.8,"share":1.06,"time":"02:14:35","p95":[0.268,0.272,0.376],"broke":true},{"rate":74.2,"share":1.08,"time":"02:16:05","p95":[0.685,0.671,0.725],"broke":true},{"rate":75.6,"share":1.1,"time":"02:17:36","p95":[0.623,0.663,0.477],"broke":true},{"rate":76.9,"share":1.12,"time":"02:19:06","p95":[0.433,0.289,0.35],"broke":true},{"rate":78.3,"share":1.14,"time":"02:20:37","p95":[0.642,0.766,0.795],"broke":true},{"rate":79.7,"share":1.16,"time":"02:22:08","p95":[0.645,0.495,0.457],"broke":true},{"rate":81.1,"share":1.18,"time":"02:23:38","p95":[0.758,0.726,0.74],"broke":true},{"rate":82.4,"share":1.2,"time":"02:25:09","p95":[0.686,0.874,0.875],"broke":true},{"rate":83.8,"share":1.22,"time":"02:26:40","p95":[0.823,0.919,1.047],"broke":true}],"3":[{"rate":34.4,"share":0.5,"time":"05:03:00","p95":[0.132,0.122,0.129],"broke":false},{"rate":48.1,"share":0.7,"time":"05:04:30","p95":[0.148,0.162,0.163],"broke":false},{"rate":52.2,"share":0.76,"time":"05:06:01","p95":[0.146,0.154,0.151],"broke":false},{"rate":53.6,"share":0.78,"time":"05:07:31","p95":[0.241,0.212,0.232],"broke":false},{"rate":55.0,"share":0.8,"time":"05:09:02","p95":[0.247,0.279,0.281],"broke":false},{"rate":56.3,"share":0.82,"time":"05:10:32","p95":[0.176,0.184,0.187],"broke":false},{"rate":57.7,"share":0.84,"time":"05:12:03","p95":[0.2,0.22,0.271],"broke":false},{"rate":59.1,"share":0.86,"time":"05:13:33","p95":[0.292,0.304,0.296],"broke":false},{"rate":60.5,"share":0.88,"time":"05:15:04","p95":[0.255,0.246,0.241],"broke":false},{"rate":61.8,"share":0.9,"time":"05:16:34","p95":[0.397,0.235,0.309],"broke":true},{"rate":63.2,"share":0.92,"time":"05:18:05","p95":[0.241,0.23,0.229],"broke":false},{"rate":64.6,"share":0.94,"time":"05:19:35","p95":[0.275,0.268,0.253],"broke":false},{"rate":66.0,"share":0.96,"time":"05:21:06","p95":[0.283,0.23,0.253],"broke":false},{"rate":67.3,"share":0.98,"time":"05:22:37","p95":[0.362,0.34,0.285],"broke":true},{"rate":68.7,"share":1.0,"time":"05:24:07","p95":[0.278,0.348,0.337],"broke":false},{"rate":70.1,"share":1.02,"time":"05:25:38","p95":[0.379,0.373,0.449],"broke":true},{"rate":71.4,"share":1.04,"time":"05:27:08","p95":[0.342,0.388,0.367],"broke":true},{"rate":72.8,"share":1.06,"time":"05:28:39","p95":[0.263,0.259,0.262],"broke":false},{"rate":74.2,"share":1.08,"time":"05:30:09","p95":[0.319,0.324,0.374],"broke":true},{"rate":75.6,"share":1.1,"time":"05:31:40","p95":[0.351,0.447,0.588],"broke":true},{"rate":76.9,"share":1.12,"time":"05:33:11","p95":[0.614,0.528,0.429],"broke":true},{"rate":78.3,"share":1.14,"time":"05:34:41","p95":[0.871,0.642,0.734],"broke":true},{"rate":79.7,"share":1.16,"time":"05:36:12","p95":[0.563,0.567,0.57],"broke":true},{"rate":81.1,"share":1.18,"time":"05:37:43","p95":[0.939,0.505,0.568],"broke":true},{"rate":82.4,"share":1.2,"time":"05:39:14","p95":[0.479,0.667,0.677],"broke":true},{"rate":83.8,"share":1.22,"time":"05:40:45","p95":[0.94,0.85,0.85],"broke":true},{"rate":85.2,"share":1.24,"time":"05:42:15","p95":[1.303,1.191,0.64],"broke":true}],"4":[{"rate":34.4,"share":0.5,"time":"12:21:58","p95":[0.116,0.119,0.128],"broke":false},{"rate":48.1,"share":0.7,"time":"12:23:29","p95":[0.204,0.187,0.172],"broke":false},{"rate":52.2,"share":0.76,"time":"12:24:59","p95":[0.218,0.216,0.237],"broke":false},{"rate":53.6,"share":0.78,"time":"12:26:30","p95":[0.254,0.211,0.169],"broke":false},{"rate":55.0,"share":0.8,"time":"12:28:00","p95":[0.223,0.247,0.31],"broke":false},{"rate":56.3,"share":0.82,"time":"12:29:31","p95":[0.185,0.257,0.309],"broke":false},{"rate":57.7,"share":0.84,"time":"12:31:01","p95":[0.213,0.237,0.249],"broke":false},{"rate":59.1,"share":0.86,"time":"12:32:32","p95":[0.238,0.167,0.181],"broke":false},{"rate":60.5,"share":0.88,"time":"12:34:02","p95":[0.198,0.189,0.199],"broke":false},{"rate":61.8,"share":0.9,"time":"12:35:33","p95":[0.248,0.223,0.218],"broke":false},{"rate":63.2,"share":0.92,"time":"12:37:03","p95":[0.22,0.219,0.229],"broke":false},{"rate":64.6,"share":0.94,"time":"12:38:34","p95":[0.279,0.256,0.287],"broke":false},{"rate":66.0,"share":0.96,"time":"12:40:04","p95":[0.247,0.233,0.222],"broke":false},{"rate":67.3,"share":0.98,"time":"12:41:35","p95":[0.609,0.339,0.293],"broke":true},{"rate":68.7,"share":1.0,"time":"12:43:06","p95":[0.564,0.58,0.494],"broke":true},{"rate":70.1,"share":1.02,"time":"12:44:36","p95":[0.524,0.544,0.459],"broke":true},{"rate":71.4,"share":1.04,"time":"12:46:07","p95":[0.275,0.236,0.301],"broke":false},{"rate":72.8,"share":1.06,"time":"12:47:38","p95":[0.446,0.591,0.694],"broke":true},{"rate":74.2,"share":1.08,"time":"12:49:08","p95":[0.288,0.269,0.278],"broke":false},{"rate":75.6,"share":1.1,"time":"12:50:39","p95":[0.755,0.78,0.59],"broke":true},{"rate":76.9,"share":1.12,"time":"12:52:09","p95":[0.684,0.779,0.786],"broke":true},{"rate":78.3,"share":1.14,"time":"12:53:40","p95":[0.609,0.54,0.516],"broke":true},{"rate":79.7,"share":1.16,"time":"12:55:10","p95":[0.78,0.707,0.682],"broke":true},{"rate":81.1,"share":1.18,"time":"12:56:41","p95":[0.458,0.453,0.401],"broke":true},{"rate":82.4,"share":1.2,"time":"12:58:12","p95":[0.7,1.241,1.221],"broke":true}],"5":[{"rate":34.4,"share":0.5,"time":"13:00:47","p95":[0.116,0.108,0.107],"broke":false},{"rate":48.1,"share":0.7,"time":"13:02:18","p95":[0.173,0.191,0.152],"broke":false},{"rate":52.2,"share":0.76,"time":"13:03:48","p95":[0.173,0.18,0.183],"broke":false},{"rate":53.6,"share":0.78,"time":"13:05:19","p95":[0.241,0.2,0.178],"broke":false},{"rate":55.0,"share":0.8,"time":"13:06:49","p95":[0.23,0.28,0.258],"broke":false},{"rate":56.3,"share":0.82,"time":"13:08:20","p95":[0.162,0.157,0.228],"broke":false},{"rate":57.7,"share":0.84,"time":"13:09:50","p95":[0.238,0.364,0.312],"broke":true},{"rate":59.1,"share":0.86,"time":"13:11:21","p95":[0.228,0.264,0.243],"broke":false},{"rate":60.5,"share":0.88,"time":"13:12:51","p95":[0.258,0.251,0.257],"broke":false},{"rate":61.8,"share":0.9,"time":"13:14:22","p95":[0.22,0.206,0.205],"broke":false},{"rate":63.2,"share":0.92,"time":"13:15:52","p95":[0.232,0.205,0.193],"broke":false},{"rate":64.6,"share":0.94,"time":"13:17:23","p95":[0.247,0.224,0.217],"broke":false},{"rate":66.0,"share":0.96,"time":"13:18:54","p95":[0.248,0.245,0.254],"broke":false},{"rate":67.3,"share":0.98,"time":"13:20:24","p95":[0.252,0.255,0.267],"broke":false},{"rate":68.7,"share":1.0,"time":"13:21:55","p95":[0.472,0.611,0.607],"broke":true},{"rate":70.1,"share":1.02,"time":"13:23:25","p95":[0.332,0.358,0.36],"broke":true},{"rate":71.4,"share":1.04,"time":"13:24:55","p95":[0.65,0.613,0.369],"broke":true},{"rate":72.8,"share":1.06,"time":"13:26:26","p95":[0.462,0.354,0.222],"broke":true},{"rate":74.2,"share":1.08,"time":"13:27:57","p95":[0.381,0.4,0.391],"broke":true},{"rate":75.6,"share":1.1,"time":"13:29:27","p95":[0.484,0.467,0.718],"broke":true},{"rate":76.9,"share":1.12,"time":"13:30:58","p95":[0.551,0.752,0.993],"broke":true},{"rate":78.3,"share":1.14,"time":"13:32:28","p95":[1.069,0.731,0.696],"broke":true},{"rate":79.7,"share":1.16,"time":"13:33:59","p95":[0.661,0.634,0.663],"broke":true},{"rate":81.1,"share":1.18,"time":"13:35:30","p95":[0.782,0.784,0.58],"broke":true},{"rate":82.4,"share":1.2,"time":"13:37:01","p95":[0.684,0.684,0.351],"broke":true},{"rate":83.8,"share":1.22,"time":"13:38:31","p95":[0.729,1.216,1.218],"broke":true}],"6":[{"rate":34.4,"share":0.5,"time":"13:41:11","p95":[0.139,0.135,0.136],"broke":false},{"rate":48.1,"share":0.7,"time":"13:42:42","p95":[0.21,0.169,0.168],"broke":false},{"rate":52.2,"share":0.76,"time":"13:44:12","p95":[0.197,0.199,0.18],"broke":false},{"rate":53.6,"share":0.78,"time":"13:45:43","p95":[0.164,0.187,0.204],"broke":false},{"rate":55.0,"share":0.8,"time":"13:47:13","p95":[0.229,0.246,0.294],"broke":false},{"rate":56.3,"share":0.82,"time":"13:48:44","p95":[0.228,0.224,0.221],"broke":false},{"rate":57.7,"share":0.84,"time":"13:50:14","p95":[0.211,0.229,0.238],"broke":false},{"rate":59.1,"share":0.86,"time":"13:51:45","p95":[0.218,0.229,0.208],"broke":false},{"rate":60.5,"share":0.88,"time":"13:53:15","p95":[0.204,0.219,0.217],"broke":false},{"rate":61.8,"share":0.9,"time":"13:54:46","p95":[0.386,0.385,0.385],"broke":true},{"rate":63.2,"share":0.92,"time":"13:56:16","p95":[0.263,0.295,0.379],"broke":true},{"rate":64.6,"share":0.94,"time":"13:57:47","p95":[0.271,0.237,0.265],"broke":false},{"rate":66.0,"share":0.96,"time":"13:59:17","p95":[0.277,0.267,0.279],"broke":false},{"rate":67.3,"share":0.98,"time":"14:00:48","p95":[0.204,0.223,0.223],"broke":false},{"rate":68.7,"share":1.0,"time":"14:02:18","p95":[0.359,0.314,0.362],"broke":true},{"rate":70.1,"share":1.02,"time":"14:03:49","p95":[0.249,0.368,0.438],"broke":true},{"rate":71.4,"share":1.04,"time":"14:05:19","p95":[0.259,0.3,0.252],"broke":false},{"rate":72.8,"share":1.06,"time":"14:06:50","p95":[0.471,0.381,0.359],"broke":true},{"rate":74.2,"share":1.08,"time":"14:08:20","p95":[0.327,0.36,0.368],"broke":true},{"rate":75.6,"share":1.1,"time":"14:09:51","p95":[0.484,0.466,0.472],"broke":true},{"rate":76.9,"share":1.12,"time":"14:11:22","p95":[0.389,0.399,0.412],"broke":true},{"rate":78.3,"share":1.14,"time":"14:12:53","p95":[0.295,0.313,0.304],"broke":false},{"rate":79.7,"share":1.16,"time":"14:14:23","p95":[0.73,0.466,0.474],"broke":true},{"rate":81.1,"share":1.18,"time":"14:15:54","p95":[0.633,0.651,0.656],"broke":true},{"rate":82.4,"share":1.2,"time":"14:17:24","p95":[0.78,0.912,0.899],"broke":true},{"rate":83.8,"share":1.22,"time":"14:18:55","p95":[1.183,1.187,1.171],"broke":true}],"7":[{"rate":34.4,"share":0.5,"time":"14:21:31","p95":[0.12,0.108,0.115],"broke":false},{"rate":48.1,"share":0.7,"time":"14:23:01","p95":[0.152,0.134,0.133],"broke":false},{"rate":52.2,"share":0.76,"time":"14:24:32","p95":[0.15,0.178,0.174],"broke":false},{"rate":53.6,"share":0.78,"time":"14:26:02","p95":[0.159,0.172,0.176],"broke":false},{"rate":55.0,"share":0.8,"time":"14:27:33","p95":[0.218,0.177,0.185],"broke":false},{"rate":56.3,"share":0.82,"time":"14:29:03","p95":[0.232,0.239,0.242],"broke":false},{"rate":57.7,"share":0.84,"time":"14:30:34","p95":[0.191,0.237,0.224],"broke":false},{"rate":59.1,"share":0.86,"time":"14:32:04","p95":[0.211,0.201,0.165],"broke":false},{"rate":60.5,"share":0.88,"time":"14:33:35","p95":[0.211,0.188,0.19],"broke":false},{"rate":61.8,"share":0.9,"time":"14:35:05","p95":[0.219,0.217,0.239],"broke":false},{"rate":63.2,"share":0.92,"time":"14:36:36","p95":[0.219,0.287,0.293],"broke":false},{"rate":64.6,"share":0.94,"time":"14:38:07","p95":[0.213,0.203,0.231],"broke":false},{"rate":66.0,"share":0.96,"time":"14:39:37","p95":[0.207,0.225,0.229],"broke":false},{"rate":67.3,"share":0.98,"time":"14:41:08","p95":[0.251,0.252,0.232],"broke":false},{"rate":68.7,"share":1.0,"time":"14:42:39","p95":[0.233,0.222,0.342],"broke":false},{"rate":70.1,"share":1.02,"time":"14:44:09","p95":[0.436,0.439,0.361],"broke":true},{"rate":71.4,"share":1.04,"time":"14:45:40","p95":[0.565,0.564,0.305],"broke":true},{"rate":72.8,"share":1.06,"time":"14:47:10","p95":[0.427,0.419,0.293],"broke":true},{"rate":74.2,"share":1.08,"time":"14:48:41","p95":[0.39,0.374,0.353],"broke":true},{"rate":75.6,"share":1.1,"time":"14:50:11","p95":[0.594,0.394,0.406],"broke":true},{"rate":76.9,"share":1.12,"time":"14:51:42","p95":[0.345,0.857,0.856],"broke":true},{"rate":78.3,"share":1.14,"time":"14:53:12","p95":[0.836,0.609,0.557],"broke":true},{"rate":79.7,"share":1.16,"time":"14:54:43","p95":[0.481,1.015,1.03],"broke":true}]},"curve":{"C":67.6,"S":56.8},"perN":[{"n":1,"C":67.6,"S":56.8,"lo":52.0,"hi":61.2,"v16":56.9},{"n":2,"C":133.2,"S":118.9,"lo":115.0,"hi":123.3,"v16":115.7},{"n":3,"C":200.6,"S":185.9,"lo":181.1,"hi":194.1,"v16":173.1},{"n":4,"C":258.3,"S":239.3,"lo":233.2,"hi":250.0,"v16":228.2},{"n":5,"C":297.6,"S":271.4,"lo":257.9,"hi":299.7,"v16":269.7}],"pMin":0.841,"v161":[{"run":"eval_svmhpa_20261206_1808","request":"18:18:16","points":[{"t":-56,"rps":39.3,"p95":0.134,"ready":1},{"t":-46,"rps":42.5,"p95":0.143,"ready":1},{"t":-36,"rps":45.7,"p95":0.138,"ready":1},{"t":-26,"rps":49.4,"p95":0.168,"ready":1},{"t":-16,"rps":52.6,"p95":0.193,"ready":1},{"t":-6,"rps":56.0,"p95":0.246,"ready":1},{"t":4,"rps":59.5,"p95":0.241,"ready":1},{"t":14,"rps":63.0,"p95":0.249,"ready":2},{"t":24,"rps":66.3,"p95":0.224,"ready":2},{"t":34,"rps":69.8,"p95":0.195,"ready":2},{"t":44,"rps":73.2,"p95":0.15,"ready":2},{"t":54,"rps":76.5,"p95":0.151,"ready":2},{"t":64,"rps":79.8,"p95":0.111,"ready":2},{"t":74,"rps":82.8,"p95":0.112,"ready":2},{"t":84,"rps":85.0,"p95":0.116,"ready":2},{"t":94,"rps":86.4,"p95":0.116,"ready":2},{"t":104,"rps":87.4,"p95":0.114,"ready":2},{"t":114,"rps":87.6,"p95":0.121,"ready":2}]},{"run":"eval_svmhpa_20261206_2239","request":"22:49:15","points":[{"t":-56,"rps":39.4,"p95":0.128,"ready":1},{"t":-46,"rps":42.8,"p95":0.132,"ready":1},{"t":-36,"rps":46.2,"p95":0.141,"ready":1},{"t":-26,"rps":49.7,"p95":0.136,"ready":1},{"t":-16,"rps":53.0,"p95":0.134,"ready":1},{"t":-6,"rps":56.3,"p95":0.168,"ready":1},{"t":4,"rps":59.7,"p95":0.223,"ready":1},{"t":14,"rps":63.3,"p95":0.228,"ready":1},{"t":24,"rps":66.6,"p95":0.224,"ready":2},{"t":34,"rps":69.9,"p95":0.224,"ready":2},{"t":44,"rps":73.5,"p95":0.194,"ready":2},{"t":54,"rps":76.9,"p95":0.141,"ready":2},{"t":64,"rps":80.0,"p95":0.124,"ready":2},{"t":74,"rps":82.8,"p95":0.127,"ready":2},{"t":84,"rps":85.1,"p95":0.13,"ready":2},{"t":94,"rps":86.6,"p95":0.145,"ready":2},{"t":104,"rps":87.2,"p95":0.143,"ready":2},{"t":114,"rps":87.6,"p95":0.139,"ready":2}]},{"run":"eval_svmhpa_20261207_0310","request":"03:20:13","points":[{"t":-56,"rps":40.1,"p95":0.141,"ready":1},{"t":-46,"rps":43.3,"p95":0.175,"ready":1},{"t":-36,"rps":46.8,"p95":0.181,"ready":1},{"t":-26,"rps":50.3,"p95":0.196,"ready":1},{"t":-16,"rps":53.5,"p95":0.2,"ready":1},{"t":-6,"rps":57.1,"p95":0.211,"ready":1},{"t":4,"rps":60.2,"p95":0.237,"ready":1},{"t":14,"rps":64.1,"p95":0.251,"ready":2},{"t":24,"rps":67.5,"p95":0.245,"ready":2},{"t":34,"rps":71.1,"p95":0.234,"ready":2},{"t":44,"rps":74.3,"p95":0.219,"ready":2},{"t":54,"rps":77.8,"p95":0.17,"ready":2},{"t":64,"rps":81.0,"p95":0.137,"ready":2},{"t":74,"rps":83.6,"p95":0.124,"ready":2},{"t":84,"rps":85.4,"p95":0.124,"ready":2},{"t":94,"rps":86.7,"p95":0.127,"ready":2},{"t":104,"rps":87.6,"p95":0.124,"ready":2},{"t":114,"rps":87.3,"p95":0.127,"ready":2}]}]};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1 = v => v.toFixed(1);
+const C = D.curve.C, S0 = D.curve.S, B = Math.log(19) / (C - S0);
+const P = x => 1 / (1 + Math.exp(-B * (x - C)));
+const alarmAt = r => C - Math.log((1 - r) / r) / B;
+
+function frame(svg, xd, yd, h, m) {
+  const w = Math.round(svg.getBoundingClientRect().width) || 640;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('height', h);
+  const x = v => m.l + (v - xd[0]) / (xd[1] - xd[0]) * (w - m.l - m.r);
+  const y = v => h - m.b - (v - yd[0]) / (yd[1] - yd[0]) * (h - m.t - m.b);
+  return {w, h, m, xd, yd, x, y};
+}
+function axes(f, xt, yt, xfmt, yfmt, xtitle) {
+  let s = '';
+  for (const v of yt) s += `<line class="grid" x1="${f.m.l}" x2="${f.w - f.m.r}" y1="${f.y(v)}" y2="${f.y(v)}"/><text class="tk" x="${f.m.l - 8}" y="${f.y(v) + 4}" text-anchor="end">${esc(yfmt(v))}</text>`;
+  for (const v of xt) s += `<text class="tk" x="${f.x(v)}" y="${f.h - f.m.b + 18}" text-anchor="middle">${esc(xfmt(v))}</text>`;
+  s += `<line class="axis" x1="${f.m.l}" x2="${f.w - f.m.r}" y1="${f.y(f.yd[0])}" y2="${f.y(f.yd[0])}"/>`;
+  if (xtitle) s += `<text class="tk" x="${f.w - f.m.r}" y="${f.h - f.m.b + 36}" text-anchor="end">${esc(xtitle)}</text>`;
+  return s;
+}
+function ticks(a, b, px, minGap) {
+  const span = b - a, steps = [1, 2, 5, 10, 20, 30, 60];
+  let st = steps[steps.length - 1];
+  for (const c of steps) if (px / (span / c) >= minGap) { st = c; break; }
+  const out = [];
+  for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) out.push(+v.toFixed(6));
+  return out;
+}
+function col(x0, x1, y0, y1, cls, tip) {
+  const r = Math.min(4, (x1 - x0) / 2, Math.max(0, y0 - y1));
+  const d = `M${x0},${y0}V${y1 + r}Q${x0},${y1} ${x0 + r},${y1}H${x1 - r}Q${x1},${y1} ${x1},${y1 + r}V${y0}Z`;
+  return `<path d="${d}" class="${cls}"${tip ? ` data-tip="${esc(tip)}" tabindex="0"` : ''}/>`;
+}
+function line(pts, f, cls) {
+  if (!pts.length) return '';
+  return `<path class="ln ${cls}" d="${pts.map((p, i) => (i ? 'L' : 'M') + f.x(p[0]).toFixed(1) + ',' + f.y(p[1]).toFixed(1)).join('')}"/>`;
+}
+
+const steps = Object.values(D.ladders).flat();
+const bins = [];
+for (let a = 45; a < 87; a += 3) {
+  const s = steps.filter(t => t.rate >= a && t.rate < a + 3);
+  bins.push({a, n: s.length, k: s.filter(t => t.broke).length});
+}
+const low = steps.filter(t => t.rate < 45);
+$('#below').textContent = `${low.filter(t => t.broke).length} από ${low.length}`;
+
+let risk = 0.05;
+function drawHero() {
+  const svg = $('#hero'), A = alarmAt(risk);
+  const narrow = (svg.getBoundingClientRect().width || 640) < 520;
+  const f = frame(svg, [45, 87], [0, 1], narrow ? 330 : 400, {l: 44, r: 12, t: 30, b: 70});
+  const top = f.m.t, bot = f.y(0), ph = bot - top;
+  let s = '';
+  s += `<rect class="z1" x="${f.x(A)}" y="${top}" width="${f.x(C) - f.x(A)}" height="${ph}"/>`;
+  s += `<rect class="z2" x="${f.x(C)}" y="${top}" width="${f.x(87) - f.x(C)}" height="${ph}"/>`;
+  s += axes(f, ticks(45, 87, f.w - 56, 56), [0, .25, .5, .75, 1], v => v, v => Math.round(v * 100) + '%', '');
+  const bw = Math.min(24, f.x(48) - f.x(45) - 6), roomy = f.x(48) - f.x(45) >= 36;
+  for (const b of bins) {
+    if (!b.n) continue;
+    const v = b.k / b.n, cx = f.x(b.a + 1.5), tip = `${b.k} από ${b.n} σκαλιά έσπασαν|φορτίο ${b.a}–${b.a + 3} rps (${Math.round(v * 100)}%)`;
+    if (b.k) s += col(cx - bw / 2, cx + bw / 2, bot, f.y(v), 'fr', tip);
+    else s += `<rect class="fb" x="${cx - bw / 2}" y="${bot - 3}" width="${bw}" height="3" rx="1.5" data-tip="${esc(tip)}" tabindex="0"/>`;
+    if (roomy) s += `<text class="lab2" x="${cx}" y="${f.y(v) - 7}" text-anchor="middle">${b.k}/${b.n}</text>`;
+  }
+  const pts = [];
+  for (let x = 45; x <= 87.001; x += 0.25) pts.push([x, P(x)]);
+  s += `<path class="curve" d="${pts.map((p, i) => (i ? 'L' : 'M') + f.x(p[0]).toFixed(1) + ',' + f.y(p[1]).toFixed(1)).join('')}"/>`;
+  s += `<line class="ref" x1="${f.x(A)}" x2="${f.x(A)}" y1="${top - 6}" y2="${bot}"/><line class="ref" x1="${f.x(C)}" x2="${f.x(C)}" y1="${top - 6}" y2="${bot}"/>`;
+  const labA = `συναγερμός ${f1(A)}`;
+  s += `<text class="lab" x="${Math.max(f.x(A) - 6, labA.length * 7.2 + 2)}" y="${top - 12}" text-anchor="end">${labA}</text>`;
+  s += `<text class="lab" x="${f.x(C) + 6}" y="${top - 12}" text-anchor="start">χωρητικότητα ${f1(C)}</text>`;
+  s += `<circle class="fr ring" cx="${f.x(A)}" cy="${f.y(risk)}" r="6"/><circle class="fi ring" cx="${f.x(C)}" cy="${f.y(.5)}" r="6"/>`;
+  const sy = bot + 30, zs = [[45, A, 'z0', 'μένεις άνετα'], [A, C, 'z1', 'περιθώριο'], [C, 87, 'z2', 'σπάει συχνά']];
+  for (const [a, b, z, t] of zs) {
+    const x0 = f.x(a), x1 = f.x(b);
+    s += `<rect class="${z}" x="${x0}" y="${sy}" width="${Math.max(0, x1 - x0 - 2)}" height="24" rx="3"/>`;
+    if (x1 - x0 > t.length * 7.4 + 10) s += `<text class="lab" x="${(x0 + x1) / 2}" y="${sy + 16.5}" text-anchor="middle">${t}</text>`;
+  }
+  s += `<text class="tk" x="${f.w - f.m.r}" y="${sy - 8}" text-anchor="end">φορτίο (rps)</text>`;
+  svg.innerHTML = s;
+  const rr = Math.round(risk * 1000) / 10;
+  $('#rR').textContent = rr + '%';
+  $('#rA').textContent = f1(A) + ' rps';
+  $('#rM').textContent = f1(C - A) + ' rps';
+  $('#rP').textContent = Math.round(A / C * 100) + '%';
+  $('#fA').textContent = f1(A) + ' rps';
+  $('#fR').textContent = rr;
+  $('#fM').textContent = f1(C - A) + ' rps';
+  for (const b of document.querySelectorAll('.pre button')) b.setAttribute('aria-pressed', String(+b.dataset.r === rr));
+}
+
+function drawLadder() {
+  const L = D.ladders['5'], n = L.length;
+  const svg = $('#lad');
+  const f = frame(svg, [0, n * 1.5], [0, 90], 240, {l: 44, r: 12, t: 26, b: 30});
+  let s = axes(f, [], [0, 30, 60, 90], v => v, v => v, '');
+  L.forEach((t, i) => {
+    const x0 = f.x(i * 1.5) + 1, x1 = f.x((i + 1) * 1.5) - 1;
+    s += col(x0, x1, f.y(0), f.y(t.rate), t.broke ? 'fr' : 'fb', `${f1(t.rate)} rps για 90 s|p95: ${t.p95.join(' / ')} s · ${t.broke ? 'έσπασε' : 'καθαρό'}`);
+  });
+  const i57 = L.findIndex(t => t.broke);
+  s += `<text class="lab" x="${f.x(0)}" y="${f.y(L[0].rate) - 8}">${f1(L[0].rate)} rps</text>`;
+  if (i57 >= 0) s += `<text class="lab" x="${f.x(i57 * 1.5 + .75)}" y="${f.y(L[i57].rate) - 8}" text-anchor="middle">${f1(L[i57].rate)}</text>`;
+  s += `<text class="lab" x="${f.x(n * 1.5)}" y="${f.y(L[n - 1].rate) - 8}" text-anchor="end">${f1(L[n - 1].rate)} rps</text>`;
+  s += `<text class="tk" x="${f.m.l}" y="12">φορτίο (rps)</text>`;
+  svg.innerHTML = s;
+
+  const s2v = $('#lad2');
+  const g = frame(s2v, [0, n * 1.5], [0, 1.3], 200, {l: 44, r: 12, t: 14, b: 44});
+  const xt = ticks(0, n * 1.5, g.w - 56, 60);
+  let s2 = axes(g, xt, [0, .35, 1], v => v, v => v.toFixed(2), 'χρόνος (λεπτά)');
+  s2 += `<line class="ref" x1="${g.m.l}" x2="${g.w - g.m.r}" y1="${g.y(.35)}" y2="${g.y(.35)}"/>`;
+  s2 += `<text class="lab" x="${g.w - g.m.r}" y="${g.y(.35) - 6}" text-anchor="end">NFR 0.35 s</text>`;
+  L.forEach((t, i) => t.p95.forEach((v, j) => {
+    const x = g.x(i * 1.5 + [1, 1.25, 1.483][j]);
+    s2 += `<circle class="${v > .35 ? 'fr' : 'fb'} ring" cx="${x}" cy="${g.y(Math.min(v, 1.3))}" r="4" data-tip="${esc(`p95 ${v} s|σκαλί ${f1(t.rate)} rps, μέτρηση στα ${[60, 75, 89][j]} s`)}"/>`;
+  }));
+  s2 += `<text class="tk" x="${g.m.l}" y="${g.m.t - 2}">p95 (s)</text>`;
+  s2v.innerHTML = s2;
+}
+
+function drawVar() {
+  const svg = $('#var');
+  const f = frame(svg, [34, 86], [0, 1], 330, {l: 44, r: 12, t: 18, b: 44});
+  let s = axes(f, ticks(34, 86, f.w - 56, 56), [0, .25, .35, .5, .75, 1], v => v, v => v.toFixed(2), 'φορτίο (rps)');
+  s += `<line class="ref" x1="${f.m.l}" x2="${f.w - f.m.r}" y1="${f.y(.35)}" y2="${f.y(.35)}"/>`;
+  s += `<text class="lab" x="${f.m.l + 6}" y="${f.y(.35) - 6}">NFR 0.35 s</text>`;
+  const order = ['2', '3', '4', '5', '6', '1', '7'];
+  for (const k of order) {
+    const L = D.ladders[k];
+    const cls = k === '7' ? 'sb' : k === '1' ? 'si' : 'sg';
+    s += line(L.map(t => [t.rate, Math.min(1, Math.max(...t.p95))]), f, cls);
+  }
+  for (const k of order) {
+    const t = D.ladders[k].find(u => u.broke);
+    if (t) s += `<circle class="fr ring" cx="${f.x(t.rate)}" cy="${f.y(Math.min(1, Math.max(...t.p95)))}" r="5" data-tip="${esc(`σκάλα ${k}: πρώτο σπάσιμο|${f1(t.rate)} rps, p95 ${Math.max(...t.p95)} s`)}" tabindex="0"/>`;
+  }
+  s += `<text class="tk" x="${f.m.l}" y="${f.m.t - 6}">χειρότερο p95 του σκαλιού (s)</text>`;
+  svg.innerHTML = s;
+}
+
+function drawTL() {
+  const runs = D.v161;
+  const svg = $('#tl');
+  const f = frame(svg, [-60, 120], [40, 95], 300, {l: 44, r: 12, t: 30, b: 44});
+  let s = '';
+  s += `<rect class="z1" x="${f.m.l}" y="${f.y(C)}" width="${f.w - f.m.l - f.m.r}" height="${f.y(S0) - f.y(C)}"/>`;
+  s += `<rect class="z2" x="${f.m.l}" y="${f.y(95)}" width="${f.w - f.m.l - f.m.r}" height="${f.y(C) - f.y(95)}"/>`;
+  s += axes(f, [-60, 0, 60, 120], [40, 56.8, 67.6, 90], v => (v > 0 ? '+' : '') + v + ' s', v => v, 'χρόνος από τον συναγερμό');
+  s += `<text class="lab2" x="${f.m.l + 6}" y="${(f.y(S0) + f.y(C)) / 2 + 4}">περιθώριο 1 pod</text>`;
+  s += `<text class="lab2" x="${f.m.l + 6}" y="${f.y(C) - 8}">σπάει συχνά (1 pod)</text>`;
+  s += `<line class="ref" x1="${f.x(0)}" x2="${f.x(0)}" y1="${f.m.t - 6}" y2="${f.y(40)}"/>`;
+  s += `<text class="lab" x="${f.x(0) - 6}" y="${f.m.t - 12}" text-anchor="end">συναγερμός</text>`;
+  for (const r of runs) {
+    const i = r.points.findIndex(p => p.ready >= 2);
+    const one = r.points.slice(0, i < 0 ? undefined : i + 1), two = i < 0 ? [] : r.points.slice(i);
+    s += line(one.map(p => [p.t, p.rps]), f, 'si') + line(two.map(p => [p.t, p.rps]), f, 'sb');
+    if (i >= 0) { const p = r.points[i]; s += `<circle class="fb ring" cx="${f.x(p.t)}" cy="${f.y(p.rps)}" r="5" data-tip="${esc(`2ο pod έτοιμο: +${p.t} s|φορτίο ${f1(p.rps)} rps · αίτημα ${r.request}`)}" tabindex="0"/>`; }
+  }
+  s += `<text class="lab" x="${f.x(30)}" y="${f.y(58)}">2ο pod έτοιμο: +14 έως +24 s</text>`;
+  s += `<text class="tk" x="${f.m.l}" y="12">φορτίο (rps)</text>`;
+  svg.innerHTML = s;
+
+  const s2v = $('#tl2');
+  const g = frame(s2v, [-60, 120], [0, .4], 300, {l: 44, r: 12, t: 30, b: 44});
+  let s2 = axes(g, [-60, 0, 60, 120], [0, .1, .2, .25, .35], v => (v > 0 ? '+' : '') + v + ' s', v => v.toFixed(2), 'χρόνος από τον συναγερμό');
+  s2 += `<line class="ref" x1="${g.m.l}" x2="${g.w - g.m.r}" y1="${g.y(.35)}" y2="${g.y(.35)}"/><text class="lab" x="${g.w - g.m.r}" y="${g.y(.35) - 6}" text-anchor="end">NFR 0.35 s</text>`;
+  s2 += `<line class="ref" x1="${g.x(0)}" x2="${g.x(0)}" y1="${g.m.t - 6}" y2="${g.y(0)}"/>`;
+  for (const r of runs) {
+    const i = r.points.findIndex(p => p.ready >= 2);
+    const one = r.points.slice(0, i < 0 ? undefined : i + 1), two = i < 0 ? [] : r.points.slice(i);
+    s2 += line(one.map(p => [p.t, p.p95]), g, 'si') + line(two.map(p => [p.t, p.p95]), g, 'sb');
+  }
+  s2 += `<text class="tk" x="${g.m.l}" y="12">p95 του λεπτού (s)</text>`;
+  s2v.innerHTML = s2;
+}
+
+function drawRows() {
+  const lo = 70, hi = 102, pos = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%';
+  const one = D.pMin * 100;
+  $('#rows').innerHTML = D.perN.map(r => {
+    const sp = r.S / r.C * 100, vp = r.v16 / r.C * 100, l = r.lo / r.C * 100, h = Math.min(hi, r.hi / r.C * 100);
+    return `<div class="rw"><b>${r.n} pod${r.n > 1 ? 's' : ''}</b><div class="trk">` +
+      `<span class="zm" style="left:${pos(sp)};width:calc(${pos(100)} - ${pos(sp)})"></span>` +
+      `<span class="zo" style="left:${pos(100)}"></span>` +
+      `<span class="ci" style="left:${pos(l)};width:calc(${pos(h)} - ${pos(l)})"></span>` +
+      `<i class="one" style="left:${pos(one)}"></i>` +
+      `<i class="tick" style="left:${pos(vp)}" data-tip="${esc(`κορυφή v16: ${r.v16} rps|${vp.toFixed(1)}% της χωρητικότητας`)}"></i>` +
+      `<i class="dot" style="left:${pos(sp)}" tabindex="0" data-tip="${esc(`συναγερμός ${r.S} rps (${sp.toFixed(1)}%)|διάστημα ${r.lo}–${r.hi} · χωρητικότητα ${r.C} · v16 ${r.v16} · με 84%: ${(D.pMin * r.C).toFixed(1)}`)}"></i>` +
+      `</div><span class="v">${r.S} rps<small>με 84%: ${(D.pMin * r.C).toFixed(1)}</small></span></div>`;
+  }).join('');
+  $('#ax').innerHTML = [70, 80, 90, 100].map(v => `<span style="left:${pos(v)}">${v}%</span>`).join('');
+}
+
+function drawAll() { drawHero(); drawLadder(); drawVar(); drawTL(); }
+drawRows();
+const ro = new ResizeObserver(() => drawAll());
+ro.observe($('main') || document.body);
+
+$('#risk').addEventListener('input', e => { risk = +e.target.value / 100; drawHero(); });
+for (const b of document.querySelectorAll('.pre button')) b.addEventListener('click', () => { $('#risk').value = b.dataset.r; risk = +b.dataset.r / 100; drawHero(); });
+
+const tip = $('#tip');
+function showTip(el, cx, cy) {
+  const [a, b] = el.dataset.tip.split('|');
+  tip.textContent = '';
+  const st = document.createElement('strong'); st.textContent = a; tip.append(st);
+  if (b) { const sp = document.createElement('span'); sp.textContent = b; tip.append(sp); }
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let L = cx + 14, T = cy + 14;
+  if (L + r.width > innerWidth - 8) L = cx - r.width - 14;
+  if (T + r.height > innerHeight - 8) T = cy - r.height - 14;
+  tip.style.left = Math.max(8, L) + 'px'; tip.style.top = Math.max(8, T) + 'px';
+}
+document.addEventListener('pointermove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true; });
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.right, r.top); } else tip.hidden = true; });
+document.addEventListener('focusout', () => { tip.hidden = true; });
+}
+</script>
+</body>
+</html>

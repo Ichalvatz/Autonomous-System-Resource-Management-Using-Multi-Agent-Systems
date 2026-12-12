@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Όριο συναγερμού ανά pod</title>
+<meta name="claude:search" content="Εξηγητική σελίδα με διαγράμματα από τεστ φορτίου: πώς βρίσκεται το φορτίο όπου πρέπει να χτυπά ο συναγερμός για κάθε αριθμό pods. Ο αναγνώστης σύρει τον κίνδυνο και βλέπει πού μπαίνει ο συναγερμός πάνω στην καμπύλη συχνότητας σπασίματος, μια σκάλα φορτίου βήμα-βήμα και το περιθώριο ως τη χωρητικότητα. Λευκό φόντο, μαύρα γράμματα, πορτοκαλοκόκκινο για τα σπασίματα. Explainer, load test, SLO threshold.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@800&family=Fira+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#141414,#f2ebe7);--ink2:light-dark(#5c5c5c,#ab9f99);
+--grid:light-dark(#e9e9e9,#2b2320);--axis:light-dark(#c2c2c2,#4b403c);
+--red:light-dark(#ff4a1c,#ff5a2e);--blue:light-dark(#257de0,#338ced);--gray:light-dark(#c8c8c8,#594e4a);
+--z0:light-dark(rgba(37,125,224,.10),rgba(51,140,237,.16));--z1:light-dark(rgba(255,74,28,.10),rgba(255,90,46,.15));
+--z2:light-dark(rgba(255,74,28,.22),rgba(255,90,46,.30));
+--dark:light-dark(#141414,#1d1512);--onDark:#f2ebe7;--card:light-dark(#f6f6f6,#1d1613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Fira Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Fira Sans Condensed","Fira Sans",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0 0 14px}
+h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+h2{font-size:clamp(26px,3.4vw,38px);max-width:28ch}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;color:var(--ink2);max-width:62ch}
+.scroll{overflow-x:auto;display:flex;gap:18px;padding:12px 0 0;white-space:nowrap}
+.scroll a{flex:none;color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--axis);padding:6px 0;font-size:15px}
+.scroll a:hover,.scroll a:focus-visible{color:var(--ink);border-color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:22px}
+@media(min-width:980px){.hero{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-items:start}}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.fig b{display:block;font:800 clamp(28px,4vw,44px)/1 "Fira Sans Condensed","Fira Sans",sans-serif}
+.fig span{display:block;color:var(--ink2);font-size:14px;margin-top:4px}
+.fig.a b{color:var(--red)}
+svg.ch{display:block;width:100%;overflow:visible}
+.ctl{background:var(--card);padding:18px;border-radius:6px}
+.ctl label{font-weight:600;display:block;margin-bottom:6px}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
+.pre{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+button{font:inherit;font-size:16px;min-height:44px;min-width:56px;padding:0 14px;border-radius:6px;border:1px solid var(--axis);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ro{display:grid;gap:10px}
+.ro div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--grid);padding-top:8px}
+.ro strong{font-size:20px;white-space:nowrap}
+.note{color:var(--ink2);font-size:14.5px}
+figure{margin:18px 0 0}
+figcaption{color:var(--ink2);font-size:15px;margin-top:8px;max-width:75ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14.5px;color:var(--ink2);margin:6px 0 0}
+.key i{display:inline-block;vertical-align:middle;margin-right:6px}
+.kl{width:18px;height:0;border-top:2px solid}
+.kd{width:10px;height:10px;border-radius:50%}
+.kb{width:12px;height:12px;border-radius:2px}
+.kdash{width:18px;height:0;border-top:2px dashed var(--ink2)}
+.kt{width:2px;height:14px;background:var(--ink)}
+.alt{background:var(--card)}
+.rows{margin-top:16px}
+.rw{display:grid;grid-template-columns:70px minmax(0,1fr) 104px;gap:10px;align-items:center;min-height:46px}
+.rw b{font-weight:600}
+.rw .v{text-align:right;font-weight:600;white-space:nowrap}
+.rw .v small{display:block;font-weight:400;color:var(--ink2);font-size:13px}
+.trk{position:relative;height:30px;background:var(--z0);border-radius:4px}
+.trk .zm{position:absolute;top:0;bottom:0;background:var(--z1)}
+.trk .zo{position:absolute;top:0;bottom:0;right:0;background:var(--z2);border-radius:0 4px 4px 0}
+.trk .ci{position:absolute;top:14px;height:2px;background:var(--ink2)}
+.trk .one{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--ink2)}
+.trk .tick{position:absolute;top:3px;bottom:3px;width:2px;background:var(--ink);margin-left:-1px}
+.trk .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
+.ax{position:relative;height:20px;margin-left:80px;margin-right:114px;color:var(--ink2);font-size:13px}
+.ax span{position:absolute;transform:translateX(-50%)}
+.dk{background:var(--dark);color:var(--onDark)}
+.dk h2{color:var(--onDark)}
+.dk .lead,.dk .note{color:#c9bdb7}
+ol.steps{list-style:none;padding:0;margin:20px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+ol.steps li{background:rgba(255,255,255,.07);border-radius:6px;padding:16px 16px 16px;position:relative}
+ol.steps li b{display:block;font:800 22px/1.1 "Fira Sans Condensed","Fira Sans",sans-serif;margin-bottom:6px}
+ol.steps li b::after{content:" →";color:#ff5a2e}
+ol.steps li:last-child b::after{content:""}
+.pick{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:8px}
+@media(min-width:760px){.pick{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pick div{border-top:2px solid #ff5a2e;padding-top:10px}
+.pick div+div{border-top-color:#8f837d}
+.pick b{display:block;font-size:18px;margin-bottom:4px}
+footer{font-size:14px;color:var(--ink2)}
+code{font-size:.92em;overflow-wrap:anywhere}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;max-width:280px;line-height:1.35}
+#tip strong{display:block;font-size:15.5px}
+.grid{stroke:var(--grid);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1}
+.tk{fill:var(--ink2);font-size:12.5px}
+.lab{fill:var(--ink);font-size:13px}
+.lab2{fill:var(--ink2);font-size:12.5px}
+.ref{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.curve{stroke:var(--ink);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fr{fill:var(--red)}.fb{fill:var(--blue)}.fi{fill:var(--ink)}
+.sr{stroke:var(--red)}.sb{stroke:var(--blue)}.si{stroke:var(--ink)}.sg{stroke:var(--gray)}
+.ring{stroke:var(--bg);stroke-width:2}
+.z0{fill:var(--z0)}.z1{fill:var(--z1)}.z2{fill:var(--z2)}
+[data-tip]{cursor:default}
+rect[data-tip]:hover,path[data-tip]:hover,circle[data-tip]:hover{opacity:.78}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="in">
+<h1>Στο 1 pod ο συναγερμός μπαίνει στα 56.8 rps, εκεί όπου το NFR σπάει μία φορά στις είκοσι</h1>
+<p class="lead">Μια <b>σκάλα</b> είναι ένα τεστ: το φορτίο ανεβαίνει σκαλί-σκαλί, 90 s το καθένα, μέχρι λίγο πάνω από εκεί όπου σπάει το NFR. Κάναμε 7 σκάλες για το 1 pod. Ένα σκαλί <b>σπάει</b> όταν έστω μία από τις 3 μετρήσεις του p95 περάσει τα 0.35 s.</p>
+<nav class="scroll" aria-label="Ενότητες">
+<a href="#kampyli">Η καμπύλη</a><a href="#skala">Τι είναι μια σκάλα</a><a href="#polles">Γιατί πολλές σκάλες</a><a href="#perithorio">Το περιθώριο</a><a href="#anapod">Ανά αριθμό pods</a><a href="#allo">Σε άλλο σύστημα</a>
+</nav>
+<div class="hero" id="kampyli">
+<div>
+<div class="figs">
+<div class="fig a"><b id="fA">56.8 rps</b><span>συναγερμός: σπάει το <span id="fR" style="display:inline;margin:0">5</span>% των σκαλιών</span></div>
+<div class="fig"><b>67.6 rps</b><span>χωρητικότητα: σπάει το 50%</span></div>
+<div class="fig"><b id="fM">10.8 rps</b><span>περιθώριο ανάμεσα στα δύο</span></div>
+</div>
+<figure style="margin:0"><svg class="ch" id="hero" role="img" aria-label="Συχνότητα σπασίματος του NFR ανά φορτίο για το 1 pod, από 7 σκάλες, με την καμπύλη που περνά από τα σημεία. Σπάει 5% στα 56.8 rps και 50% στα 67.6 rps."></svg>
+<figcaption>Κάθε στήλη: από όλα τα σκαλιά των 7 σκαλών σε εκείνο το φορτίο, πόσα έσπασαν (π.χ. 4/14 = 4 από 14). Η μαύρη γραμμή είναι η καμπύλη που περνά από τις στήλες· από αυτήν διαβάζουμε το 5% και το 50%. Κάτω από τα 45 rps έσπασαν <span id="below">0</span> σκαλιά. Περάστε τον δείκτη πάνω από μια στήλη για τα νούμερα.</figcaption></figure>
+</div>
+<div class="ctl">
+<label for="risk">Πόσο ρίσκο δεχόμαστε στον συναγερμό</label>
+<input type="range" id="risk" min="1" max="20" step="0.5" value="5" aria-describedby="riskTxt">
+<div class="pre" role="group" aria-label="Έτοιμες τιμές">
+<button type="button" data-r="1">1%</button><button type="button" data-r="5" aria-pressed="true">5%</button><button type="button" data-r="10">10%</button>
+</div>
+<div class="ro" id="riskTxt">
+<div><span>Ρίσκο</span><strong id="rR">5%</strong></div>
+<div><span>Ο συναγερμός χτυπά στα</span><strong id="rA">56.8 rps</strong></div>
+<div><span>Περιθώριο ως τη χωρητικότητα</span><strong id="rM">10.8 rps</strong></div>
+<div><span>Ως ποσοστό της χωρητικότητας</span><strong id="rP">84%</strong></div>
+</div>
+<p class="note" style="margin-top:12px">Λιγότερο ρίσκο: ο συναγερμός χτυπά νωρίτερα, άρα περισσότερα pods (κόστος). Περισσότερο ρίσκο: χτυπά αργότερα και μένει λιγότερο περιθώριο. Το 5% είναι η μόνη τιμή που διαλέξαμε εμείς.</p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band alt" id="skala">
+<div class="in">
+<h2>Μια σκάλα: το φορτίο ανεβαίνει σκαλί-σκαλί για ~40 λεπτά</h2>
+<p>Η σκάλα 5, 1 pod. Κάθε στήλη είναι ένα σκαλί: 90 s σε σταθερό φορτίο. Τα δύο πρώτα (50% και 70% της χωρητικότητας) είναι ζέσταμα· από το 76% το φορτίο ανεβαίνει 2% τη φορά, +1.4 rps. Από κάτω, οι 3 μετρήσεις του p95 κάθε σκαλιού. Αν έστω μία περάσει τα 0.35 s, το σκαλί μετρά «έσπασε».</p>
+<div class="key"><span><i class="kb" style="background:var(--blue)"></i>καθαρό σκαλί / μέτρηση</span><span><i class="kb" style="background:var(--red)"></i>έσπασε</span></div>
+<figure>
+<svg class="ch" id="lad" role="img" aria-label="Το φορτίο κάθε σκαλιού της σκάλας 5, από 34.4 έως 83.8 rps, χρωματισμένο ανάλογα με το αν έσπασε."></svg>
+<svg class="ch" id="lad2" role="img" aria-label="Οι τρεις μετρήσεις p95 κάθε σκαλιού της σκάλας 5, με τη γραμμή του NFR στα 0.35 s."></svg>
+<figcaption>Στα 57.7 rps μία μόνο μέτρηση έφτασε τα 0.364 s, και μετά τα σκαλιά ήταν καθαρά ως τα 67.3 rps. Ένα μεμονωμένο σπάσιμο, όχι ακόμα το όριο. Από τα 68.7 rps σπάει σχεδόν κάθε σκαλί.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="polles">
+<div class="in">
+<h2>Κάθε σκάλα σπάει λίγο αλλού, γι' αυτό μετράμε πόσο συχνά</h2>
+<p>Οι 7 σκάλες του 1 pod: το χειρότερο p95 κάθε σκαλιού. Η τελεία είναι το πρώτο σπάσιμο κάθε σκάλας: 57.7, 66.0, 61.8, 67.3, 57.7, 61.8, 70.1 rps. Το μηχάνημα έχει γρήγορες και αργές περιόδους, και μια σκάλα πέφτει ολόκληρη σε μία από αυτές. Αν κρατούσαμε μία σκάλα, το αποτέλεσμα θα ήταν θέμα τύχης.</p>
+<div class="key"><span><i class="kl" style="border-color:var(--blue)"></i>σκάλα 7, η πιο γρήγορη</span><span><i class="kl" style="border-color:var(--ink)"></i>σκάλα 1, η πιο αργή</span><span><i class="kl" style="border-color:var(--gray)"></i>οι άλλες 5</span><span><i class="kd" style="background:var(--red)"></i>πρώτο σπάσιμο</span></div>
+<figure>
+<svg class="ch" id="var" role="img" aria-label="Το χειρότερο p95 κάθε σκαλιού ανά φορτίο για τις 7 σκάλες του 1 pod. Το πρώτο σπάσιμο κυμαίνεται από 57.7 έως 70.1 rps."></svg>
+<figcaption>Πάνω από 1 s οι γραμμές κόβονται. Μία σκάλα μόνη της θα έδινε ποσοστό από 73% έως 93%· οι 7 μαζί δίνουν 84% (79–89%).</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alt" id="perithorio">
+<div class="in">
+<h2>Το περιθώριο στην πράξη: το 2ο pod ήρθε λίγο πριν από τη χωρητικότητα</h2>
+<p>Καμπάνια v16.1, τα 3 runs κανονικού φορτίου, η αλλαγή από 1 σε 2 pods. Χρόνος 0 = ο συναγερμός, δηλαδή το αίτημα για 2ο pod. Το φορτίο ανεβαίνει ~20 rps το λεπτό.</p>
+<div class="key"><span><i class="kl" style="border-color:var(--ink)"></i>1 pod εξυπηρετεί</span><span><i class="kl" style="border-color:var(--blue)"></i>2 pods εξυπηρετούν</span><span><i class="kd" style="background:var(--blue)"></i>το 2ο pod έτοιμο</span></div>
+<div class="two">
+<figure>
+<svg class="ch" id="tl" role="img" aria-label="Το φορτίο γύρω από το αίτημα για 2ο pod στα 3 runs. Το αίτημα έγινε στα 57 έως 60 rps και το 2ο pod ήταν έτοιμο 14 έως 24 s μετά, στα 63 έως 67 rps."></svg>
+<figcaption>Το αίτημα έγινε στα 57–60 rps. Το 2ο pod ήταν έτοιμο 14–24 s μετά, στα 63–67 rps, λίγο κάτω από το 67.6. Οι ζώνες αφορούν το 1 pod· με 2 pods η χωρητικότητα είναι 133 rps.</figcaption>
+</figure>
+<figure>
+<svg class="ch" id="tl2" role="img" aria-label="Το p95 του λεπτού στο ίδιο διάστημα: έμεινε κάτω από 0.26 s, μακριά από το NFR των 0.35 s."></svg>
+<figcaption>Το p95 έμεινε ≤ 0.251 s, μακριά από τα 0.35 s: 0 s παραβίαση. Το περιθώριο έφτασε, αλλά χρειάστηκε σχεδόν όλο. Με ράμπα δύο φορές πιο απότομη θα τελείωνε πριν έρθει το pod.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band" id="anapod">
+<div class="in">
+<h2>Κάθε αριθμός pods έχει το δικό του όριο</h2>
+<p>Με περισσότερα pods ο θόρυβος μοιράζεται και εξομαλύνεται, οπότε ο συναγερμός πάει πιο κοντά στη χωρητικότητα: 84% στο 1 pod, 89–93% στα 2–5. Αν βάζαμε ένα ποσοστό για όλους, το μικρότερο (84%), τα πολλά pods θα ζητούσαν βοήθεια πολύ νωρίς.</p>
+<div class="key"><span><i class="kd" style="background:var(--red)"></i>συναγερμός S(N), με το διάστημά του</span><span><i class="kt"></i>κορυφή ζώνης του σημερινού μοντέλου v16</span><span><i class="kdash"></i>ένα ποσοστό για όλους (84%)</span></div>
+<div class="rows" id="rows"></div>
+<div class="ax" id="ax"></div>
+<p class="note" style="margin-top:14px">Η μπάρα κάθε γραμμής είναι το φορτίο ως ποσοστό της δικής του χωρητικότητας (100% = σπάει το 50%). Με ένα ποσοστό για όλους, τα 5 pods θα σταματούσαν στα 250 αντί για 271 rps και τα 2 pods στα 112 αντί για 119. Το v16 είναι ήδη στο όριο ή λίγο κάτω, σε κάθε αριθμό pods.</p>
+</div>
+</section>
+
+<section class="band dk" id="allo">
+<div class="in">
+<h2>Σε άλλο σύστημα ή άλλο mix: ίδια διαδικασία, νέα νούμερα</h2>
+<p class="lead">Δεν μεταφέρουμε το 56.8 ούτε το 84%. Μεταφέρουμε τα τέσσερα βήματα.</p>
+<ol class="steps">
+<li><b>Σκάλες</b>Για κάθε αριθμό pods: το φορτίο σκαλί-σκαλί, 90 s το καθένα, ως πάνω από το NFR. Μερικές επαναλήψεις (εδώ ~9 ώρες για 1–5 pods × 3).</li>
+<li><b>Μέτρημα</b>Σε κάθε φορτίο, πόσα σκαλιά έσπασαν το NFR, π.χ. 4 από 14.</li>
+<li><b>Καμπύλη</b>Εκεί όπου σπάει το 5%: ο συναγερμός. Εκεί όπου σπάει το 50%: η χωρητικότητα.</li>
+<li><b>Εκπαίδευση</b>Το SVM μαθαίνει υγιή δεδομένα μέχρι τον συναγερμό κάθε αριθμού pods.</li>
+</ol>
+<div class="pick">
+<div><b>Διαλέγουμε εμείς</b>Το NFR (p95 0.35 s, σφάλματα 1%) και το ρίσκο στον συναγερμό (5%).</div>
+<div><b>Μετριούνται ξανά</b>Όλα τα άλλα: συναγερμός, χωρητικότητα και ποσοστό, για κάθε αριθμό pods, εφαρμογή, mix ή μέγεθος pod.</div>
+</div>
+<p class="note" style="margin-top:18px">Παράδειγμα: με 20% logins κάθε αίτημα είναι πιο βαρύ, οπότε όλη η καμπύλη μετακινείται αριστερά. Μια πρόχειρη μέτρηση έδωσε ασφαλές ~34 rps για το 1 pod αντί για ~57. Αν το mix αλλάξει ενώ τρέχει το σύστημα, το χειρίζεται η επαναβαθμονόμηση της Α40.</p>
+</div>
+</section>
+
+<footer class="band">
+<div class="in">Πηγές, όλες ήδη καταγεγραμμένες (καμία νέα μέτρηση): <code>5-ml-training/data_study/latency_curve/run1–7.csv</code> (σκάλες 10–12/12), <code>latency_curve_p_rule.md</code> (καμπύλη, όρια ανά αριθμό pods), καμπάνια v16.1 (<code>series.json</code>, <code>controller.log</code>), κορυφές v16 από <code>data_study/study.md</code>. Σχέδια: <code>thesis_notes/figures/a44_explainer/</code>.</div>
+</footer>
+<div id="tip" hidden></div>
+
+<script>
+{
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1 = v => v.toFixed(1);
+const C = D.curve.C, S0 = D.curve.S, B = Math.log(19) / (C - S0);
+const P = x => 1 / (1 + Math.exp(-B * (x - C)));
+const alarmAt = r => C - Math.log((1 - r) / r) / B;
+
+function frame(svg, xd, yd, h, m) {
+  const w = Math.round(svg.getBoundingClientRect().width) || 640;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('height', h);
+  const x = v => m.l + (v - xd[0]) / (xd[1] - xd[0]) * (w - m.l - m.r);
+  const y = v => h - m.b - (v - yd[0]) / (yd[1] - yd[0]) * (h - m.t - m.b);
+  return {w, h, m, xd, yd, x, y};
+}
+function axes(f, xt, yt, xfmt, yfmt, xtitle) {
+  let s = '';
+  for (const v of yt) s += `<line class="grid" x1="${f.m.l}" x2="${f.w - f.m.r}" y1="${f.y(v)}" y2="${f.y(v)}"/><text class="tk" x="${f.m.l - 8}" y="${f.y(v) + 4}" text-anchor="end">${esc(yfmt(v))}</text>`;
+  for (const v of xt) s += `<text class="tk" x="${f.x(v)}" y="${f.h - f.m.b + 18}" text-anchor="middle">${esc(xfmt(v))}</text>`;
+  s += `<line class="axis" x1="${f.m.l}" x2="${f.w - f.m.r}" y1="${f.y(f.yd[0])}" y2="${f.y(f.yd[0])}"/>`;
+  if (xtitle) s += `<text class="tk" x="${f.w - f.m.r}" y="${f.h - f.m.b + 36}" text-anchor="end">${esc(xtitle)}</text>`;
+  return s;
+}
+function ticks(a, b, px, minGap) {
+  const span = b - a, steps = [1, 2, 5, 10, 20, 30, 60];
+  let st = steps[steps.length - 1];
+  for (const c of steps) if (px / (span / c) >= minGap) { st = c; break; }
+  const out = [];
+  for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) out.push(+v.toFixed(6));
+  return out;
+}
+function col(x0, x1, y0, y1, cls, tip) {
+  const r = Math.min(4, (x1 - x0) / 2, Math.max(0, y0 - y1));
+  const d = `M${x0},${y0}V${y1 + r}Q${x0},${y1} ${x0 + r},${y1}H${x1 - r}Q${x1},${y1} ${x1},${y1 + r}V${y0}Z`;
+  return `<path d="${d}" class="${cls}"${tip ? ` data-tip="${esc(tip)}" tabindex="0"` : ''}/>`;
+}
+function line(pts, f, cls) {
+  if (!pts.length) return '';
+  return `<path class="ln ${cls}" d="${pts.map((p, i) => (i ? 'L' : 'M') + f.x(p[0]).toFixed(1) + ',' + f.y(p[1]).toFixed(1)).join('')}"/>`;
+}
+
+const steps = Object.values(D.ladders).flat();
+const bins = [];
+for (let a = 45; a < 87; a += 3) {
+  const s = steps.filter(t => t.rate >= a && t.rate < a + 3);
+  bins.push({a, n: s.length, k: s.filter(t => t.broke).length});
+}
+const low = steps.filter(t => t.rate < 45);
+$('#below').textContent = `${low.filter(t => t.broke).length} από ${low.length}`;
+
+let risk = 0.05;
+function drawHero() {
+  const svg = $('#hero'), A = alarmAt(risk);
+  const narrow = (svg.getBoundingClientRect().width || 640) < 520;
+  const f = frame(svg, [45, 87], [0, 1], narrow ? 330 : 400, {l: 44, r: 12, t: 30, b: 70});
+  const top = f.m.t, bot = f.y(0), ph = bot - top;
+  let s = '';
+  s += `<rect class="z1" x="${f.x(A)}" y="${top}" width="${f.x(C) - f.x(A)}" height="${ph}"/>`;
+  s += `<rect class="z2" x="${f.x(C)}" y="${top}" width="${f.x(87) - f.x(C)}" height="${ph}"/>`;
+  s += axes(f, ticks(45, 87, f.w - 56, 56), [0, .25, .5, .75, 1], v => v, v => Math.round(v * 100) + '%', '');
+  const bw = Math.min(24, f.x(48) - f.x(45) - 6), roomy = f.x(48) - f.x(45) >= 36;
+  for (const b of bins) {
+    if (!b.n) continue;
+    const v = b.k / b.n, cx = f.x(b.a + 1.5), tip = `${b.k} από ${b.n} σκαλιά έσπασαν|φορτίο ${b.a}–${b.a + 3} rps (${Math.round(v * 100)}%)`;
+    if (b.k) s += col(cx - bw / 2, cx + bw / 2, bot, f.y(v), 'fr', tip);
+    else s += `<rect class="fb" x="${cx - bw / 2}" y="${bot - 3}" width="${bw}" height="3" rx="1.5" data-tip="${esc(tip)}" tabindex="0"/>`;
+    if (roomy) s += `<text class="lab2" x="${cx}" y="${f.y(v) - 7}" text-anchor="middle">${b.k}/${b.n}</text>`;
+  }
+  const pts = [];
+  for (let x = 45; x <= 87.001; x += 0.25) pts.push([x, P(x)]);
+  s += `<path class="curve" d="${pts.map((p, i) => (i ? 'L' : 'M') + f.x(p[0]).toFixed(1) + ',' + f.y(p[1]).toFixed(1)).join('')}"/>`;
+  s += `<line class="ref" x1="${f.x(A)}" x2="${f.x(A)}" y1="${top - 6}" y2="${bot}"/><line class="ref" x1="${f.x(C)}" x2="${f.x(C)}" y1="${top - 6}" y2="${bot}"/>`;
+  const labA = `συναγερμός ${f1(A)}`;
+  s += `<text class="lab" x="${Math.max(f.x(A) - 6, labA.length * 7.2 + 2)}" y="${top - 12}" text-anchor="end">${labA}</text>`;
+  s += `<text class="lab" x="${f.x(C) + 6}" y="${top - 12}" text-anchor="start">χωρητικότητα ${f1(C)}</text>`;
+  s += `<circle class="fr ring" cx="${f.x(A)}" cy="${f.y(risk)}" r="6"/><circle class="fi ring" cx="${f.x(C)}" cy="${f.y(.5)}" r="6"/>`;
+  const sy = bot + 30, zs = [[45, A, 'z0', 'μένεις άνετα'], [A, C, 'z1', 'περιθώριο'], [C, 87, 'z2', 'σπάει συχνά']];
+  for (const [a, b, z, t] of zs) {
+    const x0 = f.x(a), x1 = f.x(b);
+    s += `<rect class="${z}" x="${x0}" y="${sy}" width="${Math.max(0, x1 - x0 - 2)}" height="24" rx="3"/>`;
+    if (x1 - x0 > t.length * 7.4 + 10) s += `<text class="lab" x="${(x0 + x1) / 2}" y="${sy + 16.5}" text-anchor="middle">${t}</text>`;
+  }
+  s += `<text class="tk" x="${f.w - f.m.r}" y="${sy - 8}" text-anchor="end">φορτίο (rps)</text>`;
+  svg.innerHTML = s;
+  const rr = Math.round(risk * 1000) / 10;
+  $('#rR').textContent = rr + '%';
+  $('#rA').textContent = f1(A) + ' rps';
+  $('#rM').textContent = f1(C - A) + ' rps';
+  $('#rP').textContent = Math.round(A / C * 100) + '%';
+  $('#fA').textContent = f1(A) + ' rps';
+  $('#fR').textContent = rr;
+  $('#fM').textContent = f1(C - A) + ' rps';
+  for (const b of document.querySelectorAll('.pre button')) b.setAttribute('aria-pressed', String(+b.dataset.r === rr));
+}
+
+function drawLadder() {
+  const L = D.ladders['5'], n = L.length;
+  const svg = $('#lad');
+  const f = frame(svg, [0, n * 1.5], [0, 90], 240, {l: 44, r: 12, t: 26, b: 30});
+  let s = axes(f, [], [0, 30, 60, 90], v => v, v => v, '');
+  L.forEach((t, i) => {
+    const x0 = f.x(i * 1.5) + 1, x1 = f.x((i + 1) * 1.5) - 1;
+    s += col(x0, x1, f.y(0), f.y(t.rate), t.broke ? 'fr' : 'fb', `${f1(t.rate)} rps για 90 s|p95: ${t.p95.join(' / ')} s · ${t.broke ? 'έσπασε' : 'καθαρό'}`);
+  });
+  const i57 = L.findIndex(t => t.broke);
+  s += `<text class="lab" x="${f.x(0)}" y="${f.y(L[0].rate) - 8}">${f1(L[0].rate)} rps</text>`;
+  if (i57 >= 0) s += `<text class="lab" x="${f.x(i57 * 1.5 + .75)}" y="${f.y(L[i57].rate) - 8}" text-anchor="middle">${f1(L[i57].rate)}</text>`;
+  s += `<text class="lab" x="${f.x(n * 1.5)}" y="${f.y(L[n - 1].rate) - 8}" text-anchor="end">${f1(L[n - 1].rate)} rps</text>`;
+  s += `<text class="tk" x="${f.m.l}" y="12">φορτίο (rps)</text>`;
+  svg.innerHTML = s;
+
+  const s2v = $('#lad2');
+  const g = frame(s2v, [0, n * 1.5], [0, 1.3], 200, {l: 44, r: 12, t: 14, b: 44});
+  const xt = ticks(0, n * 1.5, g.w - 56, 60);
+  let s2 = axes(g, xt, [0, .35, 1], v => v, v => v.toFixed(2), 'χρόνος (λεπτά)');
+  s2 += `<line class="ref" x1="${g.m.l}" x2="${g.w - g.m.r}" y1="${g.y(.35)}" y2="${g.y(.35)}"/>`;
+  s2 += `<text class="lab" x="${g.w - g.m.r}" y="${g.y(.35) - 6}" text-anchor="end">NFR 0.35 s</text>`;
+  L.forEach((t, i) => t.p95.forEach((v, j) => {
+    const x = g.x(i * 1.5 + [1, 1.25, 1.483][j]);
+    s2 += `<circle class="${v > .35 ? 'fr' : 'fb'} ring" cx="${x}" cy="${g.y(Math.min(v, 1.3))}" r="4" data-tip="${esc(`p95 ${v} s|σκαλί ${f1(t.rate)} rps, μέτρηση στα ${[60, 75, 89][j]} s`)}"/>`;
+  }));
+  s2 += `<text class="tk" x="${g.m.l}" y="${g.m.t - 2}">p95 (s)</text>`;
+  s2v.innerHTML = s2;
+}
+
+function drawVar() {
+  const svg = $('#var');
+  const f = frame(svg, [34, 86], [0, 1], 330, {l: 44, r: 12, t: 18, b: 44});
+  let s = axes(f, ticks(34, 86, f.w - 56, 56), [0, .25, .35, .5, .75, 1], v => v, v => v.toFixed(2), 'φορτίο (rps)');
+  s += `<line class="ref" x1="${f.m.l}" x2="${f.w - f.m.r}" y1="${f.y(.35)}" y2="${f.y(.35)}"/>`;
+  s += `<text class="lab" x="${f.m.l + 6}" y="${f.y(.35) - 6}">NFR 0.35 s</text>`;
+  const order = ['2', '3', '4', '5', '6', '1', '7'];
+  for (const k of order) {
+    const L = D.ladders[k];
+    const cls = k === '7' ? 'sb' : k === '1' ? 'si' : 'sg';
+    s += line(L.map(t => [t.rate, Math.min(1, Math.max(...t.p95))]), f, cls);
+  }
+  for (const k of order) {
+    const t = D.ladders[k].find(u => u.broke);
+    if (t) s += `<circle class="fr ring" cx="${f.x(t.rate)}" cy="${f.y(Math.min(1, Math.max(...t.p95)))}" r="5" data-tip="${esc(`σκάλα ${k}: πρώτο σπάσιμο|${f1(t.rate)} rps, p95 ${Math.max(...t.p95)} s`)}" tabindex="0"/>`;
+  }
+  s += `<text class="tk" x="${f.m.l}" y="${f.m.t - 6}">χειρότερο p95 του σκαλιού (s)</text>`;
+  svg.innerHTML = s;
+}
+
+function drawTL() {
+  const runs = D.v161;
+  const svg = $('#tl');
+  const f = frame(svg, [-60, 120], [40, 95], 300, {l: 44, r: 12, t: 30, b: 44});
+  let s = '';
+  s += `<rect class="z1" x="${f.m.l}" y="${f.y(C)}" width="${f.w - f.m.l - f.m.r}" height="${f.y(S0) - f.y(C)}"/>`;
+  s += `<rect class="z2" x="${f.m.l}" y="${f.y(95)}" width="${f.w - f.m.l - f.m.r}" height="${f.y(C) - f.y(95)}"/>`;
+  s += axes(f, [-60, 0, 60, 120], [40, 56.8, 67.6, 90], v => (v > 0 ? '+' : '') + v + ' s', v => v, 'χρόνος από τον συναγερμό');
+  s += `<text class="lab2" x="${f.m.l + 6}" y="${(f.y(S0) + f.y(C)) / 2 + 4}">περιθώριο 1 pod</text>`;
+  s += `<text class="lab2" x="${f.m.l + 6}" y="${f.y(C) - 8}">σπάει συχνά (1 pod)</text>`;
+  s += `<line class="ref" x1="${f.x(0)}" x2="${f.x(0)}" y1="${f.m.t - 6}" y2="${f.y(40)}"/>`;
+  s += `<text class="lab" x="${f.x(0) - 6}" y="${f.m.t - 12}" text-anchor="end">συναγερμός</text>`;
+  for (const r of runs) {
+    const i = r.points.findIndex(p => p.ready >= 2);
+    const one = r.points.slice(0, i < 0 ? undefined : i + 1), two = i < 0 ? [] : r.points.slice(i);
+    s += line(one.map(p => [p.t, p.rps]), f, 'si') + line(two.map(p => [p.t, p.rps]), f, 'sb');
+    if (i >= 0) { const p = r.points[i]; s += `<circle class="fb ring" cx="${f.x(p.t)}" cy="${f.y(p.rps)}" r="5" data-tip="${esc(`2ο pod έτοιμο: +${p.t} s|φορτίο ${f1(p.rps)} rps · αίτημα ${r.request}`)}" tabindex="0"/>`; }
+  }
+  s += `<text class="lab" x="${f.x(30)}" y="${f.y(58)}">2ο pod έτοιμο: +14 έως +24 s</text>`;
+  s += `<text class="tk" x="${f.m.l}" y="12">φορτίο (rps)</text>`;
+  svg.innerHTML = s;
+
+  const s2v = $('#tl2');
+  const g = frame(s2v, [-60, 120], [0, .4], 300, {l: 44, r: 12, t: 30, b: 44});
+  let s2 = axes(g, [-60, 0, 60, 120], [0, .1, .2, .25, .35], v => (v > 0 ? '+' : '') + v + ' s', v => v.toFixed(2), 'χρόνος από τον συναγερμό');
+  s2 += `<line class="ref" x1="${g.m.l}" x2="${g.w - g.m.r}" y1="${g.y(.35)}" y2="${g.y(.35)}"/><text class="lab" x="${g.w - g.m.r}" y="${g.y(.35) - 6}" text-anchor="end">NFR 0.35 s</text>`;
+  s2 += `<line class="ref" x1="${g.x(0)}" x2="${g.x(0)}" y1="${g.m.t - 6}" y2="${g.y(0)}"/>`;
+  for (const r of runs) {
+    const i = r.points.findIndex(p => p.ready >= 2);
+    const one = r.points.slice(0, i < 0 ? undefined : i + 1), two = i < 0 ? [] : r.points.slice(i);
+    s2 += line(one.map(p => [p.t, p.p95]), g, 'si') + line(two.map(p => [p.t, p.p95]), g, 'sb');
+  }
+  s2 += `<text class="tk" x="${g.m.l}" y="12">p95 του λεπτού (s)</text>`;
+  s2v.innerHTML = s2;
+}
+
+function drawRows() {
+  const lo = 70, hi = 102, pos = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%';
+  const one = D.pMin * 100;
+  $('#rows').innerHTML = D.perN.map(r => {
+    const sp = r.S / r.C * 100, vp = r.v16 / r.C * 100, l = r.lo / r.C * 100, h = Math.min(hi, r.hi / r.C * 100);
+    return `<div class="rw"><b>${r.n} pod${r.n > 1 ? 's' : ''}</b><div class="trk">` +
+      `<span class="zm" style="left:${pos(sp)};width:calc(${pos(100)} - ${pos(sp)})"></span>` +
+      `<span class="zo" style="left:${pos(100)}"></span>` +
+      `<span class="ci" style="left:${pos(l)};width:calc(${pos(h)} - ${pos(l)})"></span>` +
+      `<i class="one" style="left:${pos(one)}"></i>` +
+      `<i class="tick" style="left:${pos(vp)}" data-tip="${esc(`κορυφή v16: ${r.v16} rps|${vp.toFixed(1)}% της χωρητικότητας`)}"></i>` +
+      `<i class="dot" style="left:${pos(sp)}" tabindex="0" data-tip="${esc(`συναγερμός ${r.S} rps (${sp.toFixed(1)}%)|διάστημα ${r.lo}–${r.hi} · χωρητικότητα ${r.C} · v16 ${r.v16} · με 84%: ${(D.pMin * r.C).toFixed(1)}`)}"></i>` +
+      `</div><span class="v">${r.S} rps<small>με 84%: ${(D.pMin * r.C).toFixed(1)}</small></span></div>`;
+  }).join('');
+  $('#ax').innerHTML = [70, 80, 90, 100].map(v => `<span style="left:${pos(v)}">${v}%</span>`).join('');
+}
+
+function drawAll() { drawHero(); drawLadder(); drawVar(); drawTL(); }
+drawRows();
+const ro = new ResizeObserver(() => drawAll());
+ro.observe($('main') || document.body);
+
+$('#risk').addEventListener('input', e => { risk = +e.target.value / 100; drawHero(); });
+for (const b of document.querySelectorAll('.pre button')) b.addEventListener('click', () => { $('#risk').value = b.dataset.r; risk = +b.dataset.r / 100; drawHero(); });
+
+const tip = $('#tip');
+function showTip(el, cx, cy) {
+  const [a, b] = el.dataset.tip.split('|');
+  tip.textContent = '';
+  const st = document.createElement('strong'); st.textContent = a; tip.append(st);
+  if (b) { const sp = document.createElement('span'); sp.textContent = b; tip.append(sp); }
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let L = cx + 14, T = cy + 14;
+  if (L + r.width > innerWidth - 8) L = cx - r.width - 14;
+  if (T + r.height > innerHeight - 8) T = cy - r.height - 14;
+  tip.style.left = Math.max(8, L) + 'px'; tip.style.top = Math.max(8, T) + 'px';
+}
+document.addEventListener('pointermove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true; });
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.right, r.top); } else tip.hidden = true; });
+document.addEventListener('focusout', () => { tip.hidden = true; });
+}
+</script>
+</body>
+</html>
