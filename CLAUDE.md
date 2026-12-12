@@ -136,7 +136,20 @@ The comparison is against the native Kubernetes HPA.
               - The NFR never broke below 85% of capacity (0/96 steps); 85–90% 5%, 95–100% 36%, 100–105% 79%.
               - Above the NFR the curve is ~1.5× steeper, not 5× (the 10/12 explanation overstated).
               - For NFR 0.5 s the same rule gives p 92.5%, ~0.31 s.
-              - What transfers is the procedure, not a fixed number. Awaits the user.
+              - What transfers is the procedure, not a fixed number.
+              - **12/12, robustness** (`data_study/latency_curve_p_check.py`, after the data): p 0.86–0.90 under every
+                variation. One step sets it: 1 pod, repetition 1, 57.7 rps = 86.3% of C'. It was the first piece after
+                the charger came back, and that whole ladder was slow (0.207 s at 70% vs 0.133 / 0.162 s).
+              - **12/12, a second rule for a p that reproduces** (the user: "the same every time, without luck"; my
+                proposal under autonomy, declared in A44 before repetitions 4–7):
+                - every step is a trial; per pod count a logistic curve (Firth) of P(step breaks) against load;
+                - C(N) = the 50% point, S(N) = the 5% point, p(N) = S/C, p = the smallest;
+                - 95% interval from a bootstrap of whole ladders; p reproduces when the half-width is ≤ 0.02.
+                - `data_study/latency_curve_p_rule.py` → `latency_curve_p_rule.md`.
+                - On repetitions 1–3: p(N) 0.815 / 0.892 / 0.927 / 0.927 / 0.912, so p = 0.815 (0.760–0.884), not
+                  reproducible (~29 one-pod ladders for ±0.02).
+                - Measuring: 4 one-pod ladders (`latency_curve_queue_1pod.sh`, runs 4–7, ~40 min each, 0 LLM calls).
+                - The older A44 scripts accept 1-pod-only repetitions; their md files stay the record of repetitions 1–3.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.

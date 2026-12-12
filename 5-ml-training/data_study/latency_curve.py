@@ -331,8 +331,9 @@ def posthoc():
             vals = [next((s["rate"] for s in series[(rep, n)]
                           if s.get("p95_89") is None or s["p95_89"] > nfr or (s.get("err_89") or 0) > NFR_ERR), None)
                     for rep in reps]
+            have = sum(1 for rep in reps if series[(rep, n)])     # repetitions 4-7 (12/12) have 1 pod only
             vals = [v for v in vals if v is not None]
-            cap[n] = st.mean(vals) if len(vals) == len(reps) else None
+            cap[n] = st.mean(vals) if vals and len(vals) == have else None
         return cap
 
     def p_and_binding(nfr, cap):

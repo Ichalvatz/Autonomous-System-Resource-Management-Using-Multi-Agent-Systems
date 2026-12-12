@@ -35,21 +35,22 @@ def main():
     reps, pods = sorted({r["rep"] for r in rows}), sorted({r["pods"] for r in rows})
     S = {(rep, n): sorted((r for r in rows if r["rep"] == rep and r["pods"] == n), key=lambda r: r["rate"])
          for rep in reps for n in pods}
+    S = {k: v for k, v in S.items() if v}          # repetitions 4-7 (12/12) have 1 pod only
     broke = lambda s, t: s[t] > NFR or s[f"e{t}"] > 0.01
     any_b = lambda s: any(broke(s, t) for t in READ)
     end_b = lambda s: broke(s, 89)
     two_b = lambda s: sum(broke(s, t) for t in READ) >= 2
 
     def cap(rs):
-        return {n: st.mean(next(s["rate"] for s in S[(r, n)] if end_b(s)) for r in rs) for n in pods}
+        return {n: st.mean(next(s["rate"] for s in S[(r, n)] if end_b(s)) for r in rs if (r, n) in S) for n in pods}
 
     def p(rs, bad=any_b, ns=pods):
         c, best = cap(rs), None
         for i in range(161):
             q = 0.50 + 0.005 * i
-            if any(bad(s) for r in rs for n in ns for s in S[(r, n)] if s["rate"] <= q * c[n]):
+            if any(bad(s) for r in rs for n in ns for s in S.get((r, n), []) if s["rate"] <= q * c[n]):
                 break
-            best = q
+            best = round(q, 3)
         return best
 
     C = cap(reps)
@@ -61,6 +62,9 @@ def main():
     for n in pods:
         cells = []
         for r in reps:
+            if (r, n) not in S:
+                cells.append("–")
+                continue
             s = next(s for s in S[(r, n)] if any_b(s))
             own = next(x["rate"] for x in S[(r, n)] if end_b(x))
             last = max(x["rate"] for x in S[(r, n)] if x["rate"] < s["rate"])
