@@ -148,7 +148,14 @@ The comparison is against the native Kubernetes HPA.
                 - `data_study/latency_curve_p_rule.py` → `latency_curve_p_rule.md`.
                 - On repetitions 1–3: p(N) 0.815 / 0.892 / 0.927 / 0.927 / 0.912, so p = 0.815 (0.760–0.884), not
                   reproducible (~29 one-pod ladders for ±0.02).
-                - Measuring: 4 one-pod ladders (`latency_curve_queue_1pod.sh`, runs 4–7, ~40 min each, 0 LLM calls).
+                - Measured 12/12 (4 one-pod ladders, `latency_curve_queue_1pod.sh`, runs 4–7, all on AC, 0 LLM calls):
+                  - p = 0.841 (0.786–0.887), not reproducible (~45 one-pod ladders for ±0.02). Halves: 0.815 / 0.855.
+                  - The spread is between ladders: one ladder alone gives p(1) 0.726–0.933, because each ~40-min
+                    ladder falls whole into a fast or a slow period of the machine.
+                  - S(1) = 56.8 vs the v16 top 56.9; no N is unsafe, so the v16 model stays.
+                  - Proposed, awaiting the user: no more ladders, p given with its interval, the definition stated
+                    as "the highest load where the NFR holds in 95% of steps, per pod count", per-N thresholds
+                    rather than the smallest p.
                 - The older A44 scripts accept 1-pod-only repetitions; their md files stay the record of repetitions 1–3.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
