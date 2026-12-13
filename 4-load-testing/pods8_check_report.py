@@ -11,12 +11,18 @@ method on k6/baseline8.js. From recorded files only (results_nfr_baseline8.csv, 
   3. The pod-count path and its direction reversals (the scenario turns once, at the top: any other turn is the count
      going back and forth).
 
-  .venv/bin/python3 4-load-testing/pods8_check_report.py   -> 4-load-testing/archive/pods8_check.md
+  4. p95 on each plateau (median of its last 2 min, every pod ready) for these runs, the first pair (13/12 12:44 / 13:59)
+     and the night's healthy ramps at the same pod count within ±8 rps (data_study/healthy_p678_run*.csv, 13/12 night).
+  5. With --suffix r2: the host's CPU outside Docker's VM during each run (archive/queue_8pods_rerun_host.log).
+
+  .venv/bin/python3 4-load-testing/pods8_check_report.py              -> 4-load-testing/archive/pods8_check.md
+  .venv/bin/python3 4-load-testing/pods8_check_report.py --suffix r2  -> archive/pods8_check_r2.md (labels *-r2, rerun)
 """
 import csv
 import json
 import os
 import re
+import statistics
 import sys
 from datetime import datetime
 
@@ -28,7 +34,10 @@ import svm_hpa_log  # noqa: E402
 RESULTS = os.path.join(HERE, "results_nfr_baseline8.csv")
 SCRIPT = os.path.join(HERE, "k6", "baseline8.js")
 REPORT = os.path.join(HERE, "archive", "pods8_check.md")
-LABELS = ("llm-v16.1-8pods", "hpa-8pods")
+BASE = ("llm-v16.1-8pods", "hpa-8pods")
+LABELS = BASE
+HOST_LOGS = {"r2": os.path.join(HERE, "archive", "queue_8pods_rerun_host.log")}
+NIGHT = [os.path.join(ROOT, "5-ml-training", "data_study", f"healthy_p678_run{i}.csv") for i in (1, 2, 3)]
 
 
 def phases():
@@ -68,11 +77,55 @@ def path_of(reps, t0):
     return changes, turns
 
 
+def plateau_p95(label, ph):
+    """{plateau start: {pods: (median throughput, median p95, readings)}} over the last 2 min of each plateau."""
+    r = latest(label)
+    if not r:
+        return {}
+    t0 = datetime.strptime(r["start"], "%Y-%m-%d %H:%M:%S").timestamp()
+    s = series(r["run_dir"])
+    out = {}
+    for a, b, rps, need, kind in ph:
+        if kind != "plateau":
+            continue
+        by = {}
+        for t, p in s["latency_p95"].items():
+            n = int(round(s["replicas"].get(t, 0)))
+            if b - 120 <= t - t0 < b and p is not None and int(round(s["ready_replicas"].get(t, -1))) == n:
+                by.setdefault(n, []).append((s["throughput"][t], p))
+        out[a] = {n: (statistics.median(x for x, _ in v), statistics.median(y for _, y in v), len(v)) for n, v in by.items()}
+    return out
+
+
+def night_p95(pods, rps, width=8):
+    v = []
+    for path in NIGHT:
+        for row in csv.DictReader(open(path)):
+            if int(float(row["replicas"])) == pods and abs(float(row["throughput"]) - rps) <= width:
+                v.append(float(row["latency_p95"]))
+    return f"{statistics.median(v):.3f} ({len(v)})" if v else "–"
+
+
+def host_cpu(label, path):
+    r = latest(label)
+    if not r or not os.path.exists(path):
+        return None
+    a, b = (r[k][11:] for k in ("start", "end"))
+    v = [float(m.group(2)) for m in re.finditer(r"^(\d\d:\d\d:\d\d) non_vm_cpu=([\d.]+)", open(path).read(), re.M)
+         if a <= m.group(1) <= b]
+    return (statistics.median(v), max(v), len(v)) if v else None
+
+
 def mmss(s):
     return f"{int(s) // 60}:{int(s) % 60:02d}"
 
 
 def main():
+    global LABELS, REPORT
+    suffix = sys.argv[sys.argv.index("--suffix") + 1] if "--suffix" in sys.argv else ""
+    if suffix:
+        LABELS = tuple(f"{lab}-{suffix}" for lab in BASE)
+        REPORT = os.path.join(HERE, "archive", f"pods8_check_{suffix}.md")
     ph = phases()
     runs = {lab: latest(lab) for lab in LABELS}
     L = ["# A47: the 1–8 pod live check (k6/baseline8.js, 1 → 8 → 6 → 4 → 2 → 1, 72 min)", "",
@@ -125,6 +178,24 @@ def main():
         t0, s = data[lab]
         changes, turns = path_of(s["replicas"], t0)
         L.append(f"- **{lab}**: {turns} turn(s); " + ", ".join(f"{mmss(t)} {a}→{b}" for t, a, b in changes))
+
+    L += ["", "## 4. p95 on each plateau (median of its last 2 min, every pod ready; pods: rps → p95)", "",
+          "The night column: the healthy ramps of 13/12 night at the same pod count within ±8 rps (median, readings).", ""]
+    labs = list(dict.fromkeys(BASE + LABELS))
+    pl = {lab: plateau_p95(lab, ph) for lab in labs}
+    L += ["| Plateau | Load | " + " | ".join(labs) + " | night |", "|---|---|" + "---|" * (len(labs) + 1)]
+    for a, b, rps, need, kind in ph:
+        if kind != "plateau" or rps < 250:
+            continue
+        cells = [", ".join(f"{n}: {x:.0f} → {y:.3f}" for n, (x, y, k) in sorted(pl[lab].get(a, {}).items())) or "–"
+                 for lab in labs]
+        night = ", ".join(f"{n}: {night_p95(n, rps)}" for n in sorted({n for lab in labs for n in pl[lab].get(a, {})}))
+        L.append(f"| {mmss(a)} | {rps:.1f} | " + " | ".join(cells) + f" | {night} |")
+    if suffix in HOST_LOGS:
+        L += ["", "## 5. The host's CPU outside Docker's VM during each run (% of one core, every 60 s)", ""]
+        for lab in LABELS:
+            h = host_cpu(lab, HOST_LOGS[suffix])
+            L.append(f"- **{lab}**: " + (f"median {h[0]:.1f}%, max {h[1]:.1f}% ({h[2]} samples)" if h else "–"))
     L.append("")
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     open(REPORT, "w").write("\n".join(L) + "\n")
