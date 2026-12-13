@@ -201,6 +201,14 @@ The comparison is against the native Kubernetes HPA.
               - fault detection the same;
               - everything would have to be redone.
               - Proposal: keep 1 m.
+            - **A47 (13/12), the user: keep 1 m, do it all.** `data_study/train8.py` (declared first) →
+              `train8.md`, model `data_study/candidates/p025_8pods/health_model.pkl`.
+              - Probes + monotone PASS (γ 0.14; 1–5 bands as v16 within ~1 rps).
+              - Bands 6–8: 245.6–311.7 / 292.5–332 / 314.8–344.
+              - Deadbands 6|7 19.2 vs lag 19.9 and 7|8 17.2 vs 18.4 (short by ~1 rps); no N/N+2 overlap.
+              - Held-out 0/2/0 wakes (as v16); margin / noise 0.039 (v16 0.312).
+              - Latency tolerance at 7–8 is only ~0.255 s.
+              - Proposal awaiting the user: a live 1→8→1 check with this model.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
