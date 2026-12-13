@@ -195,6 +195,12 @@ The comparison is against the native Kubernetes HPA.
               (the largest lag on 6–8) for 7–8. Bands 241.8–325.5 / 305.6–338.3 / 318.4–352.3, so 6 and 8 overlap
               7.1 rps. A restart needs `maxUnavailable: 1`. The training's range probes (5–10% margins) must be restated
               in rps.
+            - A 30 s window (`data_study/window30_check.py`, recomputed from Prometheus):
+              - ramp lag −37%;
+              - p95 noisier (2–17% of readings over 0.25 s on healthy steady steps) and capacity points lower;
+              - fault detection the same;
+              - everything would have to be redone.
+              - Proposal: keep 1 m.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
