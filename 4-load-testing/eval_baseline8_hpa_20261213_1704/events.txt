@@ -1,0 +1,60 @@
+46m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 5; reason: cpu resource utilization (percentage of request) above target
+46m         Normal    Scheduled           pod/aiops-backend-deployment-5d968494b8-6fnxq    Successfully assigned default/aiops-backend-deployment-5d968494b8-6fnxq to aiops-cluster-control-plane
+46m         Normal    Pulled              pod/aiops-backend-deployment-5d968494b8-6fnxq    Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+46m         Normal    Started             pod/aiops-backend-deployment-5d968494b8-6fnxq    Container started
+46m         Normal    Created             pod/aiops-backend-deployment-5d968494b8-6fnxq    Container created
+41m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 6; reason: cpu resource utilization (percentage of request) above target
+41m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-5d968494b8   Created pod: aiops-backend-deployment-5d968494b8-5s2z7
+41m         Normal    Scheduled           pod/aiops-backend-deployment-5d968494b8-5s2z7    Successfully assigned default/aiops-backend-deployment-5d968494b8-5s2z7 to aiops-cluster-control-plane
+41m         Normal    Pulled              pod/aiops-backend-deployment-5d968494b8-5s2z7    Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+41m         Normal    Started             pod/aiops-backend-deployment-5d968494b8-5s2z7    Container started
+41m         Normal    Created             pod/aiops-backend-deployment-5d968494b8-5s2z7    Container created
+38m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 7; reason: cpu resource utilization (percentage of request) above target
+38m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-5d968494b8   Created pod: aiops-backend-deployment-5d968494b8-t2vpm
+38m         Normal    Scheduled           pod/aiops-backend-deployment-5d968494b8-t2vpm    Successfully assigned default/aiops-backend-deployment-5d968494b8-t2vpm to aiops-cluster-control-plane
+38m         Normal    Pulled              pod/aiops-backend-deployment-5d968494b8-t2vpm    Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+38m         Normal    Created             pod/aiops-backend-deployment-5d968494b8-t2vpm    Container created
+38m         Normal    Started             pod/aiops-backend-deployment-5d968494b8-t2vpm    Container started
+31m         Normal    SuccessfulCreate    replicaset/aiops-backend-deployment-5d968494b8   Created pod: aiops-backend-deployment-5d968494b8-dbb48
+31m         Normal    Created             pod/aiops-backend-deployment-5d968494b8-dbb48    Container created
+31m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              (combined from similar events): Scaled up replica set aiops-backend-deployment-5d968494b8 from 7 to 8
+31m         Normal    Pulled              pod/aiops-backend-deployment-5d968494b8-dbb48    Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+31m         Normal    Scheduled           pod/aiops-backend-deployment-5d968494b8-dbb48    Successfully assigned default/aiops-backend-deployment-5d968494b8-dbb48 to aiops-cluster-control-plane
+31m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 8; reason: cpu resource utilization (percentage of request) above target
+31m         Normal    Started             pod/aiops-backend-deployment-5d968494b8-dbb48    Container started
+20m         Normal    Killing             pod/aiops-backend-deployment-5d968494b8-t2vpm    Stopping container aiops-backend-container
+20m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 8 to 7
+20m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-t2vpm
+20m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 7; reason: All metrics below target
+20m         Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-t2vpm    Readiness probe failed: Get "http://10.244.0.75:3001/ready": dial tcp 10.244.0.75:3001: connect: connection refused
+16m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 7 to 6
+16m         Normal    Killing             pod/aiops-backend-deployment-5d968494b8-dbb48    Stopping container aiops-backend-container
+16m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 6; reason: All metrics below target
+16m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-dbb48
+15m         Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-dbb48    Readiness probe failed: Get "http://10.244.0.76:3001/ready": dial tcp 10.244.0.76:3001: connect: connection refused
+15m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 5; reason: All metrics below target
+15m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-5s2z7
+15m         Normal    Killing             pod/aiops-backend-deployment-5d968494b8-5s2z7    Stopping container aiops-backend-container
+15m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 6 to 5
+14m         Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-5s2z7    Readiness probe failed: Get "http://10.244.0.74:3001/ready": dial tcp 10.244.0.74:3001: connect: connection refused
+10m         Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-6fnxq
+10m         Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 4; reason: All metrics below target
+10m         Normal    Killing             pod/aiops-backend-deployment-5d968494b8-6fnxq    Stopping container aiops-backend-container
+10m         Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 5 to 4
+10m         Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-6fnxq    Readiness probe failed: Get "http://10.244.0.73:3001/ready": dial tcp 10.244.0.73:3001: connect: connection refused
+9m33s       Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 4 to 3
+9m33s       Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 3; reason: All metrics below target
+9m33s       Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-w4gvn
+9m33s       Normal    Killing             pod/aiops-backend-deployment-5d968494b8-w4gvn    Stopping container aiops-backend-container
+9m8s        Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-w4gvn    Readiness probe failed: Get "http://10.244.0.71:3001/ready": dial tcp 10.244.0.71:3001: connect: connection refused
+9m1s        Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-w4gvn    Readiness probe failed: Get "http://10.244.0.71:3001/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m3s        Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-mlt5s
+8m3s        Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 3 to 2
+8m3s        Normal    Killing             pod/aiops-backend-deployment-5d968494b8-mlt5s    Stopping container aiops-backend-container
+8m3s        Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 2; reason: All metrics below target
+7m34s       Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-mlt5s    Readiness probe failed: Get "http://10.244.0.70:3001/ready": dial tcp 10.244.0.70:3001: connect: connection refused
+2m18s       Normal    Killing             pod/aiops-backend-deployment-5d968494b8-pln2p    Stopping container aiops-backend-container
+2m18s       Normal    SuccessfulDelete    replicaset/aiops-backend-deployment-5d968494b8   Deleted pod: aiops-backend-deployment-5d968494b8-pln2p
+2m18s       Normal    ScalingReplicaSet   deployment/aiops-backend-deployment              Scaled down replica set aiops-backend-deployment-5d968494b8 from 2 to 1
+2m18s       Normal    SuccessfulRescale   horizontalpodautoscaler/aiops-backend-hpa        New size: 1; reason: All metrics below target
+108s        Warning   Unhealthy           pod/aiops-backend-deployment-5d968494b8-pln2p    Readiness probe failed: Get "http://10.244.0.69:3001/ready": dial tcp 10.244.0.69:3001: connect: connection refused
