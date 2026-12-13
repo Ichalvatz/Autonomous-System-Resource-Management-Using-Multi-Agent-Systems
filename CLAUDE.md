@@ -189,8 +189,12 @@ The comparison is against the native Kubernetes HPA.
             - Ramp lag 19.9 / 12.2 / 18.4.
             - R2: every pod up to 8 adds capacity. R1 as declared: useful maximum 6.
             - Finding: from 6 pods up, a pod adds ~13–14 rps at the safe level, about the ramp noise.
-            - Proposal awaiting the user: the 6–8 table from the ladders; overlap d0.5 for 1–6 and deadband = ramp lag
-              for 7–8 (6 and 8 overlap 5.6 rps). The training's range probes (5–10% margins) must be restated in rps.
+            - The "ramp lag" is the 1-min window's delay on a moving load (≈ ramp speed × 1 min; down reads higher than
+              up), not random noise: at constant traffic the reading stays within ~1 rps.
+            - Proposal awaiting the user: the 6–8 table from the ladders; overlap d0.5 for 1–6 and one deadband of 19.9 rps
+              (the largest lag on 6–8) for 7–8. Bands 241.8–325.5 / 305.6–338.3 / 318.4–352.3, so 6 and 8 overlap
+              7.1 rps. A restart needs `maxUnavailable: 1`. The training's range probes (5–10% margins) must be restated
+              in rps.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
