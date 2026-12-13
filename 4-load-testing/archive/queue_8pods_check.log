@@ -1,0 +1,133 @@
+2026-12-13 12:38:20 start; git 1a4b5b1; LLM calls today before: 0
+70a46c706d9a2482c1c8845e58b462b974d220a6016067bfe089f5d0d291cece  3-ai-agent/agent.py
+f6c6a48e4759834fd4620aefb2f3cf20f7a3e3d24922a2b89589a490cd59a71b  3-ai-agent/agent_tools.py
+0efd6d10a8958a8afeba14d037c97f8e5c38d3e30b10a560d3ecbcbb8e73d7e9  3-ai-agent/anomaly_detector.py
+6dd388f62b66ed2d3fc5b8908e52e87b6e0633e0f46349e6e5512fe87ffcf927  3-ai-agent/capacity_cost.py
+93c9f641b84c3d0e37653b8c6ffc49e65b6d338a1edcbcabd70daa7efcd63c61  3-ai-agent/health_model.py
+919d2be04be582707957edea53f608b28f8a27c8f74efee3408415e50f50635f  3-ai-agent/nfr_metrics.py
+f654be51512bbe86e8e655ada163e17d378077fbfe1dfa5dce7f58581519dbc6  3-ai-agent/variants.py
+2ad07bdcde97f749a26eb92ca41fc26450c474241b8a79594d0313568da95e12  3-ai-agent/svm_scaledobject.yaml
+0664e35f49bad6b4064f68e064cf6b55096a24b8ca0e9adbc60b1cbaf41955d0  4-load-testing/run_experiment.sh
+df1410c0172f10d06517511d10c020ba1c82af5b3bf8251969e947638ca6b51c  4-load-testing/evaluate_run.py
+6b0f875e9118d16a670ad15e3f3ab09c4a251ef660758a5f3820e6b92a276c7a  4-load-testing/baselines/hpa.yaml
+e7997688d63e530a2e4ecfe904f014bf67879d76c1a55c76313a1b15a63a1d33  4-load-testing/k6/baseline8.js
+c644029b8582829920cb4d4aa43b8970a98255606db0c517ceb51deffad8c720  4-load-testing/k6/lib/mix.js
+3b95af800379d74a7a9dbc0f1087ad3f839c559f238c697b788d952f59239d83  /Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+bf755a04ffbe71f92c1ec7719471134f996ba3616e6dc7646142e1b07c93092d  5-ml-training/data_study/candidates/p025_8pods/health_model.pkl
+c1fd7f61c011501b16b3f7f7816eef232510fe7615ef412c70ef18cb812e146b  2-target-app/backend-deployment.yaml
+[12:38:53] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+2026-12-13 12:38:54 agent run (svmhpa, 1-8 pods)
+[12:38:57] scenario=baseline8 strategy=svmhpa: reset to 1 replica(s)
+[12:38:57] env: AIOPS_ACT_GUARD=on LABEL=llm-v16.1-8pods AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[12:38:57] env (A37 / A38 variants): AIOPS_MODEL=5-ml-training/data_study/candidates/p025_8pods/health_model.pkl AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[12:39:05] rollout history reset: 1 ReplicaSet(s) left
+[12:39:07] k6 token pool ready
+[12:41:07] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl
+[12:42:07] the detector does not serve /desired:
+Loading anomaly detection model from: 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl
+Error: 5-ml-training/data_study/candidates/p025_8pods/window_noise.json is missing: run 5-ml-training/measure_window_noise.py
+2026-12-13 12:42:08 agent run: exit 1
+2026-12-13 12:42:08 HPA run (maxReplicas 8)
+[12:42:11] scenario=baseline8 strategy=hpa: reset to 1 replica(s)
+[12:42:11] env: AIOPS_ACT_GUARD=on LABEL=hpa-8pods AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[12:42:11] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[12:42:23] rollout history reset: 1 ReplicaSet(s) left
+[12:42:25] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[12:44:30] k6 baseline8.js started
+2026-12-13 12:44:52 [agent queue] waiting for queue_8pods_check.sh to end
+[13:56:31] k6 finished (exit 0)
+                       label: hpa-8pods
+                       start: 2026-12-13 12:44:30
+                         end: 2026-12-13 13:56:31
+                duration_min: 72.0
+             nfr_violation_s: 260
+             slo_violation_s: 260
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.194
+                     p95_p99: 0.58
+             replica_minutes: 324.5
+                under_prov_s: 120
+                 over_prov_s: 1710
+            correct_prov_pct: 57.4
+               scale_actions: 14
+             replica_changes: 07:10 1->2, 12:50 2->3, 19:10 3->4, 25:10 4->5, 33:00 5->6, 33:10 6->7, 40:10 7->8, 52:00 8->7, 56:00 7->6, 57:10 6->5, 61:00 5->4, 63:00 4->3, 64:10 3->2, 69:40 2->1
+                   unready_s: 50
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 818351
+                    k6_p95_s: 0.235
+               k6_failed_pct: 0.15
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: A47 1-8 pod check
+                     run_dir: 4-load-testing/eval_baseline8_hpa_20261213_1242
+[13:56:51] done
+2026-12-13 13:56:52 HPA run: exit 0
+2026-12-13 13:56:53 LLM calls today after: 0
+2026-12-13 13:56:53 done
+2026-12-13 13:56:57 [agent queue] start; git 1f96897
+bf755a04ffbe71f92c1ec7719471134f996ba3616e6dc7646142e1b07c93092d  5-ml-training/data_study/candidates/p025_8pods/health_model.pkl
+87a7995ca5cacd6ed373c741bc875f8c6faba645ac7b9064089337c3bce1beec  5-ml-training/data_study/candidates/p025_8pods/window_noise.json
+70a46c706d9a2482c1c8845e58b462b974d220a6016067bfe089f5d0d291cece  3-ai-agent/agent.py
+f6c6a48e4759834fd4620aefb2f3cf20f7a3e3d24922a2b89589a490cd59a71b  3-ai-agent/agent_tools.py
+0efd6d10a8958a8afeba14d037c97f8e5c38d3e30b10a560d3ecbcbb8e73d7e9  3-ai-agent/anomaly_detector.py
+6dd388f62b66ed2d3fc5b8908e52e87b6e0633e0f46349e6e5512fe87ffcf927  3-ai-agent/capacity_cost.py
+93c9f641b84c3d0e37653b8c6ffc49e65b6d338a1edcbcabd70daa7efcd63c61  3-ai-agent/health_model.py
+919d2be04be582707957edea53f608b28f8a27c8f74efee3408415e50f50635f  3-ai-agent/nfr_metrics.py
+f654be51512bbe86e8e655ada163e17d378077fbfe1dfa5dce7f58581519dbc6  3-ai-agent/variants.py
+0664e35f49bad6b4064f68e064cf6b55096a24b8ca0e9adbc60b1cbaf41955d0  4-load-testing/run_experiment.sh
+e7997688d63e530a2e4ecfe904f014bf67879d76c1a55c76313a1b15a63a1d33  4-load-testing/k6/baseline8.js
+3b95af800379d74a7a9dbc0f1087ad3f839c559f238c697b788d952f59239d83  /Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[13:57:10] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+2026-12-13 13:57:10 [agent queue] agent run (svmhpa, 1-8 pods)
+[13:57:13] scenario=baseline8 strategy=svmhpa: reset to 1 replica(s)
+[13:57:13] env: AIOPS_ACT_GUARD=on LABEL=llm-v16.1-8pods AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[13:57:13] env (A37 / A38 variants): AIOPS_MODEL=5-ml-training/data_study/candidates/p025_8pods/health_model.pkl AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[13:57:21] rollout history reset: 1 ReplicaSet(s) left
+[13:57:23] k6 token pool ready
+[13:59:23] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl
+[13:59:27] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[13:59:33] k6 baseline8.js started
+[15:11:33] k6 finished (exit 0)
+                       label: llm-v16.1-8pods
+                       start: 2026-12-13 13:59:32
+                         end: 2026-12-13 15:11:33
+                duration_min: 72.0
+             nfr_violation_s: 540
+             slo_violation_s: 540
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.228
+                     p95_p99: 0.714
+             replica_minutes: 304.3
+                under_prov_s: 40
+                 over_prov_s: 840
+            correct_prov_pct: 79.5
+               scale_actions: 12
+             replica_changes: 07:20 1->2, 13:20 2->3, 19:20 3->4, 25:30 4->5, 31:20 5->6, 37:30 6->8, 49:40 8->6, 55:20 6->5, 56:50 5->4, 61:20 4->3, 62:50 3->2, 68:20 2->1
+                   unready_s: 170
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 818351
+                    k6_p95_s: 0.292
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 6
+                      stable: 0
+                     rewakes: 1
+                   llm_calls: 26
+                agent_s_mean: 129.9
+               agent_actions: 14:32 none; 14:35 restart (UNSTABLE); 14:40 none; 14:43 none; 14:47 none; 14:50 none
+                       notes: A47 1-8 pod check
+                     run_dir: 4-load-testing/eval_baseline8_svmhpa_20261213_1357
+[15:11:55] done
+2026-12-13 15:11:55 [agent queue] agent run: exit 0
+2026-12-13 15:11:56 [agent queue] LLM calls today after: 26
+2026-12-13 15:11:56 [agent queue] done
