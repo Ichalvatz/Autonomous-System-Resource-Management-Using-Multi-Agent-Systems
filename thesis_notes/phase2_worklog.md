@@ -2731,3 +2731,5 @@ token προς το παρόν, και ζήτησε πρώτα τις διαφά
   - `capacity_table_8pods.json`· `k6/baseline8.js` (72 λεπτά)·
   - ουρά `archive/queue_8pods_check.sh` (svmhpa + HPA).
   - Το `maxUnavailable: 1` δεν μπήκε: θα άλλαζε το restart στα 1–3 pods. Η εξήγησή μου ήταν λάθος.
+- 12:38: το run του agent δεν ξεκίνησε, γιατί έλειπε το `window_noise.json` του νέου μοντέλου (φτιάχτηκε 12:44). Το HPA
+  τρέχει από τις 12:42. Το run του agent ακολουθεί με το `queue_8pods_agent.sh`.
