@@ -181,6 +181,16 @@ The comparison is against the native Kubernetes HPA.
                   slow-ladder measurement (the 1-in-20 point per pod count). The margin proposals (look-ahead, a fixed
                   ramp R) were not adopted; request → new pod ready measured 9–32 s (median 20) in 32 scale-ups.
                 - The older A44 scripts accept 1-pod-only repetitions; their md files stay the record of repetitions 1–3.
+          - **Topic 8 (8 pods, A46; route B, the user: "up to 8 pods, even if less efficient"):** measured 12–13/12
+            night (`data_study/pods8_queue.sh`: capacity × 3, A44 ladders × 3, A37 healthy data × 3 for 6–8 pods; 0 LLM
+            calls, AC). Report `data_study/pods8_report.py` → `pods8_report.md`. 1–5 files, `MAX_PODS` and the agent unchanged.
+            - Safe (table) 330.0 / 314.9 / 350.0. The 7 < 6 is the grid (26.25 rps steps at 7 pods). The 0.25 s point from
+              the ladders is 325.5 / 338.3 / 352.3 (±6 rps of the table at 1–6, 8). C(N) 344 / 367 / 394.
+            - Ramp lag 19.9 / 12.2 / 18.4.
+            - R2: every pod up to 8 adds capacity. R1 as declared: useful maximum 6.
+            - Finding: from 6 pods up, a pod adds ~13–14 rps at the safe level, about the ramp noise.
+            - Proposal awaiting the user: the 6–8 table from the ladders; overlap d0.5 for 1–6 and deadband = ramp lag
+              for 7–8 (6 and 8 overlap 5.6 rps). The training's range probes (5–10% margins) must be restated in rps.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.

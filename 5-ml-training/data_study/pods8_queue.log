@@ -1,0 +1,32 @@
+2026-12-12 19:23:15 start; git c7e0a41
+f3b68994651705421da8987894190b9cdec180d8a571ff30ba5676d4d374b74c  5-ml-training/capacity_discovery.py
+aa49c25fd0de9926289cf71896744c603aeee1b92c9d045c1e96ea0a537cc650  5-ml-training/data_study/latency_curve.py
+e6092496c91a1188b8db3332b215339afc5e0e9f1b346f8fe6a8f925d1a67e36  5-ml-training/collect_healthy_data.py
+eb28ee6b3053fc1043a9f9e5b703bf0f4ebb4c31d5af7dc8a40f8d4bb6b5cde3  5-ml-training/data_study/pods8_tables.py
+43253c350f48d9ffe7abee2e665f5be3e50bf336aae492844e2cfe4676e3f579  5-ml-training/k6_driver.py
+977d1c63a25f92f79667d9d5b2685a73f2bf3b41f6fbd910bba2cfc9aaad6ffe  4-load-testing/k6/constant_rate.js
+9b9c17824cee9aac10f3d18a67b8395b9f7d5f0b592c4da678baab617636456a  4-load-testing/k6/ramp_rate.js
+c644029b8582829920cb4d4aa43b8970a98255606db0c517ceb51deffad8c720  4-load-testing/k6/lib/mix.js
+2026-12-12 19:23:15 stage 1: capacity, 6-8 pods
+2026-12-12 19:23:15 capacity run 1 (warm start 5-ml-training/capacity_runs/p678_seed.json)
+2026-12-12 20:02:00 capacity run 1: exit 0; --> 6 pod(s): {'max_safe_rps': 337.5, 'slo_limit_rps': 360.0, 'p95_at_safe': 0.236, 'cpu_per_pod_at_safe': 0.468, 'users_at_safe': 1688} --> 7 pod(s): {'max_safe_rps': 314.9, 'slo_limit_rps': 341.1, 'p95_at_safe': 0.161, 'cpu_per_pod_at_safe': 0.402, 'users_at_safe': 1574} --> 8 pod(s): {'max_safe_rps': 330.0, 'slo_limit_rps': 360.0, 'p95_at_safe': 0.146, 'cpu_per_pod_at_safe': 0.36, 'users_at_safe': 1650} 
+2026-12-12 20:02:00 capacity run 2 (warm start 5-ml-training/capacity_runs/p678_run1.json)
+2026-12-12 20:42:22 capacity run 2: exit 0; --> 6 pod(s): {'max_safe_rps': 337.5, 'slo_limit_rps': 360.0, 'p95_at_safe': 0.225, 'cpu_per_pod_at_safe': 0.466, 'users_at_safe': 1688} --> 7 pod(s): {'max_safe_rps': 314.9, 'slo_limit_rps': 367.4, 'p95_at_safe': 0.17, 'cpu_per_pod_at_safe': 0.409, 'users_at_safe': 1574} --> 8 pod(s): {'max_safe_rps': 360.0, 'slo_limit_rps': 390.0, 'p95_at_safe': 0.232, 'cpu_per_pod_at_safe': 0.448, 'users_at_safe': 1800} 
+2026-12-12 20:42:22 capacity run 3 (warm start 5-ml-training/capacity_runs/p678_run1.json)
+2026-12-12 21:24:22 capacity run 3: exit 0; --> 6 pod(s): {'max_safe_rps': 315.0, 'slo_limit_rps': 337.5, 'p95_at_safe': 0.193, 'cpu_per_pod_at_safe': 0.472, 'users_at_safe': 1575} --> 7 pod(s): {'max_safe_rps': 314.9, 'slo_limit_rps': 367.4, 'p95_at_safe': 0.16, 'cpu_per_pod_at_safe': 0.35, 'users_at_safe': 1574} --> 8 pod(s): {'max_safe_rps': 360.0, 'slo_limit_rps': 420.0, 'p95_at_safe': 0.207, 'cpu_per_pod_at_safe': 0.364, 'users_at_safe': 1800} 
+2026-12-12 21:24:22 means: STARTS=189.8,231.0,220.4 TOPS=345.0,341.1,360.0 
+2026-12-12 21:24:22 stage 2: slow ladders, 6-8 pods
+2026-12-12 21:24:22 ladder repetition 1
+2026-12-12 23:30:13 ladder repetition 1: exit 0
+2026-12-12 23:30:13 ladder repetition 2
+2026-12-13 01:22:48 ladder repetition 2: exit 0
+2026-12-13 01:22:48 ladder repetition 3
+2026-12-13 03:15:07 ladder repetition 3: exit 0
+2026-12-13 03:15:07 stage 3: healthy data, 6-8 pods (starts 189.8,231.0,220.4, tops 345.0,341.1,360.0)
+2026-12-13 03:15:07 collection 1
+2026-12-13 04:19:48 collection 1: exit 0 (0 battery samples so far)
+2026-12-13 04:19:48 collection 2
+2026-12-13 05:24:37 collection 2: exit 0 (0 battery samples so far)
+2026-12-13 05:24:37 collection 3
+2026-12-13 06:29:10 collection 3: exit 0 (0 battery samples so far)
+2026-12-13 06:29:10 done

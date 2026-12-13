@@ -1,0 +1,53 @@
+
+=== 6 pod(s): fresh pods, ladder from 225.0 rps ===
+  6 pod(s)  225.0 rps -> got  224.2, p95 0.122 s, errors 0.00%, CPU/pod 0.33, k6 dropped 0
+  6 pod(s)  247.5 rps -> got  247.7, p95 0.136 s, errors 0.00%, CPU/pod 0.34, k6 dropped 0
+  6 pod(s)  270.0 rps -> got  270.2, p95 0.169 s, errors 0.00%, CPU/pod 0.35, k6 dropped 0
+  6 pod(s)  292.5 rps -> got  292.6, p95 0.187 s, errors 0.00%, CPU/pod 0.42, k6 dropped 0
+  6 pod(s)  315.0 rps -> got  315.7, p95 0.198 s, errors 0.00%, CPU/pod 0.43, k6 dropped 0
+  6 pod(s)  337.5 rps -> got  338.0, p95 0.261 s, errors 0.00%, CPU/pod 0.45, k6 dropped 0
+  6 pod(s)  337.5 rps -> got  336.9, p95 0.236 s, errors 0.00%, CPU/pod 0.47, k6 dropped 0
+  6 pod(s)  360.0 rps -> got  359.4, p95 0.266 s, errors 0.00%, CPU/pod 0.41, k6 dropped 2
+  6 pod(s)  360.0 rps -> got  360.1, p95 0.356 s, errors 0.00%, CPU/pod 0.46, k6 dropped 2
+--> 6 pod(s): {'max_safe_rps': 337.5, 'slo_limit_rps': 360.0, 'p95_at_safe': 0.236, 'cpu_per_pod_at_safe': 0.468, 'users_at_safe': 1688}
+
+=== 7 pod(s): fresh pods, ladder from 236.2 rps ===
+  7 pod(s)  236.2 rps -> got  236.4, p95 0.096 s, errors 0.00%, CPU/pod 0.30, k6 dropped 0
+  7 pod(s)  262.4 rps -> got  263.8, p95 0.167 s, errors 0.00%, CPU/pod 0.36, k6 dropped 0
+  7 pod(s)  288.6 rps -> got  288.8, p95 0.137 s, errors 0.00%, CPU/pod 0.35, k6 dropped 0
+  7 pod(s)  314.9 rps -> got  314.9, p95 0.161 s, errors 0.00%, CPU/pod 0.40, k6 dropped 0
+  7 pod(s)  341.1 rps -> got  341.0, p95 0.268 s, errors 0.00%, CPU/pod 0.44, k6 dropped 8
+  7 pod(s)  341.1 rps -> got  314.5, p95 5.215 s, errors 0.00%, CPU/pod 0.94, k6 dropped 1021
+--> 7 pod(s): {'max_safe_rps': 314.9, 'slo_limit_rps': 341.1, 'p95_at_safe': 0.161, 'cpu_per_pod_at_safe': 0.402, 'users_at_safe': 1574}
+
+=== 8 pod(s): fresh pods, ladder from 270.0 rps ===
+  8 pod(s)  270.0 rps -> got  269.9, p95 0.156 s, errors 0.00%, CPU/pod 0.32, k6 dropped 0
+  8 pod(s)  300.0 rps -> got  299.5, p95 0.128 s, errors 0.00%, CPU/pod 0.32, k6 dropped 0
+  8 pod(s)  330.0 rps -> got  330.2, p95 0.146 s, errors 0.00%, CPU/pod 0.36, k6 dropped 0
+  8 pod(s)  360.0 rps -> got  359.4, p95 0.396 s, errors 0.00%, CPU/pod 0.50, k6 dropped 38
+  8 pod(s)  360.0 rps -> got  361.1, p95 0.813 s, errors 0.00%, CPU/pod 0.47, k6 dropped 451
+--> 8 pod(s): {'max_safe_rps': 330.0, 'slo_limit_rps': 360.0, 'p95_at_safe': 0.146, 'cpu_per_pod_at_safe': 0.36, 'users_at_safe': 1650}
+
+Capacity table: {
+  "6": {
+    "max_safe_rps": 337.5,
+    "slo_limit_rps": 360.0,
+    "p95_at_safe": 0.236,
+    "cpu_per_pod_at_safe": 0.468,
+    "users_at_safe": 1688
+  },
+  "7": {
+    "max_safe_rps": 314.9,
+    "slo_limit_rps": 341.1,
+    "p95_at_safe": 0.161,
+    "cpu_per_pod_at_safe": 0.402,
+    "users_at_safe": 1574
+  },
+  "8": {
+    "max_safe_rps": 330.0,
+    "slo_limit_rps": 360.0,
+    "p95_at_safe": 0.146,
+    "cpu_per_pod_at_safe": 0.36,
+    "users_at_safe": 1650
+  }
+}
