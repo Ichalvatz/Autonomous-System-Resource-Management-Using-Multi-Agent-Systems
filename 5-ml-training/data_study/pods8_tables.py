@@ -14,7 +14,12 @@ stages (pods8_queue.sh). No measurement here.
          d0.5, the lowest candidate bottoms of A37), top(N) = max(safe at 0.3325 s, safe at 0.25 s); safe(1..5) from
          capacity_table.json.
 
-  .venv/bin/python3 5-ml-training/data_study/pods8_tables.py seed|mean [--runs 1,2,3]
+  table8 5-ml-training/capacity_table_8pods.json (A47, 13/12): the capacity table of the 1-8 pod check, read through
+         AIOPS_CAPACITY_TABLE: 1-5 = capacity_table.json as it is; 6-8: max_safe_rps = the slow ladders' A(N) (the
+         table A47 trained on, data_study/train8.json), slo_limit_rps = capacity_discovery's mean (p678_mean.json);
+         the procedure's safe rates and the ladders' C(N) are kept next to them.
+
+  .venv/bin/python3 5-ml-training/data_study/pods8_tables.py seed|mean|table8 [--runs 1,2,3]
   .venv/bin/python3 5-ml-training/data_study/pods8_tables.py check   -> the 0.3325 s replay on v15's runs 2-3 (1-5 pods)
 """
 import argparse
@@ -95,6 +100,20 @@ def mean(runs):
     print(f"TOPS={','.join(map(str, tops))}")
 
 
+def table8():
+    t = json.loads((ML / "capacity_table.json").read_text())
+    m = json.loads((RUNS_DIR / "p678_mean.json").read_text())
+    trained = json.loads((ML / "data_study" / "train8.json").read_text())["table"]
+    out = {k: v for k, v in t.items() if int(k) <= 5}
+    for n in PODS:
+        out[str(n)] = {"max_safe_rps": float(trained[str(n)]), "slo_limit_rps": m[str(n)]["slo_limit_rps"],
+                       "source": "max_safe_rps: the slow ladders' A(N) (pods8_report.md section 7, A46/A47); "
+                                 "slo_limit_rps: capacity_discovery's mean of 3 runs (p678_mean.json)",
+                       "capacity_discovery_safe_rps": m[str(n)]["max_safe_rps"], "runs": m[str(n)]["runs"]}
+    (ML / "capacity_table_8pods.json").write_text(json.dumps(out, indent=2) + "\n")
+    print({n: (v["max_safe_rps"], v["slo_limit_rps"]) for n, v in out.items()})
+
+
 def check():
     for r in (2, 3):
         by = steps(RUNS_DIR / f"run{r}_log.csv")
@@ -105,7 +124,7 @@ def check():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["seed", "mean", "check"])
+    ap.add_argument("what", choices=["seed", "mean", "check", "table8"])
     ap.add_argument("--runs", default="1,2,3")
     a = ap.parse_args()
-    {"seed": seed, "check": check, "mean": lambda: mean([int(x) for x in a.runs.split(",")])}[a.what]()
+    {"seed": seed, "check": check, "table8": table8, "mean": lambda: mean([int(x) for x in a.runs.split(",")])}[a.what]()

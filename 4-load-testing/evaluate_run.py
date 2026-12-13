@@ -40,7 +40,7 @@ import nfr_metrics  # noqa: E402
 STEP = 10
 RESULTS = os.path.join(ROOT, "4-load-testing", "results_nfr.csv")
 INCIDENTS = os.path.join(ROOT, "3-ai-agent", "incident_log.csv")
-CAPACITY = os.path.join(ROOT, "5-ml-training", "capacity_table.json")
+CAPACITY = nfr_metrics.CAPACITY_TABLE   # 5-ml-training/capacity_table.json unless AIOPS_CAPACITY_TABLE (A47)
 SLO_P95 = nfr_metrics.NFR_P95       # the objectives, from the one place they are defined (v10)
 MAX_ERR = nfr_metrics.NFR_ERRORS
 RECOVERY_HOLD_S = 60

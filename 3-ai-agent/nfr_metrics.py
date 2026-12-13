@@ -20,6 +20,7 @@ the agent, the evaluation and the reports import them, so a new objective (or a 
 plus the three ML scripts.
 """
 import math
+import os
 import time
 
 import requests
@@ -27,7 +28,12 @@ import requests
 # The non-functional requirements, as users see them at the ingress.
 NFR_P95 = 0.35          # p95 latency objective, seconds
 NFR_ERRORS = 0.01       # share of requests that may fail (5xx)
-MAX_PODS = 5            # cost: at most this many backend pods (v15, 750m pods; v14 and earlier: 3 pods of 1 core)
+# cost: at most this many backend pods (v15, 750m pods; v14 and earlier: 3 pods of 1 core). AIOPS_MAX_PODS (A47,
+# 2026-12-13): the 1-8 pod check sets 8 (with AIOPS_CAPACITY_TABLE and the 8-pod model); unset = 5, v16 as measured.
+MAX_PODS = int(os.environ.get("AIOPS_MAX_PODS", "5"))
+# The capacity table every reader uses (agent, evaluation): AIOPS_CAPACITY_TABLE or 5-ml-training/capacity_table.json.
+CAPACITY_TABLE = os.environ.get("AIOPS_CAPACITY_TABLE") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "5-ml-training", "capacity_table.json")
 # "Safe": the headroom below the objectives for the time a reaction takes (detection, agent, a new pod). The capacity
 # table is measured at this level, and the health model's healthy data are the readings within it.
 SAFE_P95 = 0.25

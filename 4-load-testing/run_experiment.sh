@@ -45,11 +45,16 @@ DEFAULT_LABEL=$STRATEGY
 SVM_SCALEDOBJECT=3-ai-agent/svm_scaledobject.yaml
 V16_MODEL=5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
 LABEL=${LABEL:-$DEFAULT_LABEL}
+# A47 (2026-12-13): AIOPS_MAX_PODS (default 5) is the HPA's and KEDA's maxReplicas and KEDA's fallback, as it is the
+# agent's guard (nfr_metrics.MAX_PODS); the 1-8 pod check sets 8 with AIOPS_CAPACITY_TABLE and AIOPS_MODEL.
+MAXP=${AIOPS_MAX_PODS:-5}
+hpa_manifest(){ sed -e "s/maxReplicas: 5$/maxReplicas: $MAXP/" 4-load-testing/baselines/hpa.yaml; }
+svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/    replicas: 5$/    replicas: $MAXP/" $SVM_SCALEDOBJECT; }
 # Phase 2 results go to new files: their metrics are measured at the ingress, not comparable with phase 1's
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
-  stuck|cpuhog|mixshift) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  stuck|cpuhog|mixshift|baseline8) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac
 K6_SCRIPT=4-load-testing/k6/$SCENARIO.js
@@ -96,7 +101,7 @@ caffeinate -dimsu -w $$ &
 stop_all_controllers
 START_REPLICAS=1
 log "scenario=$SCENARIO strategy=$STRATEGY: reset to $START_REPLICAS replica(s)"
-log "env: AIOPS_ACT_GUARD=${AIOPS_ACT_GUARD:-on} LABEL=$LABEL"
+log "env: AIOPS_ACT_GUARD=${AIOPS_ACT_GUARD:-on} LABEL=$LABEL AIOPS_MAX_PODS=$MAXP AIOPS_CAPACITY_TABLE=${AIOPS_CAPACITY_TABLE:-capacity_table.json}"
 log "env (A37 / A38 variants): AIOPS_MODEL=${AIOPS_MODEL:-v15} AIOPS_RULE_FIRST=${AIOPS_RULE_FIRST:-off} AIOPS_PROMPT=${AIOPS_PROMPT:-v15} AIOPS_ROLE=${AIOPS_ROLE:-agent-first} (hybrid / svmhpa set the role of their detector)"
 # Fresh pods for every run: a pod left stuck or hogged by an earlier run (by a strategy that never restarts)
 # stays that way. Until 2026-10-22 00:55 only fault runs restarted, so the normal-load HPA run of
@@ -126,12 +131,12 @@ case "$STRATEGY" in
     fi
     PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$! ;;
   hpa)
-    kubectl apply -f 4-load-testing/baselines/hpa.yaml | tee "$OUT/controller.log" ;;
+    hpa_manifest | kubectl apply -f - | tee "$OUT/controller.log" ;;
   hybrid)
     if [ -z "${GEMINI_API_KEY:-}" ]; then
       GEMINI_API_KEY=$(grep '^GEMINI_API_KEY=' .env | head -1 | cut -d= -f2- | tr -d "\"'"); export GEMINI_API_KEY
     fi
-    kubectl apply -f 4-load-testing/baselines/hpa.yaml > "$OUT/hpa_apply.txt" 2>&1
+    hpa_manifest | kubectl apply -f - > "$OUT/hpa_apply.txt" 2>&1
     AIOPS_ROLE=after-hpa PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$! ;;
   svmhpa)
     if [ -z "${GEMINI_API_KEY:-}" ]; then
@@ -144,7 +149,7 @@ case "$STRATEGY" in
     for _ in $(seq 1 30); do curl -sf http://127.0.0.1:${AIOPS_DESIRED_PORT:-9464}/desired >/dev/null 2>&1 && break; sleep 2; done
     curl -sf http://127.0.0.1:${AIOPS_DESIRED_PORT:-9464}/desired > "$OUT/desired_at_start.json" \
       || { log "the detector does not serve /desired:"; tail -5 "$OUT/controller.log"; exit 1; }
-    kubectl apply -f $SVM_SCALEDOBJECT > "$OUT/hpa_apply.txt" 2>&1
+    svm_manifest | kubectl apply -f - > "$OUT/hpa_apply.txt" 2>&1
     log "svmhpa: ScaledObject applied, the detector asks $(cat "$OUT/desired_at_start.json")" ;;
   *) log "unknown strategy $STRATEGY"; exit 1 ;;
 esac
@@ -159,7 +164,7 @@ if [ "$SCENARIO" = "mixshift" ]; then
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
     echo "[$(date +%H:%M:%S)] mixshift: logins 10% -> 20% (k6/mixshift.js)" >> "$OUT/experiment.log"
   ) & INJECT_PID=$!
-elif [ "$SCENARIO" != "baseline" ]; then
+elif [ "$SCENARIO" != "baseline" ] && [ "$SCENARIO" != "baseline8" ]; then
   (
     sleep $FAULT_AFTER_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"

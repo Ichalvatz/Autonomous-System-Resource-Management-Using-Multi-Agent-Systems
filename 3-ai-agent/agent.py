@@ -171,10 +171,7 @@ model = RetryingLiteLLMModel(model_id=PRIMARY_MODEL, timeout=CALL_TIMEOUT_SECOND
 # The capacity table (5-ml-training/capacity_discovery.py, phase 2): per pod count, the load of the normal
 # request mix it serves within the objectives. REFERENCE DATA for the agent's reasoning, not logic.
 # ---------------------------------------------------------------------------
-_CAPACITY_TABLE_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "5-ml-training", "capacity_table.json"
-)
+_CAPACITY_TABLE_PATH = nfr_metrics.CAPACITY_TABLE   # 5-ml-training/capacity_table.json unless AIOPS_CAPACITY_TABLE
 
 
 def _load_capacity():
