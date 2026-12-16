@@ -209,6 +209,11 @@ The comparison is against the native Kubernetes HPA.
               - Held-out 0/2/0 wakes (as v16); margin / noise 0.039 (v16 0.312).
               - Latency tolerance at 7–8 is only ~0.255 s.
               - Proposal awaiting the user: a live 1→8→1 check with this model.
+              - Live checks 1→8→1 (13/12, `archive/pods8_check.md`, `pods8_check_r2.md`): SVM → HPA scaling right (no
+                flapping, cost −6/−8% vs HPA); in-band wakes at 6–8 pods that the agent, without scale, answered with a
+                harmful restart (agent 540 / 220 s vs HPA 260 / 0 s).
+            - **Closed 16/12 (the user):** keep 1–8 pods as they are; the agent gets scale, designed in topic 11. Topic 10
+              stays last; next: topics 9 and 11 together.
         - **Measured:** 1 pod at 20% logins (k 1.60, safe 33.75 rps) and at 15% (k 1.36, safe 44.1)
           (`5-ml-training/cpu_cost/mix_capacity.py`, A40 §5–§6). Plain rps × k predicts the capacity within one step; the
           1-pod control's safe swings 52.5–63.75.
