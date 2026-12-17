@@ -80,6 +80,13 @@ FAULTS = [
      "The traffic changes in kind, not in amount (A40 §7): at 45 and 90 rps the right counts are 1 -> 2 -> 3 -> 2 -> 1 "
      "pods. The CPU HPA follows the CPU; v16's model counts requests, so it needs the agent's recalibration. Recovery "
      "and violation are counted from the change at 6:00; correct provisioning does not hold between 6:00 and 20:00."),
+    # v17 (A49 / A50, 2026-12-17)
+    ("slownode", "Slow node (a noisy neighbour next to the kind node from t = 4 min; k6/slownode.js, 120 rps)",
+     "Every pod runs slower and the CPU per request stays the same (A50): the model's 3 pods are no longer enough, a "
+     "restart does not help, and the agent must keep more pods (a hold) and tell the administrator."),
+    ("mixshift20", "Heavier requests to the end (logins 10% -> 20% at t = 6 min; k6/mixshift20.js, 20 min)",
+     "k6/mixshift.js cut at 20:00 (decision 10): the cause lasts to the end. Recovery and violation are counted from "
+     "the change at 6:00; correct provisioning does not hold after it."),
 ]
 
 
@@ -224,13 +231,19 @@ def main():
     tag = sys.argv[1] if len(sys.argv) > 1 else None
     path = os.path.join(HERE, "results_nfr.csv")
     df = runs(path, tag)
+    normal_name, normal_heading = "results_nfr.csv", f"k6/baseline.js: {baseline_needs()} pods needed"
+    var_path = os.path.join(HERE, "results_nfr_baseline8_var.csv")
+    if tag and os.path.exists(var_path) and len(runs(var_path, tag)):     # v17: the 1-8-1 load with +-, seeds 1-4
+        df = runs(var_path, tag)
+        normal_name, normal_heading = ("results_nfr_baseline8_var.csv",
+                                       "k6/baseline8_var_s<seed>.js: 1 -> 8 -> 1 pods with +-, one seed per round")
     md = [f"# Agent {AGENT.replace('llm-', '')} vs Kubernetes HPA (phase 2: NFRs at the ingress, request mix, "
           "open-model load)", "",
           f"Generated {datetime.now():%Y-%m-%d %H:%M}"
           + (f" from the runs of campaign `{tag}` only" if tag else " from every valid run") + ". Both strategies "
           "on the same deployment with the same readiness and liveness probes. Lower is better except correct "
           "provisioning.", "",
-          f"# Normal load (k6/baseline.js: {baseline_needs()} pods needed)", "", f"{len(df)} runs from `results_nfr.csv`.",
+          f"# Normal load ({normal_heading})", "", f"{len(df)} runs from `{normal_name}`.",
           "", table(df, COLUMNS), ""]
     frames = []
     for name, heading, explanation in FAULTS:

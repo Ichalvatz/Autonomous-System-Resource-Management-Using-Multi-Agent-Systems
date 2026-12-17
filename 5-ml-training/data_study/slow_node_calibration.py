@@ -14,6 +14,9 @@ control cell (3 pods, no neighbour) and the confirmation of the rule's choice (A
 No LLM; the detector must be off and no HPA / ScaledObject may exist.
   python3 5-ml-training/data_study/slow_node_calibration.py --run 1    -> data_study/slow_node/calib1.csv and the report
   python3 5-ml-training/data_study/slow_node_calibration.py --report   -> data_study/slow_node_calibration.md
+  python3 5-ml-training/data_study/slow_node_calibration.py --trial 1 [--cells 0:3,100:3,100:5,200:3,200:5]
+      -> data_study/slow_node/trial1.csv: a few cells to see the mechanism work, also on battery (the user, 17/12:
+         "start now, on battery, a few trial ones"); outside the rule, never in the report
 """
 import argparse
 import csv
@@ -187,13 +190,40 @@ def report():
     print(f"wrote {REPORT}")
 
 
+def trial(run, cells):
+    """A few (weight, pods) cells, on battery too: a look at the mechanism, not the calibration."""
+    lc.preflight()
+    OUT.mkdir(exist_ok=True)
+    path = OUT / f"trial{run}.csv"
+    k6_log = lc.ML / "runs" / f"slow_node_trial{run}_{datetime.now():%Y%m%d_%H%M}.k6.log"
+    lc.make_token_pool()
+    lc.wait_for_ac = lambda: None
+    rows, current = [], None
+    try:
+        for w, n in cells:
+            if w != current:
+                print(f"\n=== neighbour weight {w} ===", flush=True)
+                neighbour(w)
+                current = w
+            rows.append(cell(run, w, n, k6_log, "trial"))
+            save(rows, path)
+    finally:
+        neighbour(0)
+        lc.scale(1)
+    print(f"wrote {path}")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=int)
+    ap.add_argument("--trial", type=int)
+    ap.add_argument("--cells", default="0:3,100:3,100:5,200:3,200:5")
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     if a.report:
         report()
+    elif a.trial:
+        trial(a.trial, [tuple(int(x) for x in c.split(":")) for c in a.cells.split(",")])
     elif a.run:
         measure(a.run)
     else:

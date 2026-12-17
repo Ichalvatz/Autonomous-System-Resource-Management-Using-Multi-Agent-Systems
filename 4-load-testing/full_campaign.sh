@@ -8,13 +8,18 @@
 # v8.1-campaign.)
 #
 # Usage (from the repo root; laptop on AC power, lid open, only Docker + a terminal open):
-#   ./4-load-testing/full_campaign.sh [TAG]        # TAG goes into the notes column (default campaign-<date>)
-#   NORMAL_RUNS=4    runs per method on the normal load (default 4: one-sided exact permutation p >= 1/70)
-#   FAULT_RUNS=4     runs per method and fault (default 4)
-#   MIXSHIFT_RUNS=0  runs per method of the mix change (k6/mixshift.js, A40 §7; default 0 = the campaigns until v15;
-#                    the v16 campaign: AGENT_METHOD=svmhpa MIXSHIFT_RUNS=4)
+#   SLOW_NODE_WEIGHT=<A50's weight> SLOW_NODE_NEED=<A50's N*> ./4-load-testing/full_campaign.sh [TAG]
+#                    TAG goes into the notes column (default campaign-<date>)
+#   v17's campaign (A49 / A50, 2026-12-17, decision 13 of topics 9 + 11): ROUNDS rounds from FIRST_ROUND, each round one
+#   run per method of every scenario in SCENARIOS; baseline8_var is the 1-8-1 load with +- of the round's seed
+#   (k6/baseline8_var_s<round>.js), the same for the agent and the HPA. Two nights: FIRST_ROUND=1 ROUNDS=2, then
+#   FIRST_ROUND=3 ROUNDS=2, with the same TAG (~5.6 h per round).
+#   ROUNDS=4 FIRST_ROUND=1
+#   SCENARIOS="stuck cpuhog slownode mixshift20 baseline8_var"
 #   MAX_WAIT_H=8     how long to wait for the LLM once only agent runs are left
-#   AGENT_METHOD=llm the agent's strategy in run_experiment.sh (svmhpa for v16, A39: the SVM's count applied by an HPA)
+#   AGENT_METHOD=svmhpa  the agent's strategy in run_experiment.sh (v17; llm = v15, hybrid = A38's after-hpa)
+#   (Until v16.1: NORMAL_RUNS / FAULT_RUNS / MIXSHIFT_RUNS over baseline, stuck, cpuhog and mixshift; git tag
+#   v16.1-campaign.)
 # Stop:  pkill -f full_campaign.sh; pkill -TERM -f run_experiment.sh; pkill -f "k6 run .*4-load-testing/k6/"  (bash runs its trap only after k6 ends)
 #
 # Protocol: agent and HPA runs alternate, so both are sampled across the whole night; an agent run starts only
@@ -22,19 +27,24 @@
 # ChromaDB was emptied at the start, on for normal load and off for faults: removed by A42.)
 # Every run waits for AC power first: on battery macOS slows the CPU and the numbers are not comparable.
 # At the end: compare_results.py TAG (comparison_nfr.md + timelines, this campaign's runs only) and campaign_report.py (<TAG>.md).
-# Time: ~46 min per normal-load run (v15: ~54), ~27 min per fault run, ~38 min per mixshift run: ~13 h with the
-# defaults; v16 with MIXSHIFT_RUNS=4: ~24 h.
+# Time per round (v17): 2 x (~78 min of 1-8-1 + 3 x ~21 min of stuck / cpuhog / slownode + ~25 min of mixshift20),
+# ~5.6 h. LLM calls per round ~75 (~60 in the agent runs + ~15 llm_ready).
 # The whole body is one { ... } block: bash parses it completely before running, so editing this file while
 # it runs cannot break the running copy.
 {
 set -u
 cd "$(dirname "$0")/.."
 TAG=${1:-campaign-$(date +%Y-%m-%d)}
-NORMAL_RUNS=${NORMAL_RUNS:-4}
-FAULT_RUNS=${FAULT_RUNS:-4}
-MIXSHIFT_RUNS=${MIXSHIFT_RUNS:-0}
+ROUNDS=${ROUNDS:-4}
+FIRST_ROUND=${FIRST_ROUND:-1}
+SCENARIOS=${SCENARIOS:-stuck cpuhog slownode mixshift20 baseline8_var}
 MAX_WAIT_H=${MAX_WAIT_H:-8}
-AGENT_METHOD=${AGENT_METHOD:-llm}
+AGENT_METHOD=${AGENT_METHOD:-svmhpa}
+case " $SCENARIOS " in *" slownode "*)
+  [ -n "${SLOW_NODE_WEIGHT:-}" ] && [ -n "${SLOW_NODE_NEED:-}" ] \
+    || { echo "slownode needs SLOW_NODE_WEIGHT and SLOW_NODE_NEED (A50's calibration)"; exit 1; }
+  export SLOW_NODE_WEIGHT SLOW_NODE_NEED ;;
+esac
 # The agent's label in the reports (6/12: campaign-v16-2026-12-05's reports came out with the default llm-v15 and no
 # agent runs): run_experiment.sh's default label of this method, unless AGENT_LABEL is set.
 DEFAULT_AGENT_LABEL=$(sed -n "s/^\[ \"\$STRATEGY\" = \"$AGENT_METHOD\" \] \&\& DEFAULT_LABEL=\([^ ]*\).*/\1/p" 4-load-testing/run_experiment.sh)
@@ -49,15 +59,16 @@ fi
 caffeinate -dimsu -w $$ &
 
 # Provenance: the exact code, model, data and load this campaign measured.
-log "campaign $TAG: NORMAL_RUNS=$NORMAL_RUNS FAULT_RUNS=$FAULT_RUNS MIXSHIFT_RUNS=$MIXSHIFT_RUNS MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD AGENT_LABEL=$AGENT_LABEL"
+log "campaign $TAG: ROUNDS=$ROUNDS FIRST_ROUND=$FIRST_ROUND SCENARIOS=\"$SCENARIOS\" MAX_WAIT_H=$MAX_WAIT_H AGENT_METHOD=$AGENT_METHOD AGENT_LABEL=$AGENT_LABEL SLOW_NODE_WEIGHT=${SLOW_NODE_WEIGHT:-} SLOW_NODE_NEED=${SLOW_NODE_NEED:-}"
 log "git HEAD $(git rev-parse --short HEAD), uncommitted files: $(git status --porcelain | wc -l | tr -d ' ')"
 log "backend image $(kubectl get pods -l app=aiops-backend -o jsonpath='{.items[0].status.containerStatuses[0].imageID}')"
 shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_detector.py 3-ai-agent/health_model.py \
-  3-ai-agent/nfr_metrics.py 3-ai-agent/variants.py 3-ai-agent/svm_scaledobject.yaml 5-ml-training/health_model.pkl \
-  5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl 5-ml-training/capacity_table.json \
-  4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml 4-load-testing/k6/lib/mix.js \
-  4-load-testing/k6/baseline.js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
-  4-load-testing/k6/mixshift.js >> "$LOG"
+  3-ai-agent/nfr_metrics.py 3-ai-agent/variants.py 3-ai-agent/pod_count.py 3-ai-agent/svm_scaledobject.yaml \
+  5-ml-training/data_study/candidates/p025_8pods/health_model.pkl 5-ml-training/data_study/candidates/p025_8pods/window_noise.json \
+  5-ml-training/capacity_table_8pods.json 4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml \
+  4-load-testing/run_experiment.sh 4-load-testing/slow_node.sh 4-load-testing/k6/lib/mix.js \
+  4-load-testing/k6/baseline8_var_s[1-9].js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
+  4-load-testing/k6/slownode.js 4-load-testing/k6/mixshift20.js >> "$LOG"
 
 on_ac(){ pmset -g batt | head -1 | grep -q "AC Power"; }
 wait_for_ac(){
@@ -78,14 +89,13 @@ run(){  # run <scenario> <method>; method = llm | hpa (llm = the agent's strateg
   sleep 180   # host idle between runs
 }
 
-# The same sequence of scenarios for both methods: normal load and the two faults interleaved.
+# The same sequence of scenarios for both methods, round by round; baseline8_var takes the round's seed.
 SEQ=()
-ROUNDS=$(( NORMAL_RUNS > FAULT_RUNS ? NORMAL_RUNS : FAULT_RUNS ))
-ROUNDS=$(( ROUNDS > MIXSHIFT_RUNS ? ROUNDS : MIXSHIFT_RUNS ))
-for i in $(seq 1 "$ROUNDS"); do
-  [ "$i" -le "$FAULT_RUNS" ] && SEQ+=(stuck cpuhog)
-  [ "$i" -le "$MIXSHIFT_RUNS" ] && SEQ+=(mixshift)
-  [ "$i" -le "$NORMAL_RUNS" ] && SEQ+=(baseline)
+for i in $(seq "$FIRST_ROUND" $(( FIRST_ROUND + ROUNDS - 1 ))); do
+  for scenario in $SCENARIOS; do
+    [ "$scenario" = baseline8_var ] && scenario=baseline8_var_s$i
+    SEQ+=("$scenario")
+  done
 done
 AGENT=("${SEQ[@]}")
 BASE=()

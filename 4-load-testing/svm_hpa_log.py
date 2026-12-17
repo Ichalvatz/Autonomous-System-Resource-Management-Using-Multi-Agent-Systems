@@ -44,6 +44,21 @@ def capacity(run_dir):
     }
 
 
+def admin(run_dir):
+    """v17 (A49): the run's notifications to the administrator (<run dir>/admin_notifications.jsonl), oldest first."""
+    path = os.path.join(ROOT, run_dir or "", "admin_notifications.jsonl")
+    if not run_dir or not os.path.exists(path):
+        return []
+    import json
+    return [json.loads(line) for line in open(path) if line.strip()]
+
+
+def admin_text(run_dir):
+    notes = admin(run_dir)
+    return "; ".join(f"{n['time'][11:]} {n['event']} ({n['by']}, hold {n['hold']}, model {n['model_count']}, pods "
+                     f"{n['pods']})" for n in notes) or "καμία"
+
+
 def describe(run_dir):
     """One line for the reports."""
     c = capacity(run_dir)
@@ -56,4 +71,5 @@ def describe(run_dir):
             f"{' (' + '; '.join(f'{t} {n} pods: {v}' for t, n, v in unstable) + ')' if unstable else ''}"
             + (f"; ο agent κρίθηκε από τον detector: {', '.join(f'{t} {a} {v}' for t, a, v in c['agent'])}"
                if c["agent"] else "")
-            + (f"; ανωμαλίες μέσα στη ζώνη όσο δούλευε ο agent: {c['busy']}" if c["busy"] else ""))
+            + (f"; ανωμαλίες μέσα στη ζώνη όσο δούλευε ο agent: {c['busy']}" if c["busy"] else "")
+            + (f"; ειδοποιήσεις στον admin: {admin_text(run_dir)}" if admin(run_dir) else ""))

@@ -29,6 +29,12 @@
 # SCENARIO=mixshift (A40 §7, 2026-12-03): the traffic changes in kind: logins 10% -> 20% at 6:00 and back at 20:00,
 #   at 45 and 90 rps (k6/mixshift.js). Needs pods the health model's rps bands do not see: the CPU HPA by CPU, v16 by
 #   the agent's recalibration. results_nfr_mixshift.csv; the change at 6:00 is fault_at (recovery_s).
+# v17's campaign (A49 / A50, 2026-12-17, decision 13 of topics 9 + 11):
+# SCENARIO=baseline8_var_s<seed>: the 1-8-1 normal load with +-10% plateaus, 2-4 min ramps and +-2.5% noise
+#   (k6/baseline8_var.py, frozen per seed); results_nfr_baseline8_var.csv, the seed in the notes.
+# SCENARIO=mixshift20: k6/mixshift20.js, logins 10% -> 20% at 6:00 until the end (20 min); results_nfr_mixshift20.csv.
+# SCENARIO=slownode: k6/slownode.js (120 rps, 16 min); at t = 4 min a noisy neighbour next to the kind node
+#   (slow_node.sh start $SLOW_NODE_WEIGHT, the calibrated weight of A50) until the end; results_nfr_slownode.csv.
 # Env switches passed through to the controller: AIOPS_ACT_GUARD (on|off), LABEL (result
 #   label; default llm-v15 for the agent (llm-v14 in campaign-v14-2026-11-08), hpa for the HPA).
 # Output: 4-load-testing/eval_[<scenario>_]<strategy>_<time>/ + one row in the results CSV
@@ -61,12 +67,18 @@ svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/   
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
-  stuck|cpuhog|mixshift|baseline8) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  stuck|cpuhog|mixshift|baseline8|mixshift20|slownode) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  baseline8_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline8_var.csv
+                         NOTES="seed ${SCENARIO#baseline8_var_s}${NOTES:+; $NOTES}" ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac
+if [ "$SCENARIO" = "slownode" ] && [ -z "${SLOW_NODE_WEIGHT:-}" ]; then
+  echo "SCENARIO=slownode needs SLOW_NODE_WEIGHT (the calibrated weight, design_decisions.md A50)"; exit 1
+fi
 K6_SCRIPT=4-load-testing/k6/$SCENARIO.js
 FAULT_AFTER_SECONDS=240
-MIX_CHANGE_SECONDS=360     # mixshift (A40 §7): k6/mixshift.js changes the logins from 10% to 20% at 6:00
+MIX_CHANGE_SECONDS=360     # mixshift (A40 §7), mixshift20 (A49): the k6 script changes the logins from 10% to 20% at 6:00
+SLOW_NODE=4-load-testing/slow_node.sh
 OUT="4-load-testing/eval_${PREFIX}${STRATEGY}_$(date +%Y%m%d_%H%M)"
 mkdir -p "$OUT"
 PY=.venv/bin/python3
@@ -74,6 +86,7 @@ DEPLOY=deploy/aiops-backend-deployment
 log(){ echo "[$(date +%H:%M:%S)] $*" | tee -a "$OUT/experiment.log"; }
 
 stop_all_controllers(){
+  $SLOW_NODE stop >/dev/null 2>&1     # A50: never a noisy neighbour left from an earlier run
   # A leftover ScaledObject (svmhpa) would keep scaling through its HPA in the next run: deleted first, before its
   # detector, so KEDA's fallback (5 pods) never fires.
   kubectl delete scaledobject aiops-backend-svm --ignore-not-found >/dev/null 2>&1
@@ -90,6 +103,7 @@ stop_all_controllers(){
 }
 CTRL_PID=""
 cleanup(){
+  $SLOW_NODE stop >/dev/null 2>&1
   kubectl delete scaledobject aiops-backend-svm --ignore-not-found >/dev/null 2>&1
   [ -n "$CTRL_PID" ] && kill -TERM "$CTRL_PID" 2>/dev/null && wait "$CTRL_PID" 2>/dev/null
   kubectl delete hpa aiops-backend-hpa --ignore-not-found >/dev/null 2>&1
@@ -165,22 +179,30 @@ sleep 5
 [ -n "$CTRL_PID" ] && ! kill -0 "$CTRL_PID" 2>/dev/null && { log "controller died at start:"; tail -5 "$OUT/controller.log"; exit 1; }
 
 date "+%Y-%m-%d %H:%M:%S" > "$OUT/window.txt"
-if [ "$SCENARIO" = "mixshift" ]; then
+case "$SCENARIO" in
+  mixshift|mixshift20)
   # no fault: the k6 script changes the mix itself; the change is recorded as fault_at for recovery_s
   (
     sleep $MIX_CHANGE_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
-    echo "[$(date +%H:%M:%S)] mixshift: logins 10% -> 20% (k6/mixshift.js)" >> "$OUT/experiment.log"
-  ) & INJECT_PID=$!
-elif [ "$SCENARIO" != "baseline" ] && [ "$SCENARIO" != "baseline8" ]; then
+    echo "[$(date +%H:%M:%S)] $SCENARIO: logins 10% -> 20% (k6/$SCENARIO.js)" >> "$OUT/experiment.log"
+  ) & INJECT_PID=$! ;;
+  slownode)
+  # A50: the noisy neighbour from t = 4 min to the end (cleanup removes it)
+  (
+    sleep $FAULT_AFTER_SECONDS
+    date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
+    echo "[$(date +%H:%M:%S)] slownode: $($SLOW_NODE start "$SLOW_NODE_WEIGHT" 2>&1)" >> "$OUT/experiment.log"
+  ) & INJECT_PID=$! ;;
+  stuck|cpuhog)
   (
     sleep $FAULT_AFTER_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
     for pod in $(kubectl get pods -l app=aiops-backend --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}'); do
       echo "[$(date +%H:%M:%S)] inject $SCENARIO -> $pod: $(kubectl exec "$pod" -- wget -qO- --post-data='' http://127.0.0.1:3001/chaos/$SCENARIO 2>&1)" >> "$OUT/experiment.log"
     done
-  ) & INJECT_PID=$!
-fi
+  ) & INJECT_PID=$! ;;
+esac
 log "k6 $(basename $K6_SCRIPT) started"
 k6 run --summary-export "$OUT/k6_summary.json" -e TOKENS_FILE="$TOKENS" $K6_SCRIPT > "$OUT/k6.log" 2>&1
 log "k6 finished (exit $?)"
