@@ -24,6 +24,12 @@ THE 4 LLM TOOLS: the only things the LLM can call (agent.py passes them to the C
                                                   whole app, 60 s cooldown
   v16 under AIOPS_ROLE=svm-hpa (A39): no scale tool (the HPA sets the model's count). recalibrate_capacity() (A40 §3)
   and the request mix by endpoint in the incident message (A40 §12) were removed on 2026-12-17 (A48).
+  v17 under AIOPS_ROLE=svm-hpa (A49, 2026-12-17): two tools on the count the detector serves to the HPA (pod_count.py),
+  each guarded like the restart (both observation tools first) and recorded as an action the detector judges:
+    5. scale_pods(replicas)               a one-off change; the health model then judges the new count against the load
+    6. hold_pods(replicas, message)       at least `replicas` pods above the model's count, until the model reaches it,
+                                          the agent changes or ends it, or the administrator ends it; the message goes
+                                          to the administrator (pod_count.notify)
   Removed 2026-10-22 (the user's decision for phase 2): restart of one pod, rollback of a revision.
   Removed 2026-11-08 (A34, the user's decision): get_deployment_history(), the recent revisions; its one fact a
   decision needs is the deployment line of get_pod_breakdown().
@@ -49,6 +55,7 @@ from kubernetes import client, config
 
 import health_model
 import nfr_metrics
+import pod_count
 import variants
 
 
@@ -102,6 +109,7 @@ HISTORY_ANNOTATION = "deployment.kubernetes.io/revision-history"
 # Time of the last action of each kind (cooldowns).
 _last_scale_action_at = 0.0
 _last_restart_action_at = 0.0
+_last_pod_move_at = 0.0         # v17: scale_pods / hold_pods (one cooldown for both, SCALE_COOLDOWN_SECONDS)
 
 
 # ===== Shared helpers ===========================================================================
@@ -625,6 +633,118 @@ def restart_kubernetes_deployment() -> str:
         return f"✅ Rolling restart triggered for deployment '{deployment_name}'."
     except Exception as e:
         return f"Error triggering restart: {str(e)}"
+
+
+# --- 5. scale_pods / 6. hold_pods (v17, A49, 2026-12-17; svm-hpa) ---
+# The detector serves max(the health model's count, the agent's hold) at /desired and KEDA -> HPA applies it
+# (pod_count.py). Both are actions: the detector judges them once the new count is ready, as a restart once its
+# rollout converged. MAX_PODS in the descriptions is replaced by the process's limit below.
+HOLD_MESSAGE_MAX_CHARS = 500
+
+
+def _pod_move_refusal(replicas):
+    refusal = _guard_refusal() or _diagnosis_refusal("a change of the pod count overrides the health model")
+    if refusal:
+        return refusal
+    if isinstance(replicas, bool) or not isinstance(replicas, int):
+        return "Safety violation: replicas must be an integer."
+    if not MIN_REPLICAS <= replicas <= MAX_REPLICAS:
+        return f"Safety violation: replicas must be between {MIN_REPLICAS} and {MAX_REPLICAS}."
+    if pod_count.DESIRED["replicas"] is None:
+        return "Refused: the health model has not given a pod count yet."
+    return _cooldown_error("a change of the pod count", _last_pod_move_at, SCALE_COOLDOWN_SECONDS)
+
+
+def _delta_refusal(replicas, current):
+    if abs(replicas - current) > MAX_SCALE_DELTA:
+        return (f"Safety violation: {current} -> {replicas} pods is a change of {abs(replicas - current)}; at most "
+                f"{MAX_SCALE_DELTA} per call.")
+    return None
+
+
+@tool
+def scale_pods(replicas: int) -> str:
+    """
+    Changes the number of backend pods once: the autoscaler moves to this count now. From then on the
+    health model judges the new count against the load like any change, and moves it again when the
+    load is outside the new count's healthy band. New pods start from the current pod template; the
+    template and the processes that keep running are not changed. Allowed: 1 to MAX_PODS pods, at most
+    2 more or fewer than now, and not while a hold of yours is on (change or end it with hold_pods).
+
+    Args:
+        replicas: The number of pods (1 to MAX_PODS).
+    """
+    global _last_pod_move_at
+    refusal = _pod_move_refusal(replicas)
+    if refusal:
+        return refusal
+    if pod_count.hold_active():
+        return (f"Refused: your hold keeps at least {pod_count.HOLD['count']} pods; change or end it with "
+                "hold_pods(replicas=..., message=...).")
+    current = pod_count.served()
+    if replicas == current:
+        return f"No-op: the autoscaler already has {current} pods."
+    refusal = _delta_refusal(replicas, current)
+    if refusal:
+        return refusal
+    pod_count.set_model(replicas, by="you")
+    _last_pod_move_at = time.monotonic()
+    _record_action(f"scale {current}->{replicas}")
+    print(f"[SAFETY] scale_pods applied: {current} -> {replicas} (the health model judges it from now on)")
+    return (f"✅ The autoscaler moves from {current} to {replicas} pods. The health model judges the new count against "
+            "the load from now on, like any change.")
+
+
+@tool
+def hold_pods(replicas: int, message: str) -> str:
+    """
+    Keeps at least this many backend pods, more than the health model gives for the load, and sends your
+    message to the administrator. The hold lasts until the model's own count reaches it, you change or end
+    it, or the administrator ends it; the administrator is told at every start, change and end. While it
+    lasts, the model keeps following the load underneath, the monitor judges health on the model's count,
+    and wakes you if the model's count falls further. A call with a count at or below the model's ends
+    the hold. Allowed: 1 to MAX_PODS pods, at most 2 more or fewer than now.
+
+    Args:
+        replicas: The least number of pods to keep (1 to MAX_PODS).
+        message: For the administrator: the cause you found and why the service needs this many pods.
+    """
+    global _last_pod_move_at
+    refusal = _pod_move_refusal(replicas)
+    if refusal:
+        return refusal
+    model, held, current = pod_count.DESIRED["replicas"], pod_count.HOLD["count"], pod_count.served()
+    text = str(message or "").strip()[:HOLD_MESSAGE_MAX_CHARS]
+    if replicas <= model:
+        if held is None:
+            return f"No hold set: the health model already gives {model} pods, at least {replicas}."
+        pod_count.release(by="you")
+        pod_count.notify("hold_end", "you", text or f"the agent ended the hold of {held} pods", held=held)
+        _last_pod_move_at = time.monotonic()
+        _record_action(f"end hold {held} (model {model})")
+        print(f"[SAFETY] hold_pods: hold of {held} ended by the agent (the model gives {model})")
+        return (f"✅ Your hold of {held} pods ended: the autoscaler follows the health model's {model} pods. The "
+                "administrator was told.")
+    if not text:
+        return "Refused: the message to the administrator is empty."
+    if held == replicas:
+        return f"No-op: your hold already keeps at least {replicas} pods."
+    refusal = _delta_refusal(replicas, current)
+    if refusal:
+        return refusal
+    event, _before, after = pod_count.set_hold(replicas, text, model, by="you")
+    pod_count.notify(event, "you", text)
+    _last_pod_move_at = time.monotonic()
+    _record_action(f"hold {replicas} (model {model})")
+    print(f"[SAFETY] hold_pods applied: at least {replicas} pods (the model gives {model}; served {after})")
+    return (f"✅ At least {replicas} pods (the health model gives {model} now) until the model's count reaches it, you "
+            "change or end the hold, or the administrator ends it. Your message went to the administrator.")
+
+
+for _t in (scale_pods, hold_pods):
+    _t.description = _t.description.replace("MAX_PODS", str(MAX_REPLICAS))
+    for _arg in _t.inputs.values():
+        _arg["description"] = _arg["description"].replace("MAX_PODS", str(MAX_REPLICAS))
 
 
 # ===== Guards: behaviour rules enforced by code during an agent run ==============================

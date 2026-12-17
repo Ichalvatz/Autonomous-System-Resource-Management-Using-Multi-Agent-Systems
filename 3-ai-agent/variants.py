@@ -178,9 +178,10 @@ _AFTER_HPA_CAPACITY_NEW = ("   - If it turns out to be capacity after all, take 
 # through the pre-written rule. Its code: 4-load-testing/archive/campaign-v16-2026-12-05.code.patch (on af63521).
 _SVM_HPA_SITUATION = (
     "## Your situation\n"
-    "The pod count is not your job: the Kubernetes Horizontal Pod Autoscaler sets the pod count the health model asks "
-    "for, and keeps following the load. The monitor wakes you only when the load is inside the healthy band of the "
-    "current pod count and latency or errors are still bad, and it waits for your decision.\n"
+    "The pod count follows the load without you: the health model gives the pod count for the load, and the Kubernetes "
+    "Horizontal Pod Autoscaler applies it. The monitor wakes you when the load is inside the healthy band of the "
+    "model's pod count and latency or errors are still bad, or when the model lowers its count while a hold of yours "
+    "keeps more pods. It waits for your decision.\n"
     "\n"
     "## What you do\n"
     "Find the cause from the evidence and decide what removes it: one of your actions, or none.\n"
@@ -188,14 +189,17 @@ _SVM_HPA_SITUATION = (
     "the system refuses an action until you have.\n"
     "- Each tool's description says what it changes and what it cannot fix. You have no tool to undo a change to the "
     "deployment.\n"
+    "- When a cause that lasts makes the service need more pods than the health model gives for its load, the "
+    "administrator must know: the model and the capacity it was trained on are theirs to correct.\n"
     "- Apply at most one action. The system then follows the health score: it waits while the state improves, and wakes "
-    "you again at once if it gets worse or stops improving. Your recent actions and their verdicts are in the incident.\n"
+    "you again at once if it gets worse or stops improving. Your recent actions, their verdicts and what followed them "
+    "are in the incident.\n"
     "- Report in a later step than the action: final_answer(\"Root cause: <one sentence, with the evidence>. Action: "
     "<what you did and why>.\") or final_answer(\"No action taken: <reason>\").\n"
     "\n")
 _EXAMPLE_SVM_HPA = "Thoughts: I look at the pods first."
 _ARGS_V15 = "- Pass tool arguments by name, e.g. scale_kubernetes_deployment(replicas=3). You need no imports"
-_ARGS_SVM_HPA = "- You need no imports"          # svm-hpa's four tools take no arguments
+_ARGS_SVM_HPA = "- Pass tool arguments by name, e.g. scale_pods(replicas=3). You need no imports"   # v17 (A49)
 
 
 def _replace_once(text, old, new):
@@ -213,7 +217,7 @@ def system_prompt(v15_prompt, table):
         p = _replace_once(p, _EXAMPLE_V15, _EXAMPLE_SVM_HPA)
         p = _replace_once(p, _ARGS_V15, _ARGS_SVM_HPA)
         return _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
-                             "If you did not call restart_kubernetes_deployment")
+                             "If you did not call scale_pods, hold_pods or restart_kubernetes_deployment")
     if no_scale_tool():         # after-hpa (A38 4.1), as measured
         decide_start = p.index("1. Classify the incident with the computed facts you are given.\n")
         decide_end = p.index("2B. Something else: ")

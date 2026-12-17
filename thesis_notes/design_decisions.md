@@ -6680,3 +6680,34 @@ mixshift ως βλάβη, 12/12 έναντι 4/12, p = 0.00067.)
    - Το `run_experiment.sh` svmhpa: μοντέλο `p025_8pods` (Α47), `AIOPS_MAX_PODS` 8, πίνακας 8 pods. Το hpa: 1–8 pods με
      τον ίδιο πίνακα.
    - Οι προεπιλογές του κώδικα (v15) μένουν όπως είναι ως την καμπάνια, όπως με τον v16.
+
+### Υλοποίηση (17/12)
+- `3-ai-agent/pod_count.py` (νέο): `DESIRED` (ο αριθμός του μοντέλου), `HOLD`, `served()` = max, `set_model` /
+  `set_hold` / `release`, `take_request` (ο detector βλέπει μια αλλαγή του αριθμού από τον agent ή τον admin στην επόμενη
+  μέτρηση), `EVENTS` (για το «τι ακολούθησε»), `notify` (JSONL).
+- `agent_tools.scale_pods` / `hold_pods`:
+  - φύλακες: παρατήρηση πρώτα, 1–`MAX_PODS`, ±2 από τον αριθμό που ζητείται τώρα από το HPA, 30 s·
+  - το `scale_pods` αρνείται όσο υπάρχει κράτηση·
+  - το `hold_pods` με αριθμό ≤ του μοντέλου τη λήγει, και θέλει μήνυμα όταν την ξεκινά ή την αλλάζει.
+  - Ενέργειες: «scale 5->7», «hold 7 (model 5)», «end hold 7 (model 4)».
+- `anomaly_detector`:
+  - Όσο κρατά μια κράτηση, η μέτρηση κρίνεται (score, ζώνη, `capacity_target`) με `replicas` = ο αριθμός του μοντέλου.
+  - Ο αριθμός του μοντέλου αλλάζει χωρίς να περιμένει το HPA όταν δεν αλλάζει αυτό που δίνεται στο HPA.
+  - Η κράτηση λήγει όταν ο αριθμός του μοντέλου τη φτάσει (ειδοποίηση `hold_end` από «the health model»).
+  - Όταν ο αριθμός του μοντέλου πέσει κάτω από `svm_at_decision`, ο agent ξυπνά (`wake_reason` «model_fell»,
+    ειδοποίηση `model_fell`) και το `svm_at_decision` γίνεται ο νέος αριθμός. Το ξύπνημα δεν έχει cooldown, αλλά τηρεί το
+    «ένας agent τη φορά».
+  - Η κρίση ενός scale / hold αρχίζει όταν τα pods είναι στον αριθμό που ζητήθηκε και έτοιμα (`expect`). Οι αλλαγές στον
+    δρόμο προς αυτόν δεν γράφονται ως «the autoscaler changed the pods meanwhile».
+- `agent.py`:
+  - τα facts δίνουν τον αριθμό του μοντέλου και την κράτηση, και τη ζώνη στον αριθμό του μοντέλου·
+  - η δεύτερη γραμμή του μηνύματος λέει γιατί ξύπνησε ο agent όταν έπεσε ο αριθμός του μοντέλου·
+  - κάθε κίνηση στο ιστορικό έχει «Then: …» (τα τελευταία 6 γεγονότα μετά από αυτήν).
+  - `AGENT_VERSION` "v17".
+- `variants._SVM_HPA_SITUATION` (v17): η κατάσταση, ο στόχος του admin, «what followed them». Στο τέλος το «If you did
+  not call scale_pods, hold_pods or restart_kubernetes_deployment».
+- `run_experiment.sh`: svmhpa / hpa με `AIOPS_MAX_PODS` 8 και `capacity_table_8pods.json`· svmhpa με `p025_8pods` και
+  `AIOPS_ADMIN_FILE` στον φάκελο του run· label `llm-v17`.
+- `3-ai-agent/admin.py status|release|log`.
+- Tests: `test_v17.py` (11) και 4 στο `test_detector.py`. 137 → 152.
+- Δεν έγινε ακόμη: τα σενάρια (βήμα 3), η βαθμονόμηση του αργού κόμβου (βήμα 4), οι αναφορές (βήμα 5).

@@ -13,8 +13,27 @@ The comparison is against the native Kubernetes HPA.
   summaries: `thesis_notes/results_summary.md` (v15, the current version); older versions in `thesis_notes/history/<version>/`. **Reading
   order and the version map: `thesis_notes/README.md`** (the files at the top of `thesis_notes/` always describe the
   current version; superseded ones go to `thesis_notes/history/`).
-  - **Agent v16 is being built and checked** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role
-    discussion of 28–29/11). v15 stays the code's default until v16's campaign decides.
+  - **Agent v17 is being built** (branch `nfr-v16`, 17/12; A48, A49; topics 9 + 11 of the meeting of 7/12, decisions
+    1–13 in `thesis_notes/after_meeting_2026-12-07.md` §9 + 11). It is v16.1 with these changes:
+    - **A48:** the capacity recalibration (`capacity_cost.py`, `recalibrate_capacity`, the k in the detector) and the
+      per-endpoint mix in the agent's message are removed. Their history is in A48 and `removed_and_archived.md` §17;
+      tag `pre-v17` is the code before the removal. The CPU-per-request reference by load stays in `get_pod_breakdown`.
+    - **A49:**
+      - Two agent tools on the count the detector serves to KEDA (`3-ai-agent/pod_count.py`):
+        - `scale_pods(n)`: a one-off change, which the SVM then judges;
+        - `hold_pods(n, message)`: at least n pods (`/desired` = max(the model's count, the hold)). The administrator is
+          notified in `AIOPS_ADMIN_FILE` (JSONL) at every start, change and end.
+      - A hold ends when the model's count reaches it, when the agent ends it, or when the administrator ends it
+        (`3-ai-agent/admin.py release`, POST `/admin/release`).
+      - During a hold, health and the band are judged at the model's count. The agent is woken when the model's count
+        falls under its value at the agent's last decision on the hold.
+      - "Your recent actions" shows what followed each action.
+      - The prompt states the situation, the admin goal and the constraints, with no rule for when to hold.
+      - `run_experiment.sh` svmhpa / hpa run 1–8 pods with the `p025_8pods` model (A47); label `llm-v17`.
+    - Next (decision 13): the scenarios (`k6/baseline8_var.py` seeds 1–4, mixshift 20 min, slow node), the slow-node
+      calibration, one check night, offline A–C (topic 6), then a 4 + 4 campaign over two nights (~300 LLM calls).
+  - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
+    measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
     - **The SVM decides the pod count, a Kubernetes HPA applies it, and the agent handles only what capacity does not
       explain.**
       - `AIOPS_ROLE=svm-hpa`: after 3 anomalous readings, `variants.load_in_band` asks the model whether the load is
@@ -882,7 +901,8 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (153 since A42, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (152 since A49: A48 removed 16 and added 1, A49 added 15
+  in `test_v17.py` and `test_detector.py`; 153 at A42, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
 - After changing the backend: `docker build -t aiops-backend:latest 2-target-app/software-backend/ && kind load docker-image aiops-backend:latest --name aiops-cluster && kubectl rollout restart deployment/aiops-backend-deployment`.

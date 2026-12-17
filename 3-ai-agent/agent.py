@@ -12,11 +12,14 @@ from smolagents import CodeAgent, LiteLLMModel
 import health_model
 import nfr_metrics
 import agent_tools
+import pod_count
 import variants
 from agent_tools import (
     _health_bundle,
     get_kubernetes_logs,
+    hold_pods,
     scale_kubernetes_deployment,
+    scale_pods,
     verify_metrics_stabilization,
     restart_kubernetes_deployment,
     run_outcome,
@@ -224,7 +227,7 @@ def _capacity_table():
 # v16 (A39) runs as AIOPS_ROLE=svm-hpa until its campaign decides; its first stuck check (29/11 14:10) still logged "v15".
 # v16.1 (A41, 2026-12-06): svm-hpa's prompt without scripted rules (variants.system_prompt); measured v16 =
 # campaign-v16-2026-12-05, its code 4-load-testing/archive/campaign-v16-2026-12-05.code.patch on af63521.
-AGENT_VERSION = "v16.1" if variants.ROLE == "svm-hpa" else "v15"
+AGENT_VERSION = "v17" if variants.ROLE == "svm-hpa" else "v15"     # v16.1 until 2026-12-17 (A49)
 _DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
@@ -299,6 +302,8 @@ SRE_TOOLS = [
 ]
 if variants.no_scale_tool():      # A38 4.1 / A39 (svm-hpa): the HPA scales; the agent investigates and restarts
     SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
+if variants.ROLE == "svm-hpa":    # v17 (A49): the count served to the HPA, once (scale_pods) or held (hold_pods)
+    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, scale_pods, hold_pods, restart_kubernetes_deployment]
 if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
     agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)
     scale_kubernetes_deployment.description = variants.scale_description(scale_kubernetes_deployment.description)
@@ -380,9 +385,27 @@ RECENT_ACTIONS = []
 RECENT_WINDOW_SECONDS = 15 * 60
 
 
-def _remember_run(woke_at, actions, verdict, detail, agent_error, response, metrics=None):
+def _remember_run(woke_at, actions, verdict, detail, agent_error, response, metrics=None, acted_at=None):
     RECENT_ACTIONS.append({"t": time.time(), "woke_at": woke_at, "actions": list(actions), "verdict": verdict,
-                           "detail": detail, "error": agent_error, "answer": response, "metrics": metrics})
+                           "detail": detail, "error": agent_error, "answer": response, "metrics": metrics,
+                           "acted_at": acted_at})
+
+
+# v17 (A49): what happened to the pod count and the hold after an action (pod_count.EVENTS), so the agent sees, e.g.,
+# that the health model brought its scale back. The last FOLLOWED_SHOWN of them.
+FOLLOWED_SHOWN = 6
+
+
+def _followed_text(record):
+    if record.get("acted_at") is None:
+        return ""
+    events = pod_count.events_since(record["acted_at"])
+    if not events:
+        return " Then: no change to the pod count or the hold."
+    shown = events[-FOLLOWED_SHOWN:]
+    more = f"{len(events) - len(shown)} earlier, then " if len(events) > len(shown) else ""
+    return " Then: " + more + "; ".join(f"{datetime.fromtimestamp(e['t']).strftime('%H:%M:%S')} {e['text']}"
+                                        for e in shown) + "."
 
 
 def _recent_unstable(now=None):
@@ -403,7 +426,8 @@ def _recent_actions_text(now=None):
         if r["actions"]:
             what = "; ".join(r["actions"])
             verdict = (r.get("detail") or "").split("\n", 1)[0] or r["verdict"] or "not verified"
-            lines.append(f"- {r['woke_at'][11:]} ({ago} min ago): {what}; verification: {verdict}.")
+            lines.append(f"- {r['woke_at'][11:]} ({ago} min ago): {what}; verification: {verdict}."
+                         + (_followed_text(r) if variants.ROLE == "svm-hpa" else ""))
         elif r["error"]:
             lines.append(f"- {r['woke_at'][11:]} ({ago} min ago): no action (agent error: {r['error'][:80]}).")
         else:
@@ -495,6 +519,18 @@ def _computed_facts(metrics):
     if need is not None:
         lines.append(f"- Minimum pod count the health model calls healthy for this load{trend_note}: {need}{beyond}. "
                      f"Current: {reps}.")
+    model_n = metrics.get("model_count")
+    if variants.ROLE == "svm-hpa" and model_n is not None:     # v17 (A49): the count the agent's tools act on
+        model_n = int(model_n)
+        if metrics.get("hold") is not None:
+            lines.append(f"- The health model's pod count for this load: {model_n}. Your hold keeps at least "
+                         f"{int(metrics['hold'])} pods since {metrics.get('hold_since')} (the model's count was "
+                         f"{metrics.get('hold_model_at_decision')} at your last decision on it); the monitor judges "
+                         f"health at the model's {model_n}.")
+        else:
+            lines.append(f"- The health model's pod count for this load: {model_n} (the autoscaler applies it). "
+                         "No hold of yours is on.")
+        reps = model_n
     band = bands.get(reps)
     if band:
         lo, hi = band
@@ -508,17 +544,24 @@ def _computed_facts(metrics):
 def incident_message(metrics, recent):
     """The task of one wake-up (v14, A33): the incident only, since the instructions are in the system prompt. Context
     first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide).
-    (svm-hpa showed the request mix of the last 30 s after the facts from A40 §12, 5/12, until A48, 2026-12-17.)"""
+    (svm-hpa showed the request mix of the last 30 s after the facts from A40 §12, 5/12, until A48, 2026-12-17.) v17
+    (A49): a wake-up because the model's count fell under the agent's hold says so in its second line."""
+    if metrics.get("wake_reason") == "model_fell":      # v17 (A49)
+        why = (f"The health model lowered its pod count from {metrics.get('model_count_before')} to "
+               f"{metrics.get('model_count')} while your hold keeps at least {metrics.get('hold')} pods.")
+    else:
+        why = "The health monitor flagged the current state of the service as anomalous."
     return "\n".join([
         f"## Incident at {metrics.get('timestamp') or datetime.now().strftime('%H:%M:%S')}",
-        "The health monitor flagged the current state of the service as anomalous.",
+        why,
         "",
         _reading_section(metrics),
         "",
         "### Computed facts (from the health model and the reading; use them, do not recompute them)",
         _computed_facts(metrics),
         "",
-        "### Your recent actions (last 15 minutes, with the verification's verdict)",
+        "### Your recent actions (last 15 minutes, with the verification's verdict"
+        + (" and what followed)" if variants.ROLE == "svm-hpa" else ")"),
         recent,
         "",
         "Classify this incident and act on it as your instructions say: one tool per step, decide only after you have "
@@ -588,7 +631,8 @@ def run_actions():
 def _record_run(run, actions, verdict, detail, rewake):
     """The run in "Your recent actions" (the next prompt) and its incident_log.csv row."""
     metrics, llm = run["metrics"], run["llm"]
-    _remember_run(run["woke_at"], actions, verdict, detail, run["agent_error"], run["response"], metrics)
+    _remember_run(run["woke_at"], actions, verdict, detail, run["agent_error"], run["response"], metrics,
+                  run.get("acted_at"))
     _log_incident({
         "woke_at": run["woke_at"],
         "agent_version": AGENT_VERSION,

@@ -12,9 +12,11 @@
 #             (woken only for anomalies capacity does not explain; no scale tool). Default label llm-v15-afterhpa.
 #   svmhpa    v16, A39 (2026-11-29): the health model decides the pod count and a Kubernetes HPA applies it (KEDA,
 #             3-ai-agent/svm_scaledobject.yaml, reading the detector's /desired); the detector + agent run with
-#             AIOPS_ROLE=svm-hpa (the agent woken only for anomalies with the load inside the band; no scale tool) and
-#             AIOPS_MODEL = the model with even overlaps (data_study/candidates/p025_d0.5, the user's choice) unless set.
-#             Default label llm-v16.1 (A41, 6/12: the prompt without scripted rules; campaign-v16-2026-12-05 = llm-v16).
+#             AIOPS_ROLE=svm-hpa (the agent woken only for anomalies with the load inside the band).
+#             v17 (A49, 2026-12-17): the agent has scale_pods / hold_pods; 1-8 pods (AIOPS_MAX_PODS 8, the 8-pod capacity
+#             table, AIOPS_MODEL = data_study/candidates/p025_8pods, A47) unless set; the administrator's notifications
+#             go to <run dir>/admin_notifications.jsonl. Default label llm-v17. (v16.1: p025_d0.5, 1-5 pods, label
+#             llm-v16.1, tag v16.1-campaign; campaign-v16-2026-12-05 = llm-v16.)
 #   (rules, rules-v2, static-1 and static-3 were the phase-1 baselines; removed 2026-10-22: git tag v8.1-campaign.)
 #
 # SCENARIO=baseline (default): normal traffic, 1 -> 2 -> 3 -> 2 -> 1 pods needed; scored by SLO violation,
@@ -41,12 +43,17 @@ SCENARIO=${SCENARIO:-baseline}
 DEFAULT_LABEL=$STRATEGY
 [ "$STRATEGY" = "llm" ] && DEFAULT_LABEL=llm-v15
 [ "$STRATEGY" = "hybrid" ] && DEFAULT_LABEL=llm-v15-afterhpa
-[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v16.1   # v16.1 (A41); campaign-v16-2026-12-05 was llm-v16
+[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v17     # v17 (A49); llm-v16.1 (A41), llm-v16 (campaign-v16-2026-12-05)
 SVM_SCALEDOBJECT=3-ai-agent/svm_scaledobject.yaml
-V16_MODEL=5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl
+V17_MODEL=5-ml-training/data_study/candidates/p025_8pods/health_model.pkl     # A47 (v16.1: p025_d0.5)
 LABEL=${LABEL:-$DEFAULT_LABEL}
-# A47 (2026-12-13): AIOPS_MAX_PODS (default 5) is the HPA's and KEDA's maxReplicas and KEDA's fallback, as it is the
-# agent's guard (nfr_metrics.MAX_PODS); the 1-8 pod check sets 8 with AIOPS_CAPACITY_TABLE and AIOPS_MODEL.
+# A47 (2026-12-13): AIOPS_MAX_PODS is the HPA's and KEDA's maxReplicas and KEDA's fallback, as it is the agent's guard
+# (nfr_metrics.MAX_PODS). A49 (2026-12-17, decision 13 of topics 9 + 11): svmhpa and hpa run 1-8 pods by default, with
+# the 8-pod capacity table (the HPA as in production, CPU 60%, also in the faults); llm and hybrid stay v15's 1-5.
+case "$STRATEGY" in
+  svmhpa|hpa) export AIOPS_MAX_PODS=${AIOPS_MAX_PODS:-8}
+              export AIOPS_CAPACITY_TABLE=${AIOPS_CAPACITY_TABLE:-$PWD/5-ml-training/capacity_table_8pods.json} ;;
+esac
 MAXP=${AIOPS_MAX_PODS:-5}
 hpa_manifest(){ sed -e "s/maxReplicas: 5$/maxReplicas: $MAXP/" 4-load-testing/baselines/hpa.yaml; }
 svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/    replicas: 5$/    replicas: $MAXP/" $SVM_SCALEDOBJECT; }
@@ -142,8 +149,9 @@ case "$STRATEGY" in
     if [ -z "${GEMINI_API_KEY:-}" ]; then
       GEMINI_API_KEY=$(grep '^GEMINI_API_KEY=' .env | head -1 | cut -d= -f2- | tr -d "\"'"); export GEMINI_API_KEY
     fi
-    export AIOPS_MODEL=${AIOPS_MODEL:-$V16_MODEL}
-    log "svmhpa: model $AIOPS_MODEL"
+    export AIOPS_MODEL=${AIOPS_MODEL:-$V17_MODEL}
+    export AIOPS_ADMIN_FILE="$PWD/$OUT/admin_notifications.jsonl"     # v17 (A49): the agent's holds, for the admin
+    log "svmhpa: model $AIOPS_MODEL, admin notifications $AIOPS_ADMIN_FILE"
     AIOPS_ROLE=svm-hpa PYTHONUNBUFFERED=1 $PY 3-ai-agent/anomaly_detector.py > "$OUT/controller.log" 2>&1 & CTRL_PID=$!
     # KEDA only after the detector serves a count (else its fallback would set 5 pods)
     for _ in $(seq 1 30); do curl -sf http://127.0.0.1:${AIOPS_DESIRED_PORT:-9464}/desired >/dev/null 2>&1 && break; sleep 2; done

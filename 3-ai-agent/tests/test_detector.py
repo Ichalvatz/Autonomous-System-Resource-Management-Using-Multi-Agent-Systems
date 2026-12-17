@@ -310,13 +310,22 @@ class FakeRunner:
         return list(self.actions), self.acted_at
 
 
-def run_svm_hpa(readings, runner=None, rollout=True, **kw):
+def run_svm_hpa(readings, runner=None, rollout=True, target=fake_target, start_count=1, hold=None, **kw):
+    """hold (v17): (count, the model's count at the agent's decision), set right after the detector's reset."""
     runner = runner or FakeRunner()
     finish = mock.Mock()
+    real_reset = ad.pod_count.reset
+
+    def reset():
+        real_reset()
+        if hold:
+            ad.pod_count.HOLD.update(count=hold[0], since=1765965600.0, svm_at_decision=hold[1], message="slow")
+
     with mock.patch.object(ad.variants, "ROLE", "svm-hpa"), \
-         mock.patch.object(ad.variants, "capacity_target", side_effect=fake_target), \
+         mock.patch.object(ad.variants, "capacity_target", side_effect=target), \
+         mock.patch.object(ad.pod_count, "reset", side_effect=reset), \
          mock.patch.object(ad, "start_desired_server", return_value=mock.Mock()), \
-         mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=1):
+         mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=start_count):
         trigger = run(readings, monitor_kw=None if kw.get("dry_run") else
                       {"runner": runner, "rollout_check": lambda: (rollout, "x"), "finish_run": finish}, **kw)
     return types.SimpleNamespace(trigger=trigger, runner=runner, finish=finish)
@@ -447,6 +456,76 @@ def test_svm_hpa_a_restart_on_a_ramp_waits_for_the_hpa_and_is_judged_at_the_new_
 def test_svm_hpa_a_run_without_an_action_is_recorded_at_once():
     r = run_svm_hpa([N, A, A, A, A], runner=FakeRunner(actions=()))
     assert r.finish.call_count == 1 and r.finish.call_args.args[1:] == ()
+
+
+# ---- v17 (A49, 2026-12-17): the agent's scale_pods / hold_pods as the detector sees them
+
+def need_target(_bundle, r, _trend):
+    """The count the load needs at 80 rps per pod, both ways (fake_target only goes up)."""
+    need = max(1, -(-int(r["throughput"]) // 80))
+    return None if need == int(r["replicas"]) else need
+
+
+@pytest.fixture
+def admin_file(tmp_path):
+    path = tmp_path / "admin.jsonl"
+    with mock.patch.object(ad.pod_count, "ADMIN_FILE", str(path)):
+        yield path
+    ad.pod_count.reset()
+
+
+def admin_lines(path):
+    return [json.loads(x) for x in open(path)] if os.path.exists(path) else []
+
+
+def test_svm_hpa_under_a_hold_the_model_count_follows_the_load_and_the_hold_ends_when_it_reaches_it(admin_file, capsys):
+    # hold 3 over the model's 1: 100 rps is outside the 1-pod band -> the model's count 2, the pods stay 3; 200 rps ->
+    # the model's 3 reaches the hold, which ends
+    run_svm_hpa([reading(rps=40.0, reps=3), reading(rps=100.0, reps=3), reading(rps=200.0, reps=3)], hold=(3, 1))
+    out = capsys.readouterr().out
+    assert "[judged at the model's 1 pod(s): hold 3]" in out
+    assert "the model's count 1 -> 2; the agent's hold keeps 3." in out
+    assert ad.DESIRED["replicas"] == 3 and not ad.pod_count.hold_active() and "requested from the HPA" not in out
+    assert [(x["event"], x["by"], x["hold"], x["model_count"]) for x in admin_lines(admin_file)] == [
+        ("hold_end", "the health model", 3, 3)]
+
+
+def test_svm_hpa_the_model_falling_under_a_hold_wakes_the_agent_once_per_fall(admin_file):
+    r = run_svm_hpa([reading(rps=150.0, reps=4)] * 4 + [reading(rps=60.0, reps=4)] * 3, target=need_target,
+                    start_count=3, hold=(4, 3), runner=FakeRunner(actions=()))
+    assert len(r.runner.starts) == 2 and r.finish.call_count == 2
+    first = r.runner.starts[0]
+    assert (first["wake_reason"], first["model_count_before"], first["model_count"], first["hold"]) == (
+        "model_fell", 3, 2, 4)
+    assert first["hold_model_at_decision"] == 2      # the next wake-up of this kind needs a further fall
+    assert (r.runner.starts[1]["model_count_before"], r.runner.starts[1]["model_count"]) == (2, 1)
+    assert [x["event"] for x in admin_lines(admin_file)] == ["model_fell", "model_fell"]
+    assert ad.pod_count.served() == 4                # the hold stays until the agent, the model or the admin ends it
+
+
+def test_svm_hpa_the_agents_scale_is_judged_at_its_new_count_and_is_not_the_autoscalers_change(capsys):
+    at3 = reading(rps=40.0, reps=3)
+    runner = FakeRunner(busy=5, actions=["scale 1->3"], acts_after=1,
+                        on_act=lambda: ad.pod_count.set_model(3, by="you"))
+    r = run_svm_hpa([N, A, A, A, A, A, A, at3, at3, at3, at3, at3], runner=runner)
+    out = capsys.readouterr().out
+    assert "The agent changed the count asked of the HPA: 1 -> 3 pod(s)." in out
+    assert "The HPA set 3 pod(s)" in out and "The agent's scale 1->3: STABLE." in out
+    run, verdict, detail = r.finish.call_args.args[:3]
+    assert verdict == "STABLE" and "the autoscaler changed the pods meanwhile" not in detail
+
+
+def test_svm_hpa_the_model_brings_the_agents_scale_back_and_the_judgement_follows_it(capsys):
+    """A one-off scale (A49 §1): 3 pods for 40 rps is outside the 3-pod band, so the model asks for 1 again; the
+    judgement goes on at 1 pod and says the pods changed meanwhile."""
+    at3, at1 = reading(rps=40.0, reps=3), reading(rps=40.0, reps=1)
+    runner = FakeRunner(busy=5, actions=["scale 1->3"], acts_after=1,
+                        on_act=lambda: ad.pod_count.set_model(3, by="you"))
+    r = run_svm_hpa([N, A, A, A, A, A, A, at3, at3, at3, at1, at1, at1, at1], runner=runner, target=need_target)
+    out = capsys.readouterr().out
+    assert "3 -> 1 requested from the HPA" in out
+    run, verdict, detail = r.finish.call_args.args[:3]
+    assert verdict == "STABLE" and "the autoscaler changed the pods meanwhile (3->1)" in detail
 
 
 def test_svm_hpa_dry_run_logs_the_count(tmp_path):

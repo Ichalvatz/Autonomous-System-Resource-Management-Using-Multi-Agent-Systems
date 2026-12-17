@@ -120,27 +120,32 @@ def test_svm_hpa_capacity_target():
 
 def test_svm_hpa_prompt_and_tools():
     """v16.1 (A41, 2026-12-06): svm-hpa's prompt gives the situation, the goal and the constraints the code enforces; no
-    capacity table, no classification, no rule per action, no pre-written answer, nothing about scaling."""
+    capacity table, no classification, no rule per action, no pre-written answer. v17 (A49, 2026-12-17): the same, with
+    scale_pods / hold_pods and the administrator's goal; no rule for when to hold."""
     import agent
     base, table = agent.SYSTEM_PROMPT, agent._capacity_table()
     with mock.patch.object(variants, "ROLE", "svm-hpa"):
         assert variants.no_scale_tool() and not variants.facts_show_minimum()
         p = variants.system_prompt(base, table)
-        assert "## Your situation\nThe pod count is not your job" in p and "## What you do\n" in p
-        assert "sets the pod count the health model asks for, and keeps following the load" in p
-        assert "it waits for your decision" in p
+        assert "## Your situation\nThe pod count follows the load without you" in p and "## What you do\n" in p
+        assert "the health model gives the pod count for the load, and the Kubernetes Horizontal Pod Autoscaler applies" in p
+        assert "or when the model lowers its count while a hold of yours keeps more pods. It waits for your decision." in p
         assert "Find the cause from the evidence and decide what removes it: one of your actions, or none." in p
         assert "get_pod_breakdown() and get_kubernetes_logs(), one per step, before you act" in p
         assert "You have no tool to undo a change to the deployment." in p
-        assert "Apply at most one action." in p and "Your recent actions and their verdicts are in the incident." in p
-        assert "If you did not call restart_kubernetes_deployment, your final" in p and "recalibrate" not in p
-        assert "Thoughts: I look at the pods first." in p and "- You need no imports; variables persist" in p
-        # what v16 had and v16.1 does not
+        assert ("When a cause that lasts makes the service need more pods than the health model gives for its load, the "
+                "administrator must know") in p
+        assert "Apply at most one action." in p and "their verdicts and what followed them are in the incident." in p
+        assert "If you did not call scale_pods, hold_pods or restart_kubernetes_deployment, your final" in p
+        assert "recalibrate" not in p
+        assert "Thoughts: I look at the pods first." in p
+        assert "- Pass tool arguments by name, e.g. scale_pods(replicas=3). You need no imports; variables persist" in p
+        # what v16 had and v16.1 / v17 do not; and no rule for when to hold (A49 §6)
         for gone in ("## What each pod count serves", "Healthy load band (health model)", "## How to decide",
                      "needs a human decision", "left to the autoscaler", "Evidence of a bad state", "call recalibrate",
                      "High latency detected", "Keep in mind", "transient", "2A.", "minimum pod count", "scale_kubernetes",
-                     "requests by endpoint"):
-            assert gone not in p, gone
+                     "requests by endpoint", "second time", "again"):
+            assert gone not in p.replace("wakes you again at once", ""), gone
         assert p.index("## Service objectives") < p.index("## Your situation") < p.index("## How you work")
     with mock.patch.object(variants, "ROLE", "after-hpa"):                             # after-hpa as measured (A38)
         assert variants.facts_show_minimum()

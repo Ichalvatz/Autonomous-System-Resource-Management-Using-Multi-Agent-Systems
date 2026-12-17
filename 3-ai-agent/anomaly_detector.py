@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import health_model
 import nfr_metrics
+import pod_count
 import variants
 
 INTERVAL_SECONDS = 10
@@ -53,27 +54,57 @@ LOGGED_METRICS = ["throughput", "rps_per_pod", "latency_p95", "error_rate", "rep
 # svm-hpa (v16, A39, 2026-11-29): the pod count the model asks for, served to KEDA (3-ai-agent/svm_scaledobject.yaml),
 # which hands it to a Kubernetes HPA (target 1 per pod, so replicas = this number). The kind pods reach it as
 # host.docker.internal (Docker Desktop forwards to the Mac's loopback; checked 2026-11-29). 503 until the first reading.
+# v17 (A49, 2026-12-17): it serves max(the model's count, the agent's hold) (pod_count.served); DESIRED is the model's
+# count, pod_count.DESIRED. GET /admin gives the hold, POST /admin/release ends it (the administrator: admin.py).
 DESIRED_PORT = int(os.getenv("AIOPS_DESIRED_PORT", "9464"))
-DESIRED = {"replicas": None}
+DESIRED = pod_count.DESIRED
+
+
+def admin_release():
+    """The administrator ends the agent's hold (POST /admin/release). Returns the line written to the admin file, or
+    None without a hold. The detector's loop sees the new served count at its next reading."""
+    ended = pod_count.release(by="the administrator")
+    if ended is None:
+        return None
+    held, _before, after = ended
+    return pod_count.notify("hold_end", "the administrator",
+                            f"the administrator ended the hold of {held} pods; the pods follow the health model's "
+                            f"{after}", held=held)
 
 
 class _DesiredHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        value = DESIRED["replicas"]
-        if self.path.split("?")[0] != "/desired":
-            self.send_response(404)
-            self.end_headers()
-            return
-        if value is None:
-            self.send_response(503)
-            self.end_headers()
-            return
-        body = json.dumps({"replicas": value}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
+    def _json(self, code, payload=None):
+        body = json.dumps(payload).encode() if payload is not None else b""
+        self.send_response(code)
+        if payload is not None:
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if payload is not None:
+            self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/admin":
+            with pod_count.LOCK:
+                self._json(200, {"model_count": DESIRED["replicas"], "served": pod_count.served(),
+                                 "hold": dict(pod_count.HOLD)})
+            return
+        if path != "/desired":
+            self._json(404)
+            return
+        value = pod_count.served()
+        if value is None:
+            self._json(503)
+            return
+        self._json(200, {"replicas": value})
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/admin/release":
+            self._json(404)
+            return
+        line = admin_release()
+        self._json(200, {"released": line is not None, "notification": line})
 
     def log_message(self, *_):      # KEDA asks every ~15 s: keep the controller log readable
         pass
@@ -121,6 +152,8 @@ def print_summary(stats, started_at, dry_run):
         print(f"  Agent busy (svm-hpa):        {stats['agent_busy']} readings with an anomaly inside the band while "
               "the agent worked")
         print(f"  Waits for the agent (A40):   {stats['agent_waits']} readings before its action")
+        print(f"  Holds (v17):                 {stats['hold_ends']} ended by the model's count, "
+              f"{stats['model_fell_wakes']} wake-ups because the model's count fell under a hold")
     if stats["agent_errors"]:
         print(f"  Agent runs that raised:      {stats['agent_errors']} (see the log above)")
     if dry_run:
@@ -232,9 +265,30 @@ def _agent_run(actions, acted_at, record=None):
 
 def _follow_action(now, agent_run):
     """The judgement of the agent's action: a restart from its converged rollout (the old pod serves until the new one
-    replaces it). (Until A48, 2026-12-17, a recalibration was judged at once: nothing rolled out.)"""
+    replaces it); v17 (A49): scale_pods / hold_pods from the moment the count served to the HPA (expect) is there and
+    ready. (Until A48, 2026-12-17, a recalibration was judged at once: nothing rolled out.)"""
+    moves = any(a.startswith(("scale ", "hold ", "end hold ")) for a in agent_run["actions"])
     return {"seen": now, "start": None, "points": [], "agent_run": True,
-            "rollout": "restart" in agent_run["actions"]}
+            "rollout": "restart" in agent_run["actions"], "expect": pod_count.served() if moves else None}
+
+
+def _own_change(following, before, after):
+    """v17: a pod-count change on the way to the count the agent's scale_pods / hold_pods asked for is the action
+    itself, not "the autoscaler changed the pods meanwhile"."""
+    expect = following.get("expect") if following is not None and following.get("agent_run") else None
+    return (expect is not None and following["start"] is None
+            and min(before, expect) <= int(round(after)) <= max(before, expect))
+
+
+def _hold_fields():
+    """v17: the model's count and the agent's hold, for the agent's facts."""
+    with pod_count.LOCK:
+        hold = pod_count.HOLD
+        fields = {"model_count": DESIRED["replicas"]}
+        if hold["count"] is not None:
+            fields.update(hold=hold["count"], hold_model_at_decision=hold["svm_at_decision"],
+                          hold_since=datetime.fromtimestamp(hold["since"]).strftime("%H:%M:%S"))
+        return fields
 
 
 def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None):
@@ -286,10 +340,11 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
     }
     server = None
     if svm_hpa:
-        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0, agent_waits=0)
+        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0, agent_waits=0,
+                     hold_ends=0, model_fell_wakes=0)
         # The count at the start, from the deployment itself: with no traffic yet there is no reading, and KEDA must
         # not get a 503 (its fallback would ask for 5 pods; seen in the first check, 2026-11-29).
-        DESIRED["replicas"] = None
+        pod_count.reset()       # v17: no hold, no events from an earlier process
         for _ in range(30):
             DESIRED["replicas"] = nfr_metrics.fetch_replicas()
             if DESIRED["replicas"] is not None or dry_run:
@@ -331,9 +386,18 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             throughput = reading["throughput"]
             timestamp = datetime.now().strftime("%H:%M:%S")
             target = None        # svm-hpa: the model's count when the load is outside the current count's band
+            judged = reading     # v17: under the agent's hold, the reading at the model's count (pod_count.DESIRED)
+            fell = None          # v17: (the model's count at the agent's last decision on its hold, the count now)
             if svm_hpa:
                 if DESIRED["replicas"] is None:
                     DESIRED["replicas"] = int(round(replicas))     # the count at the start: nothing to change yet
+                pod_count.note_reading(throughput, replicas)
+                asked = pod_count.take_request()     # v17: the agent's scale_pods / hold_pods, the administrator
+                if asked is not None and asked["target"] != int(round(replicas)):
+                    pending = {"target": asked["target"], "at": now}
+                    who = "The agent" if asked["by"] == "you" else asked["by"].capitalize()
+                    print(f"[{timestamp}] {who} changed the count asked of the HPA: {replicas:.0f} -> "
+                          f"{asked['target']} pod(s).")
                 if pending is not None and int(round(replicas)) == pending["target"]:
                     stats["capacity_applied"] += 1
                     print(f"[{timestamp}] The HPA set {pending['target']} pod(s), "
@@ -404,8 +468,15 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
 
                 # A39.3 / A40 §2: then the capacity question, first ("pods first"). It needs only the load (the
                 # model at the safe latency and errors, variants.load_in_band), so a recent change does not hold it.
+                # v17 (A49): under the agent's hold the model's count keeps following the load as if there were no
+                # hold (the band of its own count, its +-2), and health is judged at that count, so the pods the hold
+                # adds are never "over-provisioned"; only latency, errors or a lower model count wake the agent.
+                holding = pod_count.hold_active()
+                model_n = DESIRED["replicas"] if holding else int(round(replicas))
+                if holding:
+                    judged = {**reading, "replicas": float(model_n)}
                 if throughput >= MIN_THROUGHPUT_RPS:
-                    target = variants.capacity_target(bundle, reading, load_trend(history))
+                    target = variants.capacity_target(bundle, judged, load_trend(history))
                 outside_streak = outside_streak + 1 if target is not None else 0
                 load = f"{throughput:.1f} rps"
                 if target is not None and outside_streak >= variants.CAPACITY_STREAK:
@@ -413,22 +484,50 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                         rewake_pending = False
                         print(f"[{timestamp}] The last action was judged UNSTABLE and the load is outside the band: "
                               "capacity, not a re-wake.")
-                    if pending is not None:
+                    if holding and target != model_n:
+                        before, after = pod_count.set_model(target)
+                        pod_count.take_request()          # this loop's own request, handled here
+                        stats["capacity_requests"] += 1
+                        if after != before:
+                            pending = {"target": after, "at": now}
+                            print(f"[{timestamp}] Capacity: {load} is outside the healthy band of the model's "
+                                  f"{model_n} pod(s): {before} -> {after} requested from the HPA (over the agent's "
+                                  "hold).")
+                        else:
+                            print(f"[{timestamp}] Capacity: {load} is outside the healthy band of the model's "
+                                  f"{model_n} pod(s): the model's count {model_n} -> {target}; the agent's hold "
+                                  f"keeps {after}.")
+                    elif pending is not None and not holding:
                         print(f"[{timestamp}] Capacity: {pending['target']} pod(s) asked "
                               f"{now - pending['at']:.0f}s ago, waiting for the HPA.")
-                    elif target != int(round(replicas)):
-                        DESIRED["replicas"] = target
+                    elif target != model_n:
+                        pod_count.set_model(target)
+                        pod_count.take_request()          # this loop's own request, handled here
                         pending = {"target": target, "at": now}
                         stats["capacity_requests"] += 1
                         print(f"[{timestamp}] Capacity: {load} is outside the healthy band of "
                               f"{replicas:.0f} pod(s): {replicas:.0f} -> {target} requested from the HPA.")
                     else:
                         print(f"[{timestamp}] Capacity: {load} is outside the healthy band of "
-                              f"{replicas:.0f} pod(s), and {replicas:.0f} is already the model's count within the "
+                              f"{model_n} pod(s), and {model_n} is already the model's count within the "
                               "limits; nothing to change.")
                 elif target is not None:
                     print(f"[{timestamp}] Capacity: {load} is outside the healthy band of "
-                          f"{replicas:.0f} pod(s) ({outside_streak}/{variants.CAPACITY_STREAK}).")
+                          f"{model_n} pod(s) ({outside_streak}/{variants.CAPACITY_STREAK}).")
+                # v17: the hold ends when the model's own count reaches it; the agent is woken when the model's count
+                # falls under its value at the agent's last decision on the hold
+                if pod_count.hold_active() and DESIRED["replicas"] >= pod_count.HOLD["count"]:
+                    held, _before, _after = pod_count.release(by="the health model")
+                    pod_count.take_request()
+                    stats["hold_ends"] += 1
+                    pod_count.notify("hold_end", "the health model",
+                                     f"the health model's own count reached {DESIRED['replicas']}: the hold of {held} "
+                                     "pods is no longer needed", held=held)
+                if pod_count.hold_active():
+                    judged = {**reading, "replicas": float(DESIRED["replicas"])}
+                    at_decision = pod_count.HOLD["svm_at_decision"]
+                    if at_decision is not None and DESIRED["replicas"] < at_decision:
+                        fell = (at_decision, DESIRED["replicas"])
 
             # A pod-count change no verification watched (A32): followed with the verification's rule on post-change
             # data, from the reading that shows its pods ready (or after ROLLOUT_WAIT_SECONDS: a pod may never become
@@ -437,8 +536,9 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             # verdict then says so.
             if last_replicas is not None and replicas != last_replicas:
                 if agent_run is not None and agent_run["verdict"] is None:
-                    agent_run["pods"].append(f"{last_replicas:.0f}->{replicas:.0f}")
-                    following = _follow_action(now, agent_run)
+                    if not _own_change(following, last_replicas, replicas):
+                        agent_run["pods"].append(f"{last_replicas:.0f}->{replicas:.0f}")
+                        following = _follow_action(now, agent_run)
                 else:
                     following = {"seen": now, "start": None, "points": [], "agent_run": False, "rollout": False}
                 window_from = None
@@ -454,6 +554,8 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                         ready = False
                 else:
                     ready = (reading.get("ready_replicas") or 0) >= replicas
+                    if following.get("expect") is not None:      # v17: the count the agent asked for, ready
+                        ready = ready and int(round(replicas)) == following["expect"]
                 if ready or now - following["seen"] >= health_model.ROLLOUT_WAIT_SECONDS:
                     following["start"] = window_from = now
                 window = None      # this reading still holds data from before the change took effect
@@ -481,12 +583,14 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             # One model for every replica count: the count is an input, and each count keeps its own
             # healthy band (below it = over-provisioned, above it = overloaded; latency above the safe level or
             # errors = broken). The score (since v10, A28): 0..1 healthy, below 0 the distance from healthy.
-            prediction, score = evaluate(bundle, reading)
+            prediction, score = evaluate(bundle, judged)
             stats["evaluated"] += 1
             print(
                 f"rps: {throughput:.1f} ({reading['rps_per_pod']:.1f}/pod), p95: {reading['latency_p95']:.3f}s, "
                 f"errors: {100 * reading['error_rate']:.1f}%, replicas: {replicas:.0f} "
                 f"(ready {reading.get('ready_replicas') or 0:.0f}), prediction: {prediction} (score {score:+.3f})"
+                + (f" [judged at the model's {judged['replicas']:.0f} pod(s): hold {pod_count.HOLD['count']}]"
+                   if judged is not reading else "")
             )
 
             follow = None
@@ -530,6 +634,35 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                 else:
                     agent_run["verdict"] = verdict
                     print(f"[{timestamp}] (recorded once the agent's run ends)")
+
+            if fell is not None and not dry_run:
+                if runner.busy() or agent_run is not None:
+                    print(f"[{timestamp}] The model's count fell from {fell[0]} to {fell[1]} under the agent's hold; "
+                          "the agent is busy, so it is woken once it is free.")
+                else:
+                    # v17 (A49): the agent decides what its hold becomes; the next wake-up of this kind needs a
+                    # further fall
+                    with pod_count.LOCK:
+                        pod_count.HOLD["svm_at_decision"] = fell[1]
+                    pod_count.notify("model_fell", "the health model",
+                                     f"the health model's count fell from {fell[0]} to {fell[1]} under the hold of "
+                                     f"{pod_count.HOLD['count']} pods; the agent is woken")
+                    pod_count.log_event(f"the health model's count fell from {fell[0]} to {fell[1]} under your hold "
+                                        f"of {pod_count.HOLD['count']}; the monitor woke you")
+                    stats["model_fell_wakes"] += 1
+                    stats["triggers"] += 1
+                    anomaly_streak = 0
+                    trend = load_trend(history)
+                    print(f"\n[{timestamp}] THE MODEL'S COUNT FELL UNDER THE AGENT'S HOLD: {fell[0]} -> {fell[1]} "
+                          f"(hold {pod_count.HOLD['count']}).")
+                    runner.start(json.dumps({**reading, "window": window, "score": round(score, 4),
+                                             "explanation": health_model.explain(bundle, judged),
+                                             "load_trend_rps_per_min": round(trend, 1) if trend is not None else None,
+                                             "wake_reason": "model_fell", "model_count_before": fell[0],
+                                             **_hold_fields()}))
+                    print(f"[{timestamp}] The agent decides on its hold; the monitor waits for its decision.")
+                    time.sleep(INTERVAL_SECONDS)
+                    continue
 
             if svm_hpa and target is not None:
                 anomaly_streak = 0     # capacity, the HPA's: not a reason to wake the agent
@@ -614,7 +747,7 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             rewake_pending = False
             stats["triggers"] += 1
             stats["rewakes"] += rewake_now
-            explanation = health_model.explain(bundle, reading)
+            explanation = health_model.explain(bundle, judged)
 
             print(f"\n[{timestamp}] {'RE-WAKE: the last action did not help' if rewake_now else 'ANOMALY DETECTED!'}")
             print(f"Score {score:+.3f}: " + "; ".join(explanation))
@@ -626,7 +759,8 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                 trend = load_trend(history)
                 runner.start(json.dumps({**reading, "window": window, "score": round(score, 4),
                                          "explanation": explanation,
-                                         "load_trend_rps_per_min": round(trend, 1) if trend is not None else None}))
+                                         "load_trend_rps_per_min": round(trend, 1) if trend is not None else None,
+                                         "wake_reason": "anomaly", **_hold_fields()}))
                 print(f"[{timestamp}] The agent investigates; the monitor waits for its decision.")
                 time.sleep(INTERVAL_SECONDS)
                 continue
