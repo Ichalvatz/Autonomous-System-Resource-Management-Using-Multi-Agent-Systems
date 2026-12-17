@@ -133,7 +133,7 @@ def test_svm_hpa_prompt_and_tools():
         assert "get_pod_breakdown() and get_kubernetes_logs(), one per step, before you act" in p
         assert "You have no tool to undo a change to the deployment." in p
         assert "Apply at most one action." in p and "Your recent actions and their verdicts are in the incident." in p
-        assert "If you did not call restart_kubernetes_deployment or recalibrate_capacity" in p
+        assert "If you did not call restart_kubernetes_deployment, your final" in p and "recalibrate" not in p
         assert "Thoughts: I look at the pods first." in p and "- You need no imports; variables persist" in p
         # what v16 had and v16.1 does not
         for gone in ("## What each pod count serves", "Healthy load band (health model)", "## How to decide",
@@ -149,6 +149,6 @@ def test_svm_hpa_prompt_and_tools():
         assert "Capacity is not your job here" in p and "Healthy load band (health model)" in p
     assert not variants.no_scale_tool()                                                # v15 keeps its scale tool
     assert agent.scale_kubernetes_deployment in agent.SRE_TOOLS
-    assert agent.recalibrate_capacity not in agent.SRE_TOOLS
+    assert not hasattr(agent, "recalibrate_capacity")
     assert [t.name for t in agent.SRE_TOOLS] == ["get_pod_breakdown", "get_kubernetes_logs",
                                                  "scale_kubernetes_deployment", "restart_kubernetes_deployment"]

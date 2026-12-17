@@ -337,3 +337,24 @@ LLM) → `prompt_eval_cases.json`, `prompt_eval_results.jsonl`, `prompt_eval.md`
 | `1-infrastructure/chromadb.yaml` (Deployment, Service, PVC 1 Gi), το host `chromadb.aiops`, η γραμμή του `deploy.sh`, το `chromadb==1.5.8` | `1-infrastructure/`, `deploy.sh`, `requirements.txt` | Σβήστηκαν και από το cluster στις 10/12 (το ingress ξαναεφαρμόστηκε). |
 | Το άδειασμα της μνήμης στην αρχή της καμπάνιας, `AIOPS_MEMORY` on / off ανά σενάριο, η γραμμή του env, το βήμα 7 του `v15_prepare.sh` | `4-load-testing/full_campaign.sh`, `run_experiment.sh`, `v15_prepare.sh` | Ένα πρωτόκολλο χωρίς τη μεταβλητή της μνήμης. |
 | Τα 5 tests της μνήμης και το mock της στα tests του trigger | `3-ai-agent/tests/` | 158 → 153 tests. |
+
+## 17. Η επαναβαθμονόμηση της χωρητικότητας (k) και η κατανομή ανά endpoint στο μήνυμα (2026-12-17, Α48)
+
+Η απόφαση του χρήστη (16/12) και η ιστορία: `design_decisions.md` Α48. Ο κώδικας ακριβώς πριν από την αφαίρεση: tag
+`pre-v17` (8eb7e31). Όπως μετρήθηκε στις καμπάνιες: tags `v16-campaign`, `v16.1-campaign`.
+
+| Τι έφυγε | Από πού | Τι μένει / γιατί |
+|---|---|---|
+| `capacity_cost.py` ολόκληρο: k ανά μέτρηση, ο εξομαλυμένος συντελεστής, `switch_on` (με την αναμονή ως 2 λεπτά), `switch_off`, `back_to_normal`, `apply`, `waiting` | `3-ai-agent/` | Η υγιής CPU ανά αίτημα ανά φορτίο (Α40 §4) πήγε στο `agent_tools.py` (`CPU_COST_REFERENCE_PER_LOAD`, `cpu_cost_reference`) για τη γραμμή του `get_pod_breakdown`. |
+| `recalibrate_capacity()` | `3-ai-agent/agent_tools.py` | Ο agent θα έχει `scale` / `hold` (θέμα 11). |
+| `request_mix_text`, `mix_queries`, `_prom_by_route`, `_endpoint`, `MIX_ENDPOINTS`, `MIX_WINDOW`, `MIX_SHIFT_POINTS`, `MIX_IGNORED_ROUTES` | `3-ai-agent/agent_tools.py` | Τίποτα: ένα mix είναι η παραδοχή, και η κατανομή ανά endpoint δεν είναι γενικό σήμα. |
+| Η ενότητα «Requests by endpoint» του `incident_message`, η γραμμή «Capacity recalibrated» και το «counted rps» των facts, `CODE_TIMEOUT_SVM_HPA` (150 s) | `3-ai-agent/agent.py` | Το code block έχει πάλι το όριο των 30 s του smolagents. |
+| Η μέτρηση του k σε κάθε μέτρηση, το `seen` (φορτίο × k) στη βαθμολογία, στη ζώνη και στον αριθμό pods, η εξαίρεση της Α40 §12 (τα pods ακολουθούν το φορτίο όσο περιμένει το εργαλείο), η αναίρεση σε UNSTABLE, το `recalibrations_undone` | `3-ai-agent/anomaly_detector.py` | Ο κανόνας της Α40 χωρίς εξαίρεση: το SVM περιμένει τον agent ως την ενέργειά του. |
+| Η αναφορά στο `recalibrate_capacity` στο system prompt του svm-hpa | `3-ai-agent/variants.py` | |
+| 16 tests (13 στο `test_agent_logic.py`, 4 στο `test_detector.py`· +1 νέο: χωρίς mix στο μήνυμα) | `3-ai-agent/tests/` | 153 → 137 tests. |
+| Το `capacity_cost.py` στη λίστα sha256 | `4-load-testing/full_campaign.sh` | |
+
+Μένουν ως ιστορικό:
+- `5-ml-training/cpu_cost/` (Α40 §4–§6)·
+- `4-load-testing/history_eval.py` (Α45), που τρέχει μόνο στο `pre-v17`·
+- τα archive scripts των ελέγχων της Α40.

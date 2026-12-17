@@ -22,12 +22,8 @@ THE 4 LLM TOOLS: the only things the LLM can call (agent.py passes them to the C
     3. scale_kubernetes_deployment(replicas)      capacity: 1-3 replicas, at most +-2 per call, 30 s cooldown
     4. restart_kubernetes_deployment()            bad state in the running processes: rolling restart of the
                                                   whole app, 60 s cooldown
-  v16 under AIOPS_ROLE=svm-hpa (A39, A40 §3, 2026-12-03): no scale tool (the HPA sets the model's count), and one more:
-    recalibrate_capacity()            act: the requests got heavier; the monitor counts the load x the measured cost
-                                      per request (capacity_cost.py), so the HPA brings the pods; same guard as restart.
-                                      Asked before the cost shows (k <= 1.331), it waits up to 2 min for it (A40 §12)
-  The request mix by endpoint (request_mix_text) is in the incident message itself since A40 §12 (5/12); until then
-  it was a third observation tool, get_request_mix().
+  v16 under AIOPS_ROLE=svm-hpa (A39): no scale tool (the HPA sets the model's count). recalibrate_capacity() (A40 §3)
+  and the request mix by endpoint in the incident message (A40 §12) were removed on 2026-12-17 (A48).
   Removed 2026-10-22 (the user's decision for phase 2): restart of one pod, rollback of a revision.
   Removed 2026-11-08 (A34, the user's decision): get_deployment_history(), the recent revisions; its one fact a
   decision needs is the deployment line of get_pod_breakdown().
@@ -51,7 +47,6 @@ import requests
 from smolagents import tool
 from kubernetes import client, config
 
-import capacity_cost
 import health_model
 import nfr_metrics
 import variants
@@ -84,6 +79,20 @@ HEALTHY_POD_P95 = nfr_metrics.SAFE_P95
 HEALTHY_POD_THROTTLING = 0.45
 HEALTHY_LAG_P99 = 0.10
 HEALTHY_LAG_P99_MAX = 0.41
+# svm-hpa (A40 §4, 2026-12-02; 5-ml-training/cpu_cost/cpu_cost_noise.json, the healthy-data collections of 23/11 and
+# 27/11): the median CPU per request of healthy readings by load per pod (req/s), in core-s, because below ~20 req/s per
+# pod the idle CPU of the process inflates it; in normal traffic a pod stays within CPU_COST_NORMAL_UP_TO times it (the
+# 99th percentile). Until A48 (2026-12-17) in capacity_cost.py, for the recalibration; kept for the per-pod view: CPU per
+# request that rose tells heavier requests from slower pods (the same cost, less served).
+CPU_COST_REFERENCE_PER_LOAD = ((5.0, 20.0, 0.01327), (20.0, 40.0, 0.00929), (40.0, 60.0, 0.0088),
+                               (60.0, math.inf, 0.00903))
+CPU_COST_NORMAL_UP_TO = 1.331
+CPU_COST_MIN_POD_RPS = 5.0
+
+
+def cpu_cost_reference(rps_per_pod):
+    return next((ref for lo, hi, ref in CPU_COST_REFERENCE_PER_LOAD if lo <= rps_per_pod < hi),
+                CPU_COST_REFERENCE_PER_LOAD[-1][2])
 
 
 REVISION_ANNOTATION = "deployment.kubernetes.io/revision"
@@ -227,14 +236,15 @@ def get_pod_breakdown() -> str:
     except Exception as e:
         deployment = f"Deployment: its revisions could not be read ({e})."
 
-    # A40 §8 (svm-hpa, 2026-12-03): the reference of CPU per request by load per pod, and each pod's ratio to it (the k
-    # that recalibrate_capacity checks). v15 kept "~0.009 (max 0.019)": the max is from 5-20 req/s per pod, where idle
-    # CPU inflates the cost, and in the first live mixshift check the agent read 0.014 at 45 req/s (1.6x) as healthy.
+    # A40 §8 (svm-hpa, 2026-12-03): the reference of CPU per request by load per pod, and each pod's ratio to it (until
+    # A48 the k that recalibrate_capacity checked). v15 kept "~0.009 (max 0.019)": the max is from 5-20 req/s per pod,
+    # where idle CPU inflates the cost, and in the first live mixshift check the agent read 0.014 at 45 req/s (1.6x) as
+    # healthy.
     by_load = variants.ROLE == "svm-hpa"
     cost_ref = ("CPU per request depends on the load per pod: ~" + ", ".join(
         f"{ref:g} core-s at {lo:g}{f'-{hi:g}' if hi != math.inf else '+'} req/s"
-        for lo, hi, ref in capacity_cost.REFERENCE_PER_LOAD) + f"; in normal traffic a pod stays within "
-        f"{capacity_cost.SWITCH_OFF:g} times it" if by_load else
+        for lo, hi, ref in CPU_COST_REFERENCE_PER_LOAD) + f"; in normal traffic a pod stays within "
+        f"{CPU_COST_NORMAL_UP_TO:g} times it" if by_load else
         f"CPU per request ~{HEALTHY_CPU_PER_REQUEST} core-s (max {HEALTHY_CPU_PER_REQUEST_MAX})")
     lines = [f"{len(pods)} backend pod(s). Healthy reference (healthy traffic of the normal request mix): "
              f"{cost_ref}, "
@@ -249,8 +259,8 @@ def get_pod_breakdown() -> str:
         revision = revision_of_hash.get((pod.metadata.labels or {}).get("pod-template-hash"), "?")
         cpu, rps = get("cpu"), get("rps")
         cost = f"{cpu / rps:.3f} core-s" if cpu is not None and rps and rps >= 0.5 else "n/a (too few requests)"
-        if by_load and cpu is not None and rps and rps >= capacity_cost.MIN_POD_RPS:
-            cost += f" ({cpu / rps / capacity_cost.reference(rps):.2f} times the reference at this load)"
+        if by_load and cpu is not None and rps and rps >= CPU_COST_MIN_POD_RPS:
+            cost += f" ({cpu / rps / cpu_cost_reference(rps):.2f} times the reference at this load)"
         fmt = lambda v, f: f.format(v) if v is not None else "n/a"
         memory = fmt(get("memory"), "{:.0f}") if get("memory") is None else f"{get('memory') / 2**20:.0f} MiB"
         limit = f" / {get('memory_limit') / 2**20:.0f} MiB limit" if get("memory_limit") else ""
@@ -485,97 +495,6 @@ def get_kubernetes_logs() -> str:
     return "\n".join(report)
 
 
-# --- The request mix (svm-hpa, A40 §3, 2026-12-03; in the incident message since A40 §12, 2026-12-05) ---
-# What the requests are, by endpoint, against the mix of the traffic the health model was trained on (k6/lib/mix.js):
-# the evidence that the traffic changed in kind, not only in amount. The backend counts every request with its method and
-# Express route (http_requests_total); a request that never reaches a route (a 404, the stuck fault's 503s) carries its
-# raw path instead, so those are grouped with their ids replaced. The probes and the scrapes are left out.
-# Until 5/12 the tool get_request_mix() (1 m window); in the live mixshift check of 3/12 05:48 the agent never called it
-# and restarted. Now agent.incident_message shows it at every svm-hpa wake-up, over the last 30 s: the window of the cost
-# k the agent reads (capacity_cost.NOW_SECONDS), and ~36 s after a change a 1 m window still holds half the old mix.
-MIX_ENDPOINTS = {      # (method, Express route) -> (endpoint as the API names it, share in the trained traffic)
-    ("GET", "/search"): ("GET /places/search", 0.30),
-    ("GET", "/:placeId"): ("GET /places/:id", 0.25),
-    ("GET", "/:placeId/reviews"): ("GET /places/:id/reviews", 0.15),
-    ("GET", "/:userId/recommendations"): ("GET /users/:id/recommendations", 0.10),
-    ("POST", "/login"): ("POST /auth/login", 0.10),
-    ("POST", "/:placeId/reviews"): ("POST /places/:id/reviews", 0.05),
-    ("POST", "/:userId(\\d+)/favourite-places"): ("POST /users/:id/favourite-places", 0.05),
-}
-MIX_IGNORED_ROUTES = ("/ready", "/health", "/metrics")
-MIX_SHIFT_POINTS = 0.03    # a share this far from the trained one is named in the summary line
-MIX_WINDOW = "30s"         # = capacity_cost.NOW_SECONDS; scrapes every 10 s, so 3 points
-
-
-def mix_queries(window=MIX_WINDOW):
-    return {
-        "rps": f'sum by (method, route) (rate(http_requests_total{{app="aiops-backend"}}[{window}]))',
-        "p50": ('histogram_quantile(0.5, sum by (method, route, le) '
-                f'(rate(http_request_duration_seconds_bucket{{app="aiops-backend"}}[{window}])))'),
-    }
-
-
-def _prom_by_route(query):
-    response = requests.get(f"{PROMETHEUS_URL}/api/v1/query", params={"query": query}, timeout=5)
-    response.raise_for_status()
-    out = {}
-    for item in response.json().get("data", {}).get("result", []):
-        m = item.get("metric", {})
-        try:
-            value = float(item["value"][1])
-        except (KeyError, IndexError, TypeError, ValueError):
-            continue
-        if value == value:
-            out[(m.get("method", "?"), m.get("route", "?"))] = value
-    return out
-
-
-def _endpoint(method, route):
-    known = MIX_ENDPOINTS.get((method, route))
-    if known:
-        return known[0]
-    return f"{method} {_ID_SEGMENT.sub('/<id>', route)} (no route matched)"
-
-
-def request_mix_text(window=MIX_WINDOW):
-    """The requests to the backend by endpoint over the last `window`: req/s, their share next to the share in the
-    trained traffic, the handler time (median), and one line naming the shares that moved. For the incident message."""
-    queries = mix_queries(window)
-    try:
-        rps = _prom_by_route(queries["rps"])
-        p50 = _prom_by_route(queries["p50"])
-    except Exception as e:
-        return f"The request mix is not available ({str(e)[:120]})."
-    by_endpoint = {}
-    for (method, route), value in rps.items():
-        if route in MIX_IGNORED_ROUTES:
-            continue
-        name = _endpoint(method, route)
-        entry = by_endpoint.setdefault(name, {"rps": 0.0, "p50": None})
-        entry["rps"] += value
-        if (method, route) in p50 and value > 0:
-            entry["p50"] = p50[(method, route)]
-    total = sum(e["rps"] for e in by_endpoint.values())
-    span = "the last minute" if window == "1m" else f"the last {window.replace('s', ' s')}"
-    if total < 0.5:
-        return f"Too few requests over {span} to show a request mix."
-    trained = {name: share for name, share in MIX_ENDPOINTS.values()}
-    lines = [f"Requests to the backend over {span}, all pods: {total:.1f} req/s. The trained share is the mix "
-             "of the normal traffic the health model learned its load bands on.",
-             "| Endpoint | req/s | Share now | Trained share | Handler time (median) |", "|---|---|---|---|---|"]
-    shifts = []
-    for name in sorted(set(by_endpoint) | set(trained), key=lambda n: -by_endpoint.get(n, {"rps": 0.0})["rps"]):
-        e = by_endpoint.get(name, {"rps": 0.0, "p50": None})
-        share, ref = e["rps"] / total, trained.get(name)
-        handler = f"{e['p50'] * 1000:.0f} ms" if e["p50"] is not None else "n/a"
-        lines.append(f"| {name} | {e['rps']:.1f} | {share:.1%} | {f'{ref:.0%}' if ref is not None else '-'} | {handler} |")
-        if abs(share - (ref or 0.0)) >= MIX_SHIFT_POINTS:
-            shifts.append(f"{name} {f'{ref:.0%}' if ref is not None else '0%'} -> {share:.0%}")
-    lines.append("Shares that differ from the trained mix by 3 points or more: " + ("; ".join(shifts) if shifts else
-                                                                                 "none (the mix is the trained one)."))
-    return "\n".join(lines)
-
-
 # ===== Action tools (3-4): each one is the fix for one kind of cause ============================
 # capacity -> scale | bad state in the running processes -> restart (the whole app, rolling).
 # Hard-coded target, cooldowns, and every applied action recorded in run_outcome.
@@ -706,38 +625,6 @@ def restart_kubernetes_deployment() -> str:
         return f"✅ Rolling restart triggered for deployment '{deployment_name}'."
     except Exception as e:
         return f"Error triggering restart: {str(e)}"
-
-
-# --- recalibrate_capacity (svm-hpa, A40 §3, 2026-12-03) ---
-@tool
-def recalibrate_capacity() -> str:
-    """
-    Tells the health monitor that the requests have become heavier than in the traffic it was
-    trained on (for example a different mix of endpoints, or an endpoint that now costs more), so
-    each pod serves fewer requests per second than the monitor's healthy load bands assume. From
-    then on the monitor measures, at every reading, how many times more CPU a request costs than
-    the healthy reference (the median over the serving pods) and counts the load as that many
-    times larger, so the autoscaler brings the pods the heavier load needs. The CPU cost is a
-    one-minute rate, so it shows up to a minute after the requests change: if it is not yet
-    clearly above normal, the tool waits for it up to 2 minutes and refuses if it never rises. It
-    switches off by itself when the cost per request returns to normal, and the system undoes it if
-    the state does not improve. More pods help only if the extra cost is in every pod alike: a bad
-    state inside one process also raises its CPU per request, and new pods do not fix that.
-    """
-    refusal = _guard_refusal() or _diagnosis_refusal("a recalibration changes how the whole service is sized")
-    if refusal:
-        return refusal
-    # A40 §12 (2026-12-05): asked before the cost shows, it waits for it (the detector keeps the pods following the load)
-    switched, value, waited = capacity_cost.switch_on(wait_seconds=capacity_cost.WAIT_SECONDS)
-    if not switched:
-        return f"Refused: {value}"
-    _record_action(f"recalibrate (cost x{value:.2f}" + (f", after {waited:.0f} s for the cost to show)" if waited
-                                                        else ")"))
-    print(f"[SAFETY] capacity recalibrated: requests cost {value:.2f} x the trained traffic's CPU"
-          + (f" (waited {waited:.0f}s for it to show)" if waited else ""))
-    return ((f"✅ The cost per request rose above normal after {waited:.0f} s. " if waited else "✅ ")
-            + f"Capacity recalibrated: requests now cost {value:.2f} times the CPU of the trained traffic, so the "
-            f"monitor counts the load as {value:.2f} times larger and the autoscaler sizes the pods for it.")
 
 
 # ===== Guards: behaviour rules enforced by code during an agent run ==============================

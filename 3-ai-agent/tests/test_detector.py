@@ -269,7 +269,7 @@ def fake_target(_bundle, r, _trend):
 class FakeRunner:
     """The agent's thread: busy for `busy` readings after start(), then its run record (actions as given). acts_after
     (A40): the reading after start() at which its action is applied (None: seen only with the record); on_act: what
-    the action does (e.g. switch the recalibration on)."""
+    the action does."""
 
     def __init__(self, busy=0, actions=("restart",), acts_after=None, on_act=None):
         self.busy_for, self.actions, self.starts, self.left, self.started_at = busy, list(actions), [], None, None
@@ -310,20 +310,16 @@ class FakeRunner:
         return list(self.actions), self.acted_at
 
 
-def run_svm_hpa(readings, runner=None, rollout=True, k=None, **kw):
-    """k: the cost factor the detector measures at every reading (A40 §3); None: not measurable (default)."""
+def run_svm_hpa(readings, runner=None, rollout=True, **kw):
     runner = runner or FakeRunner()
     finish = mock.Mock()
-    measured = mock.Mock(side_effect=lambda _rpp, now: ad.capacity_cost.record(k, now))
     with mock.patch.object(ad.variants, "ROLE", "svm-hpa"), \
          mock.patch.object(ad.variants, "capacity_target", side_effect=fake_target), \
          mock.patch.object(ad, "start_desired_server", return_value=mock.Mock()), \
-         mock.patch.object(ad.capacity_cost, "measure", measured), \
          mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=1):
         trigger = run(readings, monitor_kw=None if kw.get("dry_run") else
                       {"runner": runner, "rollout_check": lambda: (rollout, "x"), "finish_run": finish}, **kw)
-    ad.capacity_cost.reset()
-    return types.SimpleNamespace(trigger=trigger, runner=runner, finish=finish, measured=measured)
+    return types.SimpleNamespace(trigger=trigger, runner=runner, finish=finish)
 
 
 def test_svm_hpa_capacity_goes_to_the_hpa_at_the_first_reading_outside_the_band(capsys):
@@ -382,16 +378,6 @@ def test_svm_hpa_until_the_agent_acts_the_monitor_waits_for_its_decision(capsys)
     assert out.count("waiting for the agent's decision") == 2
 
 
-def test_svm_hpa_while_the_recalibration_waits_for_the_cost_the_pods_follow_the_load(capsys):
-    """A40 §12 (2026-12-05): the agent has decided to recalibrate and its tool waits for the cost to show; the decision
-    is made, so the monitor does not hold the pod count, and the busy agent is not woken again."""
-    with mock.patch.object(ad.capacity_cost, "waiting", return_value=True):
-        r = run_svm_hpa([N, A, A, A, OVER_A, A, A, A], runner=FakeRunner(busy=7))
-    out = capsys.readouterr().out
-    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 2 and "1 -> 2 requested from the HPA" in out
-    assert "waiting for the agent's decision" not in out and "its tool waits for the cost per request" in out
-
-
 def test_svm_hpa_after_the_agent_acts_the_load_leaving_the_band_goes_to_the_hpa_first(capsys):
     """A40 §1-§2: once the action is applied the monitor goes on at once, even while the agent still writes its
     answer, and pods come first."""
@@ -423,53 +409,8 @@ def test_svm_hpa_after_its_action_an_anomaly_inside_the_band_does_not_wake_the_a
     assert len(r.runner.starts) == 1 and "the agent is already working" in capsys.readouterr().out
 
 
-# A40 §3 (2026-12-03): the agent's recalibration. fake_target says a pod serves 80 rps; at 60 rps one pod is inside its
-# band, but with requests that cost 1.6 times more the model counts 96 rps: outside, so the HPA brings a second pod.
-HEAVY = reading(p95=1.0, rps=60.0)
-HEAVY_AT2 = reading(p95=0.1, rps=60.0, reps=2)
-
-
-def _recalibrate():
-    assert ad.capacity_cost.switch_on()[0]
-
-
-def test_svm_hpa_a_recalibration_counts_the_load_by_its_cost_and_brings_pods_first(capsys):
-    # woken at the 3rd HEAVY; recalibrates at the 5th; at the 6th the model counts 96 rps and asks for 2 pods; at 2
-    # pods 96 counted rps are inside the band: STABLE
-    runner = FakeRunner(busy=3, actions=("recalibrate (cost x1.60)",), acts_after=1, on_act=_recalibrate)
-    r = run_svm_hpa([N] + [HEAVY] * 6 + [HEAVY_AT2] * 4, runner=runner, k=1.6)
-    out = capsys.readouterr().out
-    assert "counted as 96.0: cost x1.60" in out and "1 -> 2 requested from the HPA" in out
-    assert r.finish.call_count == 1
-    run, verdict, detail = r.finish.call_args.args[:3]
-    assert verdict == "STABLE" and "the autoscaler changed the pods meanwhile (1->2)" in detail
-    assert r.finish.call_args.kwargs == {}
-    assert ad.capacity_cost.is_on() is False                   # reset after the run (the fixture)
-
-
-def test_svm_hpa_a_recalibration_that_does_not_help_is_undone_and_the_agent_woken_again(capsys):
-    """The cpuhog misread (A40 §3): heavier counting brings no improvement inside the band -> UNSTABLE -> undone by
-    code -> re-wake."""
-    runner = FakeRunner(busy=0, actions=("recalibrate (cost x1.60)",), acts_after=0, on_act=_recalibrate)
-    r = run_svm_hpa([N, A, A, A] + [A] * 7, runner=runner, k=1.6)     # 40 rps x 1.6 = 64: still inside the band
-    out = capsys.readouterr().out
-    assert "The recalibration did not help: undone" in out
-    run, verdict, detail = r.finish.call_args_list[0].args[:3]
-    assert verdict == "UNSTABLE" and "the recalibration was undone by code" in detail
-    assert len(r.runner.starts) == 2
-
-
-def test_the_recalibration_switches_off_when_the_cost_is_back():
-    """A smoothed k (the median of the last 2 minutes) <= SWITCH_OFF ends the recalibration (A40 §3)."""
-    ad.capacity_cost.reset()
-    for t, k in enumerate([1.6, 1.6, 1.6]):
-        ad.capacity_cost.record(k, 1000 + 10 * t)
-    assert ad.capacity_cost.switch_on()[0] and ad.capacity_cost.factor() == pytest.approx(1.6)
-    for t, k in enumerate([1.0] * 12):
-        ad.capacity_cost.record(k, 1030 + 10 * t)
-    assert ad.capacity_cost.back_to_normal() == pytest.approx(1.0) and not ad.capacity_cost.is_on()
-    assert ad.capacity_cost.factor() == 1.0
-    ad.capacity_cost.reset()
+# A40 §3-§12 (2026-12-03/05): the agent's recalibration and the pods following the load while it waited: removed on
+# 2026-12-17 (A48); their 4 tests are at tag pre-v17.
 
 
 def test_svm_hpa_the_restart_is_judged_by_the_detector_and_recorded(capsys):

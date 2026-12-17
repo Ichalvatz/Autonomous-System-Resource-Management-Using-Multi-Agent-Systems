@@ -9,7 +9,6 @@ from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import capacity_cost
 import health_model
 import nfr_metrics
 import variants
@@ -121,8 +120,7 @@ def print_summary(stats, started_at, dry_run):
               f"HPA, {stats['capacity_not_applied']} not within {health_model.ROLLOUT_WAIT_SECONDS}s)")
         print(f"  Agent busy (svm-hpa):        {stats['agent_busy']} readings with an anomaly inside the band while "
               "the agent worked")
-        print(f"  Waits for the agent (A40):   {stats['agent_waits']} readings before its action; "
-              f"{stats['recalibrations_undone']} recalibration(s) undone after UNSTABLE")
+        print(f"  Waits for the agent (A40):   {stats['agent_waits']} readings before its action")
     if stats["agent_errors"]:
         print(f"  Agent runs that raised:      {stats['agent_errors']} (see the log above)")
     if dry_run:
@@ -234,7 +232,7 @@ def _agent_run(actions, acted_at, record=None):
 
 def _follow_action(now, agent_run):
     """The judgement of the agent's action: a restart from its converged rollout (the old pod serves until the new one
-    replaces it), a recalibration at once (nothing rolls out: the model counts the load differently from now on)."""
+    replaces it). (Until A48, 2026-12-17, a recalibration was judged at once: nothing rolled out.)"""
     return {"seen": now, "start": None, "points": [], "agent_run": True,
             "rollout": "restart" in agent_run["actions"]}
 
@@ -288,9 +286,7 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
     }
     server = None
     if svm_hpa:
-        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0, agent_waits=0,
-                     recalibrations_undone=0)
-        capacity_cost.reset()      # A40 §3: a new detector starts with the trained capacity
+        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0, agent_waits=0)
         # The count at the start, from the deployment itself: with no traffic yet there is no reading, and KEDA must
         # not get a 503 (its fallback would ask for 5 pods; seen in the first check, 2026-11-29).
         DESIRED["replicas"] = None
@@ -335,19 +331,9 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             throughput = reading["throughput"]
             timestamp = datetime.now().strftime("%H:%M:%S")
             target = None        # svm-hpa: the model's count when the load is outside the current count's band
-            seen = reading       # what the health model sees: x the cost factor while the capacity is recalibrated
             if svm_hpa:
                 if DESIRED["replicas"] is None:
                     DESIRED["replicas"] = int(round(replicas))     # the count at the start: nothing to change yet
-                # A40 §3: the CPU cost per request at every reading; a recalibration switches off by itself once the
-                # cost is back in its normal range
-                if not dry_run and throughput >= MIN_THROUGHPUT_RPS:
-                    capacity_cost.measure(throughput / max(replicas, 1.0), now)
-                k_back = capacity_cost.back_to_normal()
-                if k_back is not None:
-                    print(f"[{timestamp}] Capacity recalibration off: requests cost {k_back:.2f} times the trained "
-                          f"traffic's CPU again (normal up to {capacity_cost.SWITCH_OFF:g}).")
-                seen = capacity_cost.apply(reading)
                 if pending is not None and int(round(replicas)) == pending["target"]:
                     stats["capacity_applied"] += 1
                     print(f"[{timestamp}] The HPA set {pending['target']} pod(s), "
@@ -404,13 +390,10 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                 history.append((now, throughput))
                 while history and now - history[0][0] > TREND_WINDOW_SECONDS:
                     history.popleft()
-                # A40 §1-§2: until the agent acts, the monitor waits for its decision (one actor at a time).
-                # A40 §12: once it has decided to recalibrate and its tool waits for the cost to show, the decision is
-                # made: the pods follow the load meanwhile (the agent is still running, so it is not woken again).
-                if runner is not None and runner.busy() and agent_run is None and capacity_cost.waiting():
-                    print(f"[{timestamp}] The agent decided to recalibrate; its tool waits for the cost per request to "
-                          f"show ({now - runner.started_at:.0f}s since the wake-up). The pods follow the load meanwhile.")
-                elif runner is not None and runner.busy() and agent_run is None:
+                # A40 §1-§2: until the agent acts, the monitor waits for its decision (one actor at a time). (A40 §12's
+                # exception, the pods following the load while recalibrate_capacity waited for the cost, went with it
+                # in A48: both harmful restarts of the 8-pod checks of 13/12 came from that window.)
+                if runner is not None and runner.busy() and agent_run is None:
                     stats["agent_waits"] += 1
                     anomaly_streak = 0
                     print(f"[{timestamp}] {throughput:.1f} rps on {replicas:.0f} pod(s), p95 "
@@ -420,15 +403,11 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                     continue
 
                 # A39.3 / A40 §2: then the capacity question, first ("pods first"). It needs only the load (the
-                # model at the safe latency and errors, variants.load_in_band; x the cost factor when recalibrated),
-                # so a recent change does not hold it.
+                # model at the safe latency and errors, variants.load_in_band), so a recent change does not hold it.
                 if throughput >= MIN_THROUGHPUT_RPS:
-                    trend = load_trend(history)
-                    cost = seen.get("cost_factor", 1.0)
-                    target = variants.capacity_target(bundle, seen, trend * cost if trend is not None else None)
+                    target = variants.capacity_target(bundle, reading, load_trend(history))
                 outside_streak = outside_streak + 1 if target is not None else 0
-                load = f"{throughput:.1f} rps" + (f" (counted as {seen['throughput']:.1f}: cost x{seen['cost_factor']:.2f})"
-                                                  if seen is not reading else "")
+                load = f"{throughput:.1f} rps"
                 if target is not None and outside_streak >= variants.CAPACITY_STREAK:
                     if rewake_pending:
                         rewake_pending = False
@@ -502,11 +481,10 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             # One model for every replica count: the count is an input, and each count keeps its own
             # healthy band (below it = over-provisioned, above it = overloaded; latency above the safe level or
             # errors = broken). The score (since v10, A28): 0..1 healthy, below 0 the distance from healthy.
-            prediction, score = evaluate(bundle, seen)
+            prediction, score = evaluate(bundle, reading)
             stats["evaluated"] += 1
-            counted = f", counted {seen['throughput']:.1f} (cost x{seen['cost_factor']:.2f})" if seen is not reading else ""
             print(
-                f"rps: {throughput:.1f} ({reading['rps_per_pod']:.1f}/pod{counted}), p95: {reading['latency_p95']:.3f}s, "
+                f"rps: {throughput:.1f} ({reading['rps_per_pod']:.1f}/pod), p95: {reading['latency_p95']:.3f}s, "
                 f"errors: {100 * reading['error_rate']:.1f}%, replicas: {replicas:.0f} "
                 f"(ready {reading.get('ready_replicas') or 0:.0f}), prediction: {prediction} (score {score:+.3f})"
             )
@@ -527,7 +505,6 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                 # moment it was applied (A40: until 3/12 from the end of the agent's thread); recorded in the recent
                 # actions and incident_log.csv once the agent's run has ended (it may still be writing its answer)
                 what = "; ".join(agent_run["actions"])
-                recalibrated = any(a.startswith("recalibrate") for a in agent_run["actions"])
                 detail = f"{follow} (judged by the detector on data since the action: {_trajectory_text(points)})"
                 if agent_run["pods"]:
                     detail += f"; the autoscaler changed the pods meanwhile ({', '.join(agent_run['pods'])})"
@@ -537,11 +514,6 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                     cooldown_until = now + AGENT_COOLDOWN_SECONDS
                     print(f"[{timestamp}] The agent's {what}: STABLE.")
                 else:
-                    if recalibrated and capacity_cost.switch_off():
-                        stats["recalibrations_undone"] += 1
-                        detail += "; the recalibration was undone by code"
-                        print(f"[{timestamp}] The recalibration did not help: undone, the model counts the measured "
-                              "load again.")
                     again = rewakes_in_a_row < MAX_REWAKES
                     verdict = (("UNSTABLE", detail, None, round(score, 4)), {"rewake": again})
                     if again:
@@ -642,7 +614,7 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             rewake_pending = False
             stats["triggers"] += 1
             stats["rewakes"] += rewake_now
-            explanation = health_model.explain(bundle, seen)
+            explanation = health_model.explain(bundle, reading)
 
             print(f"\n[{timestamp}] {'RE-WAKE: the last action did not help' if rewake_now else 'ANOMALY DETECTED!'}")
             print(f"Score {score:+.3f}: " + "; ".join(explanation))
@@ -650,11 +622,9 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             if dry_run:
                 print("🧪 [DRY RUN] The agent would be woken up now — not calling it.")
             elif svm_hpa:
-                # A39.3: in its thread; A40 §1: the monitor waits for its action, then judges it (above). The agent gets
-                # the measured reading and, while recalibrated, the cost factor (its facts count the load with it).
+                # A39.3: in its thread; A40 §1: the monitor waits for its action, then judges it (above).
                 trend = load_trend(history)
-                cost = {"cost_factor": seen["cost_factor"]} if seen is not reading else {}
-                runner.start(json.dumps({**reading, **cost, "window": window, "score": round(score, 4),
+                runner.start(json.dumps({**reading, "window": window, "score": round(score, 4),
                                          "explanation": explanation,
                                          "load_trend_rps_per_min": round(trend, 1) if trend is not None else None}))
                 print(f"[{timestamp}] The agent investigates; the monitor waits for its decision.")

@@ -57,7 +57,7 @@ shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_d
   5-ml-training/data_study/candidates/p025_d0.5/health_model.pkl 5-ml-training/capacity_table.json \
   4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml 4-load-testing/k6/lib/mix.js \
   4-load-testing/k6/baseline.js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
-  4-load-testing/k6/mixshift.js 3-ai-agent/capacity_cost.py >> "$LOG"
+  4-load-testing/k6/mixshift.js >> "$LOG"
 
 on_ac(){ pmset -g batt | head -1 | grep -q "AC Power"; }
 wait_for_ac(){

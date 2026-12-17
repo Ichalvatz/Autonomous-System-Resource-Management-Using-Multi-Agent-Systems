@@ -19,7 +19,6 @@ from agent_tools import (
     scale_kubernetes_deployment,
     verify_metrics_stabilization,
     restart_kubernetes_deployment,
-    recalibrate_capacity,
     run_outcome,
     reset_run_outcome,
     get_pod_breakdown,
@@ -300,10 +299,6 @@ SRE_TOOLS = [
 ]
 if variants.no_scale_tool():      # A38 4.1 / A39 (svm-hpa): the HPA scales; the agent investigates and restarts
     SRE_TOOLS = [t for t in SRE_TOOLS if t is not scale_kubernetes_deployment]
-if variants.ROLE == "svm-hpa":    # A40 §3 (2026-12-03): heavier requests -> the agent recalibrates, the HPA scales
-    # (A40 §12, 5/12: the request mix is in the incident message, no longer the tool get_request_mix)
-    SRE_TOOLS = [get_pod_breakdown, get_kubernetes_logs, restart_kubernetes_deployment, recalibrate_capacity]
-CODE_TIMEOUT_SVM_HPA = agent_tools.capacity_cost.WAIT_SECONDS + 30
 if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count in one call; AIOPS_SCALE_DOC=max: 1 to 5
     agent_tools.MAX_SCALE_DELTA = variants.max_scale_delta(agent_tools.MAX_SCALE_DELTA)
     scale_kubernetes_deployment.description = variants.scale_description(scale_kubernetes_deployment.description)
@@ -312,11 +307,9 @@ if variants.PROMPT == "free" or variants.SCALE_DOC_MAX:   # A38 4.5: any count i
 
 
 def make_sre_agent(llm, tools=SRE_TOOLS):
-    """The CodeAgent of every run (prompt_eval.py builds the same one around recorded tool outputs).
-    svm-hpa (A40 §12, 2026-12-05): smolagents cuts a code block after 30 s (MAX_EXECUTION_TIME_SECONDS), and
-    recalibrate_capacity may wait up to capacity_cost.WAIT_SECONDS for the cost to show, so the limit is raised to
-    CODE_TIMEOUT_SVM_HPA there; v15 keeps smolagents' default. Each LLM call has its own 60 s limit."""
-    extra = ({"executor_kwargs": {"timeout_seconds": CODE_TIMEOUT_SVM_HPA}} if variants.ROLE == "svm-hpa" else {})
+    """The CodeAgent of every run (prompt_eval.py builds the same one around recorded tool outputs). smolagents cuts a
+    code block after 30 s (until A48, 2026-12-17, svm-hpa raised it to 150 s for recalibrate_capacity's wait). Each LLM
+    call has its own 60 s limit."""
     return CodeAgent(
         tools=list(tools),
         model=llm,
@@ -326,7 +319,6 @@ def make_sre_agent(llm, tools=SRE_TOOLS):
         max_steps=10,  # investigation (2 calls) + action + final_answer, with room for refused calls
         step_callbacks=[guard_step_done],
         final_answer_checks=[guard_final_answer_check, claim_final_answer_check],
-        **extra,
     )
 
 
@@ -476,20 +468,11 @@ def _computed_facts(metrics):
     healthy for the load (and for the load the trend reaches by the time new pods serve), and where the load sits in
     the healthy band of the current pod count. No rule says what to do: the system prompt uses them to tell a capacity
     mismatch from something else."""
-    measured = float(metrics.get("throughput") or 0.0)
+    rps = float(metrics.get("throughput") or 0.0)
     reps = int(round(float(metrics.get("replicas") or 0)))
     ready = metrics.get("ready_replicas")
     trend = metrics.get("load_trend_rps_per_min")
-    # A40 §3: while the capacity is recalibrated the health model counts the load x the cost factor; so do the facts
-    cost = float(metrics.get("cost_factor") or 1.0)
-    rps = measured * cost
-    trend = trend * cost if trend is not None else None
     lines = []
-    if cost != 1.0:
-        lines.append(f"- Capacity recalibrated: requests cost {cost:.2f} times the CPU of the trained traffic (measured "
-                     f"at every reading), so the health model counts the {measured:.1f} rps as {rps:.1f} rps. "
-                     + ("The bands and the minimum below are in counted rps." if variants.facts_show_minimum() else
-                        "The band below is in counted rps."))
     if metrics.get("score") is not None:
         why = metrics.get("explanation") or []
         lines.append(f"- Health score {float(metrics['score']):+.2f} (0 to 1 = healthy, 1 = typical; below 0 = anomalous, "
@@ -518,18 +501,14 @@ def _computed_facts(metrics):
         where = ("above it (under-provisioned)" if rps > hi else
                  "below it (over-provisioned)" if rps < lo else
                  "inside it, so the load alone does not explain bad latency or errors")
-        counted = f" ({rps:.1f} rps counted)" if cost != 1.0 else ""
-        lines.append(f"- The healthy load band for {reps} pod(s) is {lo:g}-{hi:g} rps: the load{counted} is {where}.")
+        lines.append(f"- The healthy load band for {reps} pod(s) is {lo:g}-{hi:g} rps: the load is {where}.")
     return "\n".join(lines)
 
 
 def incident_message(metrics, recent):
     """The task of one wake-up (v14, A33): the incident only, since the instructions are in the system prompt. Context
     first, then the task and its key constraints as the last line (Google's Gemini 3 prompting guide).
-    svm-hpa (A40 §12, 2026-12-05): the request mix of the last 30 s follows the facts, so the agent always sees whether
-    the requests changed in kind (until then the tool get_request_mix, which it did not call in the check of 3/12)."""
-    mix = (["", f"### Requests by endpoint (last {agent_tools.MIX_WINDOW.replace('s', ' s')}, against the trained mix)",
-            agent_tools.request_mix_text()] if variants.ROLE == "svm-hpa" else [])
+    (svm-hpa showed the request mix of the last 30 s after the facts from A40 §12, 5/12, until A48, 2026-12-17.)"""
     return "\n".join([
         f"## Incident at {metrics.get('timestamp') or datetime.now().strftime('%H:%M:%S')}",
         "The health monitor flagged the current state of the service as anomalous.",
@@ -538,7 +517,6 @@ def incident_message(metrics, recent):
         "",
         "### Computed facts (from the health model and the reading; use them, do not recompute them)",
         _computed_facts(metrics),
-        *mix,
         "",
         "### Your recent actions (last 15 minutes, with the verification's verdict)",
         recent,

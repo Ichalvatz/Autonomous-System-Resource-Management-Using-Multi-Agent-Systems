@@ -30,6 +30,9 @@ Usage (repo root):
   .venv/bin/python3 4-load-testing/history_eval.py --run                # the runs still missing (resumable; needs the key)
   .venv/bin/python3 4-load-testing/history_eval.py --report > 4-load-testing/history_eval.md
 One line per run in history_eval_results.jsonl.
+
+Since A48 (2026-12-17) recalibrate_capacity and capacity_cost.py are gone: this script runs with the code of tag pre-v17
+(git worktree add ../aiops-pre-v17 pre-v17). The A vs C comparison again (topic 6) is a new script, with the new agent.
 """
 import argparse
 import copy
@@ -55,6 +58,8 @@ os.environ.setdefault("GEMINI_API_KEY", "not-used")   # --cases / --show / --rep
 import agent  # noqa: E402
 import agent_tools  # noqa: E402
 
+if not hasattr(agent_tools, "capacity_cost"):
+    raise SystemExit("history_eval.py needs the code of tag pre-v17 (A48: recalibrate_capacity was removed)")
 capacity_cost = agent_tools.capacity_cost
 RESULTS = os.path.join(LT, "history_eval_results.jsonl")
 INCIDENTS = os.path.join(ROOT, "3-ai-agent", "incident_log.csv")

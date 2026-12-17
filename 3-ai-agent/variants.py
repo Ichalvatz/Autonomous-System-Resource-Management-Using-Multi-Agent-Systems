@@ -10,10 +10,10 @@ off unless its environment variable asks for it, so the default is agent v15 as 
   AIOPS_ROLE=svm-hpa         v16 (A39, 2026-11-29): the SVM decides the pod count and the Kubernetes HPA applies it (KEDA
                              reads the detector's /desired, 3-ai-agent/svm_scaledobject.yaml): a confirmed anomaly with the
                              load outside the current count's healthy band is capacity (the detector asks for the model's
-                             minimum), inside it the agent is woken; (A40, 2026-12-03) the request mix and
-                             recalibrate_capacity() for requests that became heavier; the detector waits for the agent
+                             minimum), inside it the agent is woken; (A40, 2026-12-03) the detector waits for the agent
                              until its action. v16.1 (A41, 2026-12-06): the prompt gives the situation, the goal and the
-                             enforced constraints only (no capacity table, no rules per action, no minimum in the facts)
+                             enforced constraints only (no capacity table, no rules per action, no minimum in the facts).
+                             A40's request mix and recalibrate_capacity() went on 2026-12-17 (A48)
   AIOPS_CAPACITY_STREAK=<n>  svm-hpa only (A39.1, 2026-11-29 13:40, declared before its run): the readings in a row with
                              the load outside the band before a capacity request. Default 1 since A39.3 (the user: "if
                              you think we do it right, go"; A39 had 3). The agent is still woken only after 3 anomalous
@@ -213,7 +213,7 @@ def system_prompt(v15_prompt, table):
         p = _replace_once(p, _EXAMPLE_V15, _EXAMPLE_SVM_HPA)
         p = _replace_once(p, _ARGS_V15, _ARGS_SVM_HPA)
         return _replace_once(p, "If you did not call scale_kubernetes_deployment or restart_kubernetes_deployment",
-                             "If you did not call restart_kubernetes_deployment or recalibrate_capacity")
+                             "If you did not call restart_kubernetes_deployment")
     if no_scale_tool():         # after-hpa (A38 4.1), as measured
         decide_start = p.index("1. Classify the incident with the computed facts you are given.\n")
         decide_end = p.index("2B. Something else: ")
