@@ -31,7 +31,8 @@
 #   the agent's recalibration. results_nfr_mixshift.csv; the change at 6:00 is fault_at (recovery_s).
 # v17's campaign (A49 / A50, 2026-12-17, decision 13 of topics 9 + 11):
 # SCENARIO=baseline8_var_s<seed>: the 1-8-1 normal load with +-10% plateaus, 2-4 min ramps and +-2.5% noise
-#   (k6/baseline8_var.py, frozen per seed); results_nfr_baseline8_var.csv, the seed in the notes.
+#   (k6/baseline8_var.py, frozen per seed); results_nfr_baseline8_var.csv, the seed in run_dir (the
+#   notes stay the campaign's tag: the reports and smoke_gate.py select the runs by notes = TAG).
 # SCENARIO=mixshift20: k6/mixshift20.js, logins 10% -> 20% at 6:00 until the end (20 min); results_nfr_mixshift20.csv.
 # SCENARIO=slownode: k6/slownode.js (120 rps, 16 min); at t = 4 min a noisy neighbour next to the kind node
 #   (slow_node.sh start $SLOW_NODE_WEIGHT, the calibrated weight of A50) until the end; results_nfr_slownode.csv.
@@ -68,8 +69,7 @@ svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/   
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
   stuck|cpuhog|mixshift|baseline8|mixshift20|slownode) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
-  baseline8_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline8_var.csv
-                         NOTES="seed ${SCENARIO#baseline8_var_s}${NOTES:+; $NOTES}" ;;
+  baseline8_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline8_var.csv ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac
 if [ "$SCENARIO" = "slownode" ] && [ -z "${SLOW_NODE_WEIGHT:-}" ]; then

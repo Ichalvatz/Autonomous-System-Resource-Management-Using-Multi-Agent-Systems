@@ -7,6 +7,10 @@ The runs tagged TAG (results_nfr*.csv, notes = TAG, label = AGENT_LABEL, default
   - the faults recovered (recovery_s present) by a restart.
 v16 (svm-hpa, A39): on the normal load the scale is the HPA's, so instead of an agent action: at least one capacity
 request, every one applied by the HPA within 90 s, and no restart (svm_hpa_log.py reads controller.log).
+v17 (A49 / A50, 2026-12-17), with V17=1 (or AGENT_LABEL=llm-v17): the scenarios of v17's campaign; the normal load is
+baseline8_var (any seed): capacity requests all applied, no restart, no hold; slownode: a hold of at least SLOW_NODE_NEED
+pods with a notification to the administrator, and the NFRs recover; mixshift20: a scale or a hold, and the NFRs recover;
+stuck / cpuhog as before (a restart).
 With --first, the first run of each scenario is judged (the first round of a campaign, A34 2026-11-08), and the exit
 code is 2 while a scenario has no run yet.
 Read-only. Usage (repo root):  .venv/bin/python3 4-load-testing/smoke_gate.py smoke-v14-2026-11-07
@@ -23,7 +27,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LT = os.path.join(ROOT, "4-load-testing")
 STAMP = "%Y-%m-%d %H:%M:%S"
 LABEL = os.getenv("AGENT_LABEL", "llm-v15")
-SCENARIOS = {"baseline": "results_nfr.csv", "stuck": "results_nfr_stuck.csv", "cpuhog": "results_nfr_cpuhog.csv"}
+V17 = os.getenv("V17") == "1" or LABEL.startswith("llm-v17")
+SCENARIOS = ({"baseline": "results_nfr_baseline8_var.csv", "stuck": "results_nfr_stuck.csv",
+              "cpuhog": "results_nfr_cpuhog.csv", "slownode": "results_nfr_slownode.csv",
+              "mixshift20": "results_nfr_mixshift20.csv"} if V17 else
+             {"baseline": "results_nfr.csv", "stuck": "results_nfr_stuck.csv", "cpuhog": "results_nfr_cpuhog.csv"})
+SLOW_NODE_NEED = int(os.getenv("SLOW_NODE_NEED", "4"))
 
 
 def read(path):
@@ -66,16 +75,26 @@ def main(tag, first=False):
                 problems.append(f"{scenario}: {len(cap['not_applied'])} capacity request(s) the HPA did not apply")
             if any("restart" in i["actions"] for i in acted):
                 problems.append(f"{scenario}: a restart on the normal load")
+            if V17 and (any("hold " in i["actions"] for i in acted) or svm_hpa_log.admin(run.get("run_dir"))):
+                problems.append(f"{scenario}: a hold / an admin notification on the normal load")
         elif not acted:
             problems.append(f"{scenario}: no agent action")
         problems += [f"{scenario} {i['woke_at'][11:]}: {i['actions']} not STABLE ({i['verification']})"
                      for i in acted if i["verification"] != "STABLE"]
         problems += [f"{scenario} {i['woke_at'][11:]}: agent error {i['agent_error'][:100]}" for i in inc if i["agent_error"]]
         if scenario != "baseline":
-            if not run.get("recovery_s"):
+            if run.get("recovery_s") in (None, "", "never"):
                 problems.append(f"{scenario}: did not recover")
-            if not any("restart" in i["actions"] for i in acted):
+            if scenario in ("stuck", "cpuhog") and not any("restart" in i["actions"] for i in acted):
                 problems.append(f"{scenario}: no restart")
+            told = [n for n in svm_hpa_log.admin(run.get("run_dir")) if n["event"] in ("hold_start", "hold_change")]
+            held = [int(a.split("hold ")[1].split()[0]) for i in acted for a in i["actions"].split("; ")
+                    if a.startswith("hold ")]
+            if scenario == "slownode" and not (held and max(held) >= SLOW_NODE_NEED and told):
+                problems.append(f"{scenario}: no hold of at least {SLOW_NODE_NEED} pods told to the administrator")
+            if scenario == "mixshift20" and not any(a.startswith(("hold ", "scale ")) for i in acted
+                                                    for a in i["actions"].split("; ")):
+                problems.append(f"{scenario}: no scale or hold")
     for p in problems:
         print("PROBLEM:", p)
     if problems or not missing:

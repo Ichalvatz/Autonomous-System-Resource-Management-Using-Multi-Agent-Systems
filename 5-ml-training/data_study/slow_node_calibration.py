@@ -20,6 +20,7 @@ No LLM; the detector must be off and no HPA / ScaledObject may exist.
 """
 import argparse
 import csv
+import os
 import subprocess
 import sys
 import time
@@ -39,6 +40,7 @@ WEIGHTS = (0, 25, 50, 100, 200)
 PODS = (3, 4, 5)
 MODEL_COUNT = 3
 IDLE_S = 30
+SLEPT_MAX_S = 2.0       # a cell during which the Mac slept is no measurement (trial 1, 17/12: the lid closed at 12:58)
 SAFE_P95, SAFE_ERR = lc.nfr_metrics.SAFE_P95, lc.nfr_metrics.SAFE_ERRORS
 _POD = 'namespace="default", pod=~"aiops-backend-deployment-.*"'
 EXTRA = {
@@ -56,8 +58,19 @@ def neighbour(weight):
     print(f"  {out.stdout.strip() or out.stderr.strip()}", flush=True)
 
 
+def stay_awake():
+    """No idle sleep while this runs (a closed lid on battery still sleeps: slept_s)."""
+    subprocess.Popen(["caffeinate", "-dimsu", "-w", str(os.getpid())])
+
+
+def slept_s(wall0, mono0):
+    """Seconds the Mac slept since (time.time(), time.monotonic()): on macOS the monotonic clock stops in sleep."""
+    return (time.time() - wall0) - (time.monotonic() - mono0)
+
+
 def cell(run, weight, pods, k6_log, phase):
     lc.wait_for_ac()
+    clock = time.time(), time.monotonic()
     if not lc.restart_and_wait(pods):
         print("  pods not ready in time; going on", flush=True)
     time.sleep(IDLE_S)
@@ -70,7 +83,9 @@ def cell(run, weight, pods, k6_log, phase):
             row[name] = None
     if row.get("cpu_cores") and row.get("backend_rps"):
         row["cpu_per_request_ms"] = 1000 * row["cpu_cores"] / row["backend_rps"]
-    row.update(weight=weight, phase=phase, verdict=verdict(row))
+    asleep = slept_s(*clock)
+    row.update(weight=weight, phase=phase, slept_s=round(asleep, 1),
+               verdict="slept" if asleep > SLEPT_MAX_S else verdict(row))
     print(f"  W {weight:>3}, {pods} pods: p95 {fmt(row, 'p95')} s, errors {fmt(row, 'err', 100)} %, CPU/request "
           f"{row.get('cpu_per_request_ms') or float('nan'):.1f} ms, lag p99 {row.get('lag_p99_max') or float('nan'):.3f}"
           f" s -> {row['verdict']} ({row['power']})", flush=True)
@@ -119,6 +134,7 @@ def measure(run):
     if path.exists():
         path.rename(path.with_name(f"calib{run}.{datetime.now():%Y%m%d_%H%M%S}.csv"))
     k6_log = lc.ML / "runs" / f"slow_node_calib{run}_{datetime.now():%Y%m%d_%H%M}.k6.log"
+    stay_awake()
     lc.make_token_pool()
     rows = []
     try:
@@ -198,6 +214,7 @@ def trial(run, cells):
     k6_log = lc.ML / "runs" / f"slow_node_trial{run}_{datetime.now():%Y%m%d_%H%M}.k6.log"
     lc.make_token_pool()
     lc.wait_for_ac = lambda: None
+    stay_awake()
     rows, current = [], None
     try:
         for w, n in cells:
