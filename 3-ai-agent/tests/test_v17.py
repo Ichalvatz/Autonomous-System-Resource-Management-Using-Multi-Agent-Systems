@@ -89,7 +89,7 @@ def test_hold_start_change_and_end_by_the_agent_notify_the_administrator(counts)
     assert out.startswith("✅ Your hold of 6 pods ended") and pod_count.served() == 5 and not pod_count.hold_active()
     got = lines(counts)
     assert [(x["event"], x["by"], x["hold"], x["model_count"]) for x in got] == [
-        ("hold_start", "you", 7, 5), ("hold_change", "you", 6, 5), ("hold_end", "you", 6, 5)]
+        ("hold_start", "the agent", 7, 5), ("hold_change", "the agent", 6, 5), ("hold_end", "the agent", 6, 5)]
     assert got[0]["message"].startswith("every pod is slower") and got[0]["pods"] == 5 and got[0]["load_rps"] == 250.0
 
 

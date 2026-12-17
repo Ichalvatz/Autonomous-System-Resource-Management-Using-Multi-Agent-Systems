@@ -133,8 +133,9 @@ def note_reading(throughput, replicas):
 
 
 def notify(event, by, message="", pods=None, load=None, held=None):
-    """One line to the administrator (A49): event hold_start / hold_change / hold_end / model_fell. held: the count of a
-    hold that has just ended (hold_end), so the line still says which hold it was."""
+    """One line to the administrator (A49): event hold_start / hold_change / hold_end / model_fell. by: "the agent", "the
+    health model" or "the administrator" (never "you", which is the agent in its own history). held: the count of a hold
+    that has just ended (hold_end), so the line still says which hold it was."""
     with LOCK:
         pods = LAST["replicas"] if pods is None else pods
         load = LAST["throughput"] if load is None else load
@@ -147,6 +148,6 @@ def notify(event, by, message="", pods=None, load=None, held=None):
             f.write(json.dumps(line) + "\n")
     except OSError as e:
         print(f"⚠️ Could not write the admin notification ({e}): {line}")
-    print(f"[ADMIN] {event} by {by}: hold {line['hold']}, model {line['model_count']}, pods {pods}"
+    print(f"[ADMIN] {event} by {by}: hold {line['hold']}, model {line['model_count']}, pods {line['pods']}"
           + (f": {message}" if message else ""))
     return line

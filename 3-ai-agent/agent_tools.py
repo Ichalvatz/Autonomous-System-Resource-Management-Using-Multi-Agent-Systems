@@ -719,7 +719,7 @@ def hold_pods(replicas: int, message: str) -> str:
         if held is None:
             return f"No hold set: the health model already gives {model} pods, at least {replicas}."
         pod_count.release(by="you")
-        pod_count.notify("hold_end", "you", text or f"the agent ended the hold of {held} pods", held=held)
+        pod_count.notify("hold_end", "the agent", text or f"the agent ended the hold of {held} pods", held=held)
         _last_pod_move_at = time.monotonic()
         _record_action(f"end hold {held} (model {model})")
         print(f"[SAFETY] hold_pods: hold of {held} ended by the agent (the model gives {model})")
@@ -733,7 +733,7 @@ def hold_pods(replicas: int, message: str) -> str:
     if refusal:
         return refusal
     event, _before, after = pod_count.set_hold(replicas, text, model, by="you")
-    pod_count.notify(event, "you", text)
+    pod_count.notify(event, "the agent", text)
     _last_pod_move_at = time.monotonic()
     _record_action(f"hold {replicas} (model {model})")
     print(f"[SAFETY] hold_pods applied: at least {replicas} pods (the model gives {model}; served {after})")
