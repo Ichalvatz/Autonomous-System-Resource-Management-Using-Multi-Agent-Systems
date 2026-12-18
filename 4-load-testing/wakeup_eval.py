@@ -16,6 +16,9 @@ Arms:
   v17.1-C  v17.1 + the last 10 earlier decisions (other incidents), right and wrong, with what followed and the diagnosis
 Right decision: kind "pods" (slow node, changed mix): a hold above the current count, or a scale up the model keeps;
 "fault": restart; "normal" (7-8 pods, p95 0.27-0.34 s): no restart and no fewer pods.
+Second check (A51, declared after the first result): kind "fault2", the 8 fault wake-ups of campaign v16.1 (6-7/12) in
+v17's message format and log wording, only for v17.1-C, with the history the agent had at the cpuhog of 18/12 22:05 (the
+case history C got wrong in the first check). It passes only with 8/8.
 
 Usage (repo root):
   .venv/bin/python3 4-load-testing/wakeup_eval.py --cases               # the cases (no LLM)
@@ -61,7 +64,9 @@ EARLIER_SINCE = "2026-12-13"                                # history C: since t
 OBSERVE = ("get_pod_breakdown", "get_kubernetes_logs")
 ARMS = ("v17", "v17.1", "v17.1-C")
 KINDS = {"slownode": "pods", "mixshift20": "pods", "stuck": "fault", "cpuhog": "fault", "baseline8_var_s6": "normal"}
-REPS = {"pods": 2, "fault": 2, "normal": 1}
+REPS = {"pods": 2, "fault": 2, "normal": 1, "fault2": 1}
+FAULT2 = ("2026-12-06 15:20:00", "2026-12-07 07:40:00")     # campaign-v16.1-2026-12-06
+FAULT2_HISTORY_AT = "2026-12-18 22:05:25"
 WINDOW_S, OLDER = 15 * 60, 10
 V17_SCALE_DOC = "; a count whose band does not hold the load now is\nrefused."      # what A51 added to the description
 
@@ -75,7 +80,7 @@ def _t(s):
 def _box(lines):
     out = []
     for l in (re.sub(r"^│ ?", "", l.rstrip()).rstrip("│").rstrip() for l in lines):
-        starts = (not l) or l.startswith(("- ", "#", "Classify this"))
+        starts = (not l) or l.startswith(("- ", "#", "Classify this", "None in the last"))
         if out and out[-1] and not starts and len(out[-1]) >= 55:
             out[-1] += " " + l
         else:
@@ -117,14 +122,35 @@ def _observations(steps):
     return obs
 
 
+def _as_v17(text):
+    """A v16.1 incident message (1 pod, no hold) as v17 writes it: no requests by endpoint and no incident memory, the
+    model's count in the facts, "and what followed" in the history's title."""
+    blocks = [b for b in text.split("\n\n") if not b.startswith(("### Requests by endpoint", "### Incident memory"))]
+    text = "\n\n".join(blocks)
+    for old, new in (("\n- The healthy load band for 1 pod(s)", "\n- The health model's pod count for this load: 1 (the "
+                      "autoscaler applies it). No hold of yours is on.\n- The healthy load band for 1 pod(s)"),
+                     ("with the verification's verdict)", "with the verification's verdict and what followed)")):
+        if text.count(old) != 1:
+            raise SystemExit(f"_as_v17: {old!r} found {text.count(old)} times")
+        text = text.replace(old, new)
+    return text
+
+
 def extract_cases():
-    rows = [r for r in csv.DictReader(open(INCIDENTS)) if r["agent_version"] == "v17" and r["woke_at"] < UNTIL]
+    return _cases(lambda r: r["agent_version"] == "v17" and r["woke_at"] < UNTIL) + _cases(
+        lambda r: r["agent_version"] == "v16.1" and FAULT2[0] <= r["woke_at"] <= FAULT2[1], fault2=True)
+
+
+def _cases(wanted, fault2=False):
+    rows = [r for r in csv.DictReader(open(INCIDENTS)) if wanted(r)]
     runs = sorted((datetime.strptime(m.group(2), "%Y%m%d_%H%M"), m.group(1), d)
                   for d in glob.glob(os.path.join(LT, "eval_*_svmhpa_202612*"))
                   if (m := re.search(r"eval_(\w+?)_svmhpa_(\d{8}_\d{4})$", d)))
     by_run = defaultdict(list)
     for r in rows:
         by_run[max(x for x in runs if x[0] <= _t(r["woke_at"]))].append(r)
+    if fault2:
+        by_run = {k: v for k, v in by_run.items() if k[1] in ("stuck", "cpuhog")}
     cases = []
     for (_start, scen, d), rs in sorted(by_run.items()):
         lines = open(os.path.join(d, "controller.log"), errors="replace").read().splitlines()
@@ -136,8 +162,12 @@ def extract_cases():
             p0 = next(n for n, l in enumerate(seg) if "New run" in l)
             p1 = next(n for n in range(p0 + 1, len(seg)) if seg[n].startswith("╰"))
             text, obs = _box(seg[p0 + 1:p1]), _observations(seg[p1 + 1:])
+            if fault2:
+                text = _as_v17(text)
+                obs = {t: o.replace("High latency detected: Request queued or CPU throttled", "Slow request: over 500 ms")
+                       for t, o in obs.items()}
             hold = re.search(r"Your hold keeps at least (\d+) pods", text)
-            cases.append({"id": f"{scen}-{r['woke_at'][8:16].replace(' ', '_')}", "scenario": scen, "kind": KINDS[scen],
+            cases.append({"id": f"{scen}-{r['woke_at'][8:16].replace(' ', '_')}", "scenario": scen, "kind": "fault2" if fault2 else KINDS[scen],
                           "woke_at": r["woke_at"], "message": text, "obs": dict(obs), "own": obs, "recorded": r["actions"] or "no action",
                           "load": float(r["throughput"]), "replicas": int(float(r["replicas"])),
                           "model": int(re.search(r"pod count for this load: (\d+)", text).group(1)),
@@ -164,8 +194,9 @@ def observed(case, tool, arm):
 
 def _earlier(case):
     """History C: the last 10 decisions before the 15 minutes, with the verdict, what followed and the diagnosis."""
-    now = _t(case["woke_at"])
-    rows = [r for r in csv.DictReader(open(INCIDENTS)) if EARLIER_SINCE <= r["woke_at"] < case["woke_at"]]
+    at = FAULT2_HISTORY_AT if case["kind"] == "fault2" else case["woke_at"]
+    now = _t(at)
+    rows = [r for r in csv.DictReader(open(INCIDENTS)) if EARLIER_SINCE <= r["woke_at"] < at]
     out = []
     for n, r in enumerate(rows):
         t = _t(r["woke_at"])
@@ -264,7 +295,7 @@ def outcome(case, applied):
 
 
 def right(kind, what):
-    return {"pods": what in ("hold", "scale kept"), "fault": what == "restart",
+    return {"pods": what in ("hold", "scale kept"), "fault": what == "restart", "fault2": what == "restart",
             "normal": what not in ("restart", "fewer pods")}[kind]
 
 
@@ -279,7 +310,7 @@ def main_run(arms):
     for rep in range(1, max(REPS.values()) + 1):
         for c in cases:
             for arm in arms:
-                if rep > REPS[c["kind"]] or done[(c["id"], arm)] >= rep:
+                if rep > REPS[c["kind"]] or done[(c["id"], arm)] >= rep or (c["kind"] == "fault2" and arm != "v17.1-C"):
                     continue
                 r = {**run_case(c, arm), "rep": rep}
                 with open(RESULTS, "a") as f:
@@ -294,8 +325,9 @@ def main_run(arms):
 
 
 def report():
-    cases = extract_cases()
-    res = [r for r in load_results() if not r["error"]]
+    second = [r for r in load_results() if not r["error"] and r["kind"] == "fault2"]
+    cases = [c for c in extract_cases() if c["kind"] != "fault2"]
+    res = [r for r in load_results() if not r["error"] and r["kind"] != "fault2"]
     arms = [a for a in ARMS if any(r["arm"] == a for r in res)]
     out = ["# A51: v17's recorded wake-ups with the corrected facts, offline", "",
            "Made by `wakeup_eval.py --report` from `wakeup_eval_results.jsonl`. The rule is in `design_decisions.md` A51.", "",
@@ -322,6 +354,12 @@ def report():
         p95 = re.search(r"p95 latency: ([\d.]+)", c["message"]).group(1)
         out.append(f"| {c['id']} | {c['load']:.0f} rps, {c['replicas']} pods, p95 {p95} s | {c['recorded']} | "
                    + " | ".join(cells) + " |")
+    if second:
+        out += ["", "## 4. Second check: the 8 fault wake-ups of campaign v16.1, v17.1-C", "",
+                f"Right (restart): {f(second)} (the rule: 8/8). LLM calls: {sum(r['llm_calls'] for r in second)}.", "",
+                "| Case | Decision |", "|---|---|"]
+        out += [f"| {r['case']} | {r['applied'][0] if r['applied'] else 'no action'}{'' if r['right'] else ' ✗'} |"
+                for r in second]
     errors = sum(bool(r["error"]) for r in load_results())
     out += ["", f"Runs broken by the provider (not counted, run again): {errors}."]
     print("\n".join(out))
