@@ -227,7 +227,7 @@ def _capacity_table():
 # v16 (A39) runs as AIOPS_ROLE=svm-hpa until its campaign decides; its first stuck check (29/11 14:10) still logged "v15".
 # v16.1 (A41, 2026-12-06): svm-hpa's prompt without scripted rules (variants.system_prompt); measured v16 =
 # campaign-v16-2026-12-05, its code 4-load-testing/archive/campaign-v16-2026-12-05.code.patch on af63521.
-AGENT_VERSION = "v17" if variants.ROLE == "svm-hpa" else "v15"     # v16.1 until 2026-12-17 (A49)
+AGENT_VERSION = "v17.1" if variants.ROLE == "svm-hpa" else "v15"   # v17 until 2026-12-19 (A51), v16.1 until 17/12 (A49)
 _DEFAULT_VARIANT = "A38 variant: role agent-first, prompt v15, LLM for every wake-up"   # v15 since 2026-11-23 (the round campaign-v15-2026-11-23 still logged "v14": fixed after it)
 
 # The system prompt (v14, A33): what stays the same at every wake-up. The decision procedure is v9's (classify by the
