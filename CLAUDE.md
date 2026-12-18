@@ -40,12 +40,13 @@ The comparison is against the native Kubernetes HPA.
     - **Check night `v17-check-2026-12-18`** (seed 6, one run per method; 18/12 20:58 → paused by the user 19/12 00:17;
       measured code = tag `v17-check`; label `llm-v17`): stuck and cpuhog 110 s with a restart vs HPA never; mixshift20
       violation 380 s vs HPA 60 s.
-    - **v17.1 (A51, 19/12; label `llm-v17.1`):** two facts that misled the agent in that mixshift20, no prompt change.
-      - `get_pod_breakdown` names the pod's p95 "inside the process" and says what it leaves out (the wait before the
-        process takes up a request, A37).
-      - `scale_pods` refuses a count whose band does not hold the load (the model would take it back at its next reading).
-      - Offline check on v17's 14 wake-ups with the real LLM: `4-load-testing/wakeup_eval.py` → `wakeup_eval.md`, rule in
-        A51; its third arm is history C of topic 6.
+    - **v17.1 (A51, 19/12) was tried offline and NOT adopted;** v17 stays. Code: tag `v17.1-offline`.
+      - It named the pod's p95 "inside the process" (it leaves out the wait before the process takes up a request, A37) and
+        made `scale_pods` refuse a count the model would take back.
+      - `4-load-testing/wakeup_eval.py` → `wakeup_eval.md`: v17's 14 wake-ups with the real LLM, rule declared first.
+        Right decisions where pods are needed / faults / normal load: v17 7/14, 4/4, 5/5; v17.1 10/14, 4/4, 2/5; v17.1 +
+        history C of topic 6 13/14, 3/4, 5/5. A second check of C on 8 faults: 6/8 (cpuhog 2/4, rule 8/8).
+      - Common root of the errors: a restart without evidence of a bad process state.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
@@ -916,7 +917,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (153 since A51; 152 at A49: A48 removed 16 and added 1, A49 added 15
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (152 since A49: A48 removed 16 and added 1, A49 added 15
   in `test_v17.py` and `test_detector.py`; 153 at A42, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
