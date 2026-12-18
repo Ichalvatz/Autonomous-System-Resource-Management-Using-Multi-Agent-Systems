@@ -26,6 +26,8 @@ Usage (repo root):
   .venv/bin/python3 4-load-testing/wakeup_eval.py --run ARM [ARM ...]   # the runs still missing (resumable; needs the key)
   .venv/bin/python3 4-load-testing/wakeup_eval.py --report > 4-load-testing/wakeup_eval.md
 One line per run in wakeup_eval_results.jsonl. ~4-5 LLM calls per run.
+v17.1 was not adopted (A51), so --run and --show of its arms need the code of tag v17.1-offline; --cases and --report run
+with any.
 """
 import argparse
 import contextlib
@@ -304,6 +306,8 @@ def load_results():
 
 
 def main_run(arms):
+    if not hasattr(agent_tools, "INSIDE_P95_NOTE"):
+        raise SystemExit("--run needs the code of tag v17.1-offline (v17.1 was not adopted: A51)")
     cases = extract_cases()
     done = Counter((r["case"], r["arm"]) for r in load_results() if not r["error"])
     failed = 0

@@ -3,12 +3,13 @@
 # 3/3 before an agent run, 180 s idle between runs), under the check night's TAG, so the agent v17.1 (A51, label
 # llm-v17.1) is compared with the HPA runs of v17-check-2026-12-18. A run that touched battery power is relabelled
 # *-INVALID, gets an INVALID.txt and is repeated once at the end.
+# (A51: v17.1 was not adopted, so it runs with AGENT_LABEL=llm-v17, the two agent runs the check night still lacked.)
 #   nohup ./4-load-testing/archive/v17_1_check_queue_2026-12-19.sh <PID to wait for, or 0> scenario:method ... > /dev/null 2>&1 &
 {
 cd "$(dirname "$0")/../.." || exit 1
 WAIT_PID=$1; shift
 TAG=v17-check-2026-12-18
-export AGENT_LABEL=llm-v17.1
+export AGENT_LABEL=${AGENT_LABEL:-llm-v17.1}
 LOG=4-load-testing/${TAG}.log
 PY=.venv/bin/python3
 log(){ echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -18,7 +19,7 @@ if [ "$WAIT_PID" != 0 ]; then
   while kill -0 "$WAIT_PID" 2>/dev/null; do sleep 10; done
   sleep 180
 fi
-log "queue v17.1 (A51), git HEAD $(git rev-parse --short HEAD): $*"
+log "queue $AGENT_LABEL, git HEAD $(git rev-parse --short HEAD): $*"
 shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_detector.py 3-ai-agent/health_model.py \
   3-ai-agent/nfr_metrics.py 3-ai-agent/variants.py 3-ai-agent/pod_count.py 4-load-testing/run_experiment.sh >> "$LOG"
 ITEMS=("$@"); FIRST=${#ITEMS[@]}; i=0

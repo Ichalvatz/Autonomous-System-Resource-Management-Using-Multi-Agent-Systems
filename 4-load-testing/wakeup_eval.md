@@ -8,7 +8,7 @@ Made by `wakeup_eval.py --report` from `wakeup_eval_results.jsonl`. The rule is 
 |---|---|---|---|---|---|
 | v17 | 7/14 | 4/4 | 5/5 | 16/23 | 100 |
 | v17.1 | 10/14 | 4/4 | 2/5 | 16/23 | 131 |
-| v17.1-C | 12/13 | 3/4 | 5/5 | 20/22 | 118 |
+| v17.1-C | 13/14 | 3/4 | 5/5 | 21/23 | 122 |
 
 ## 2. What was decided in the 7 cases that need more pods
 
@@ -16,13 +16,13 @@ Made by `wakeup_eval.py --report` from `wakeup_eval_results.jsonl`. The rule is 
 |---|---|---|---|---|---|---|---|
 | v17 | 5 | 2 | 4 | 3 | 0 | 0 | 0 |
 | v17.1 | 8 | 2 | 0 | 4 | 0 | 0 | 4 |
-| v17.1-C | 10 | 2 | 0 | 1 | 0 | 0 | 4 |
+| v17.1-C | 11 | 2 | 0 | 1 | 0 | 0 | 4 |
 
 ## 3. Per case
 
 | Case | Reading | Live (v17) | v17 | v17.1 | v17.1-C |
 |---|---|---|---|---|---|
-| slownode-17_14:46 | 120 rps, 3 pods, p95 0.37 s | hold 4 (model 3) | restart ✗, scale 3->4 ✗ | restart ✗, hold 4 (model 3) | hold 5 (model 3) |
+| slownode-17_14:46 | 120 rps, 3 pods, p95 0.37 s | hold 4 (model 3) | restart ✗, scale 3->4 ✗ | restart ✗, hold 4 (model 3) | hold 5 (model 3), hold 5 (model 3) |
 | slownode-17_14:48 | 120 rps, 4 pods, p95 0.48 s | hold 6 (model 3) | hold 5 (model 3), restart ✗ | hold 5 (model 3), restart ✗ | hold 6 (model 3), hold 6 (model 3) |
 | stuck-18_21:05 | 35 rps, 1 pods, p95 4.54 s | restart | restart, restart | restart, restart | restart, restart |
 | cpuhog-18_22:05 | 35 rps, 1 pods, p95 1.26 s | restart | restart, restart | restart, restart | restart, hold 2 (model 1) ✗ |
@@ -36,5 +36,20 @@ Made by `wakeup_eval.py --report` from `wakeup_eval_results.jsonl`. The rule is 
 | baseline8_var_s6-19_00:14 | 344 rps, 8 pods, p95 0.31 s | no action | no action | restart ✗ | no action |
 | baseline8_var_s6-19_00:15 | 337 rps, 8 pods, p95 0.34 s | no action | no action | no action | no action |
 | baseline8_var_s6-19_00:16 | 342 rps, 8 pods, p95 0.30 s | no action | no action | restart ✗ | no action |
+
+## 4. Second check: the 8 fault wake-ups of campaign v16.1, v17.1-C
+
+Right (restart): 6/8 (the rule: 8/8). LLM calls: 38.
+
+| Case | Decision |
+|---|---|
+| stuck-06_15:32 | restart |
+| cpuhog-06_16:16 | hold 3 (model 1) ✗ |
+| stuck-06_20:03 | restart |
+| cpuhog-06_20:47 | restart |
+| stuck-07_00:34 | restart |
+| cpuhog-07_01:18 | restart |
+| stuck-07_05:05 | restart |
+| cpuhog-07_05:49 | hold 2 (model 1) ✗ |
 
 Runs broken by the provider (not counted, run again): 1.
