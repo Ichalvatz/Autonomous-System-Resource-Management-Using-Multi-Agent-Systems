@@ -213,6 +213,13 @@ def _owned_replica_sets(apps_v1):
 # WHEN it started. The data (per pod, and the deployment's last change) and the logs can. Each tool marks itself
 # as observed for the guards below. (Until A34 a third tool, get_deployment_history, listed the recent revisions.)
 # --- 1. get_pod_breakdown ---
+# v17.1 (A51, 2026-12-19; svm-hpa): the application times a request from the moment its process takes it up
+# (middleware/metrics.js), so a pod's p95 leaves out the wait before that (A37: 0.097 s inside, 0.44 s at the ingress).
+# Printed as plain "p95", the v17 agent read 0.10-0.16 s there against 0.38 s at the ingress as "an artifact" (18/12).
+INSIDE_P95_NOTE = (" A pod's p95 is timed inside its process, from the moment the process takes up a request: the time a "
+                   "request waits before that is not in it, while the ingress p95 of the incident is what users get.")
+
+
 @tool
 def get_pod_breakdown() -> str:
     """
@@ -258,7 +265,9 @@ def get_pod_breakdown() -> str:
              f"{cost_ref}, "
              f"p95 <= {HEALTHY_POD_P95} s, event-loop lag p99 ~{HEALTHY_LAG_P99} s (max {HEALTHY_LAG_P99_MAX}), "
              f"throttling <= {HEALTHY_POD_THROTTLING:.0%}. Below ~5 req/s per pod the "
-             "process's idle CPU inflates CPU per request. A pod that is not ready receives no traffic."]
+             "process's idle CPU inflates CPU per request. A pod that is not ready receives no traffic."
+             + (INSIDE_P95_NOTE if by_load else "")]
+    p95_name = "p95 inside the process" if by_load else "p95"
     for pod in sorted(pods, key=lambda p: p.metadata.name):
         name = pod.metadata.name
         get = lambda key: values[key].get(name)
@@ -276,7 +285,7 @@ def get_pod_breakdown() -> str:
             f"- {name} | revision {revision} | age {_age(pod.status.start_time)} | {state} | "
             f"container restarts {fmt(get('restarts'), '{:.0f}')}\n"
             f"    CPU {fmt(cpu, '{:.2f}')} cores (throttled {fmt(get('throttling') and get('throttling') * 100, '{:.1f}')}%) | "
-            f"{fmt(rps, '{:.1f}')} req/s | CPU per request {cost} | p95 {fmt(get('p95'), '{:.2f}')} s | "
+            f"{fmt(rps, '{:.1f}')} req/s | CPU per request {cost} | {p95_name} {fmt(get('p95'), '{:.2f}')} s | "
             f"5xx {fmt(get('errors') or 0.0, '{:.2f}')}/s | event-loop lag p99 {fmt(get('lag'), '{:.2f}')} s | "
             f"memory {memory}{limit}"
         )
@@ -635,6 +644,14 @@ def restart_kubernetes_deployment() -> str:
         return f"Error triggering restart: {str(e)}"
 
 
+# v17.2 (A51.1, 2026-12-19; svm-hpa): what a restart cannot fix, as the prompt promises of every tool's description
+# ("Each tool's description says what it changes and what it cannot fix"). Without it the v17 agent wrote "CPU
+# throttling" or "insufficient capacity" and restarted (3 of 14 wake-ups that needed more pods, wakeup_eval.md).
+RESTART_CANNOT = "It adds no capacity: the new pods get the same CPU and the same traffic."
+if variants.ROLE == "svm-hpa":
+    restart_kubernetes_deployment.description = restart_kubernetes_deployment.description.rstrip() + " " + RESTART_CANNOT
+
+
 # --- 5. scale_pods / 6. hold_pods (v17, A49, 2026-12-17; svm-hpa) ---
 # The detector serves max(the health model's count, the agent's hold) at /desired and KEDA -> HPA applies it
 # (pod_count.py). Both are actions: the detector judges them once the new count is ready, as a restart once its
@@ -662,14 +679,27 @@ def _delta_refusal(replicas, current):
     return None
 
 
+def _taken_back_refusal(replicas):
+    """v17.1 (A51, 2026-12-19): the detector's next reading asks the same band question (variants.load_in_band), so a
+    one-off scale to a count whose band does not hold the load is taken back at once. Until then it was applied, undone
+    20 s later and judged UNSTABLE (mixshift20 of 18/12: 2 -> 4 at 89 rps, 70 s lost). Said before the move instead."""
+    load = pod_count.LAST["throughput"]
+    if load is None or variants.load_in_band(_health_bundle(), load, replicas):
+        return None
+    lo, hi = _health_bundle()["bands"][replicas]
+    return (f"Refused: {load:.0f} rps is outside the healthy band of {replicas} pods ({lo:g}-{hi:g} rps), so the health "
+            "model would change that count at its next reading. Nothing was changed.")
+
+
 @tool
 def scale_pods(replicas: int) -> str:
     """
     Changes the number of backend pods once: the autoscaler moves to this count now. From then on the
     health model judges the new count against the load like any change, and moves it again when the
-    load is outside the new count's healthy band. New pods start from the current pod template; the
-    template and the processes that keep running are not changed. Allowed: 1 to MAX_PODS pods, at most
-    2 more or fewer than now, and not while a hold of yours is on (change or end it with hold_pods).
+    load is outside the new count's healthy band; a count whose band does not hold the load now is
+    refused. New pods start from the current pod template; the template and the processes that keep
+    running are not changed. Allowed: 1 to MAX_PODS pods, at most 2 more or fewer than now, and not
+    while a hold of yours is on (change or end it with hold_pods).
 
     Args:
         replicas: The number of pods (1 to MAX_PODS).
@@ -684,7 +714,7 @@ def scale_pods(replicas: int) -> str:
     current = pod_count.served()
     if replicas == current:
         return f"No-op: the autoscaler already has {current} pods."
-    refusal = _delta_refusal(replicas, current)
+    refusal = _delta_refusal(replicas, current) or _taken_back_refusal(replicas)
     if refusal:
         return refusal
     pod_count.set_model(replicas, by="you")

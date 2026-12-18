@@ -711,7 +711,11 @@ def test_pod_breakdown_under_svm_hpa_gives_the_cost_against_the_reference_for_th
     assert "CPU per request 0.014 core-s (1.60 times the reference at this load)" in text.split(a)[1].split(b)[0]
     assert "(1.00 times the reference at this load)" in text.split(b)[1]
     with mock.patch.object(agent_tools, "_prom_by_pod", side_effect=lambda q: by_query[q]):
-        assert "max 0.019" in agent_tools.get_pod_breakdown()     # v15 as measured
+        v15 = agent_tools.get_pod_breakdown()
+    assert "max 0.019" in v15 and "| p95 0.30 s |" in v15 and "inside" not in v15     # v15 as measured
+    # A51 (v17.1): the pod's p95 is named for what it is, with what it leaves out
+    assert "| p95 inside the process 0.30 s |" in text and "| p95 0.30" not in text
+    assert "the time a request waits before that is not in it" in " ".join(text.split())
 
 
 def test_deployment_line_without_history_says_the_revision_came_from_a_rolling_restart(fake_cluster):

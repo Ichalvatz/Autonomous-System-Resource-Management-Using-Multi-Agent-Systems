@@ -20,6 +20,9 @@ import agent_tools  # noqa: E402
 import pod_count  # noqa: E402
 
 
+BANDS = {5: [204.1, 270.4], 6: [245.6, 311.7], 7: [292.5, 332.0]}
+
+
 @pytest.fixture
 def counts(tmp_path):
     """The model at 5 pods, no hold; the agent's guard on with both observation tools used; notifications to a file."""
@@ -34,7 +37,10 @@ def counts(tmp_path):
     agent_tools._guard_observed("get_kubernetes_logs")
     agent_tools.guard_step_done()
     path = tmp_path / "admin.jsonl"
-    with mock.patch.object(pod_count, "ADMIN_FILE", str(path)), mock.patch.object(agent_tools, "MAX_REPLICAS", 8):
+    # A51: the model's band question; here every count holds the load, unless a test says otherwise
+    with mock.patch.object(pod_count, "ADMIN_FILE", str(path)), mock.patch.object(agent_tools, "MAX_REPLICAS", 8), \
+         mock.patch.object(agent_tools, "_health_bundle", return_value={"bands": BANDS}), \
+         mock.patch.object(agent_tools.variants, "load_in_band", return_value=True):
         yield path
     agent_tools.guard_stop()
     pod_count.reset()
@@ -75,6 +81,35 @@ def test_scale_pods_guards(counts):
     assert agent_tools.scale_pods(replicas=6).startswith("✅")
     assert "cooldown" in agent_tools.scale_pods(replicas=7)
     assert pod_count.served() == 6
+
+
+def test_scale_pods_refuses_a_count_the_model_would_take_back(counts):
+    """A51: 250 rps is inside the band of 6 pods and outside that of 7; a hold of 7 is not affected."""
+    inside = lambda bundle, load, n: bundle["bands"][n][0] <= load <= bundle["bands"][n][1]
+    with mock.patch.object(agent_tools.variants, "load_in_band", side_effect=inside):
+        out = agent_tools.scale_pods(replicas=7)
+        assert out.startswith("Refused: 250 rps is outside the healthy band of 7 pods (292.5-332 rps)")
+        assert pod_count.served() == 5 and agent_tools.run_outcome["actions"] == []
+        assert pod_count.take_request() is None
+        assert agent_tools.scale_pods(replicas=6).startswith("✅")      # no cooldown after a refusal
+        again()
+        assert agent_tools.hold_pods(replicas=7, message="slow node").startswith("✅") and pod_count.served() == 7
+    pod_count.reset()
+    pod_count.DESIRED["replicas"] = 5                                    # no reading yet: nothing to judge against
+    again()
+    with mock.patch.object(agent_tools.variants, "load_in_band", side_effect=AssertionError):
+        assert agent_tools.scale_pods(replicas=7).startswith("✅")
+
+
+def test_the_restart_says_it_adds_no_capacity_only_under_svm_hpa():
+    """A51.1 (v17.2): the sentence is added to the tool's description at import, for svm-hpa; v15's stays as measured."""
+    import subprocess
+    code = "import agent_tools as t; print(t.restart_kubernetes_deployment.description.count(t.RESTART_CANNOT))"
+    for role, count in (("svm-hpa", "1"), ("", "0")):
+        env = {**os.environ, "AIOPS_ROLE": role} if role else {k: v for k, v in os.environ.items() if k != "AIOPS_ROLE"}
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env,
+                             cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        assert out.stdout.strip().splitlines()[-1] == count, out.stderr[-500:]
 
 
 def test_hold_start_change_and_end_by_the_agent_notify_the_administrator(counts):
