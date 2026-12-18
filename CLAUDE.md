@@ -30,8 +30,23 @@ The comparison is against the native Kubernetes HPA.
       - "Your recent actions" shows what followed each action.
       - The prompt states the situation, the admin goal and the constraints, with no rule for when to hold.
       - `run_experiment.sh` svmhpa / hpa run 1–8 pods with the `p025_8pods` model (A47); label `llm-v17`.
-    - Next (decision 13): the scenarios (`k6/baseline8_var.py` seeds 1–4, mixshift 20 min, slow node), the slow-node
-      calibration, one check night, offline A–C (topic 6), then a 4 + 4 campaign over two nights (~300 LLM calls).
+    - **A50, the slow node (17–18/12):** `slow_node.sh`, a noisy-neighbour container at cgroup cpu.weight W;
+      `k6/slownode.js` (19 min, the neighbour at 7:00, `SLOW_NODE_AFTER_SECONDS`). The calibration on AC
+      (`data_study/slow_node_calibration.py` → `.md`, rule declared first) gave **no weight**, and large weights bring the
+      whole node down. The scenario stays out until the user decides (proposal: keep it only in the notes). Never pick the
+      weight to make the HPA lose.
+    - The application's slow-request log line states only the fact ("Slow request: over 500 ms", 18/12). v15's prompt still
+      quotes the old line, as measured.
+    - **Check night `v17-check-2026-12-18`** (seed 6, one run per method; 18/12 20:58 → paused by the user 19/12 00:17;
+      measured code = tag `v17-check`; label `llm-v17`): stuck and cpuhog 110 s with a restart vs HPA never; mixshift20
+      violation 380 s vs HPA 60 s.
+    - **v17.1 (A51, 19/12; label `llm-v17.1`):** two facts that misled the agent in that mixshift20, no prompt change.
+      - `get_pod_breakdown` names the pod's p95 "inside the process" and says what it leaves out (the wait before the
+        process takes up a request, A37).
+      - `scale_pods` refuses a count whose band does not hold the load (the model would take it back at its next reading).
+      - Offline check on v17's 14 wake-ups with the real LLM: `4-load-testing/wakeup_eval.py` → `wakeup_eval.md`, rule in
+        A51; its third arm is history C of topic 6.
+    - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
     - **The SVM decides the pod count, a Kubernetes HPA applies it, and the agent handles only what capacity does not
@@ -901,7 +916,7 @@ python 3-ai-agent/anomaly_detector.py         # live
 k6 run 4-load-testing/k6/demo.js              # in another terminal
 SCENARIO=stuck ./4-load-testing/run_experiment.sh llm     # one measured run
 ```
-- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (152 since A49: A48 removed 16 and added 1, A49 added 15
+- Tests: `.venv/bin/python3 -m pytest 3-ai-agent/tests -q` (153 since A51; 152 at A49: A48 removed 16 and added 1, A49 added 15
   in `test_v17.py` and `test_detector.py`; 153 at A42, incl. the A38 variants in `test_variants.py` and v16's svm-hpa (A39, A39.1, A39.3, A40): detector loop, post-change readings and the follow of a
   pod-count change, tools and guards, facts, the system prompt and the incident message, one code format, the deployment line and the log summary, the judgement of a change with its noise, the factorisation the range probes rely on, memory, CodeAgent replays; everything external mocked).
 - Backend: `cd 2-target-app/software-backend && npm test` (Jest, 812; one checks that an injection leaves no log line).
