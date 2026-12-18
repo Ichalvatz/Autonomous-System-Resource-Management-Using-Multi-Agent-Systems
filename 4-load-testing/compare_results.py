@@ -81,7 +81,7 @@ FAULTS = [
      "pods. The CPU HPA follows the CPU; v16's model counts requests, so it needs the agent's recalibration. Recovery "
      "and violation are counted from the change at 6:00; correct provisioning does not hold between 6:00 and 20:00."),
     # v17 (A49 / A50, 2026-12-17)
-    ("slownode", "Slow node (a noisy neighbour next to the kind node from t = 4 min; k6/slownode.js, 120 rps)",
+    ("slownode", "Slow node (a noisy neighbour next to the kind node from t = 7 min; k6/slownode.js, 120 rps)",
      "Every pod runs slower and the CPU per request stays the same (A50): the model's 3 pods are no longer enough, a "
      "restart does not help, and the agent must keep more pods (a hold) and tell the administrator."),
     ("mixshift20", "Heavier requests to the end (logins 10% -> 20% at t = 6 min; k6/mixshift20.js, 20 min)",

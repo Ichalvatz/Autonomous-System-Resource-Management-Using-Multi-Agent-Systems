@@ -132,7 +132,7 @@ env:
 
 **Slow Request Warning:**
 ```
-[2026-07-27T14:30:46.100Z] [WARN] [req-169000-abc123] GET /places/search - High latency detected: Request queued or CPU throttled | Duration: 577ms | Status: 200 | threshold: 500 | isSlowRequest: true
+[2026-07-27T14:30:46.100Z] [WARN] [req-169000-abc123] GET /places/search - Slow request: over 500 ms | Duration: 577ms | Status: 200 | threshold: 500 | isSlowRequest: true
 ```
 
 **Async Operation Timing:**
@@ -187,7 +187,7 @@ const performSearch = async (req, res, next) => {
 def extract_slow_requests(logs):
     slow_requests = []
     for line in logs:
-        if '[WARN]' in line and 'High latency' in line:
+        if '[WARN]' in line and 'Slow request' in line:
             # Extract duration
             duration = int(line.split('Duration: ')[1].split('ms')[0])
             slow_requests.append(duration)

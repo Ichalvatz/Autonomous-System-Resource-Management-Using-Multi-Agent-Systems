@@ -107,7 +107,7 @@ class StructuredLogParser:
         """Find all slow requests (duration > threshold)"""
         slow = []
         for line in logs:
-            if '[WARN]' in line and 'High latency' in line:
+            if '[WARN]' in line and 'Slow request' in line:
                 parsed = self.parse_line(line)
                 if parsed['duration'] > self.threshold:
                     slow.append(parsed)

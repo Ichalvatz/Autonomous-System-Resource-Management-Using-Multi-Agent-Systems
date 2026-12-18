@@ -89,8 +89,11 @@ export const structuredLogger = (req, res, next) => {
       level = 'WARN';
       message = `Client error (4xx): ${statusCode}`;
     } else if (duration > SLOW_REQUEST_THRESHOLD_MS) {
+      // Only the fact (the duration follows as "| Duration: Nms"). Until 2026-12-18 the line said "High latency
+      // detected: Request queued or CPU throttled", a diagnosis the agent copied into its message to the administrator
+      // on the slow node (A50), as the cpuhog job's line did until 2026-11-18.
       level = 'WARN';
-      message = `High latency detected: Request queued or CPU throttled`;
+      message = `Slow request: over ${SLOW_REQUEST_THRESHOLD_MS} ms`;
     }
 
     const endEntry = createLogEntry(responseTimestamp, level, requestId, endpoint, message, {

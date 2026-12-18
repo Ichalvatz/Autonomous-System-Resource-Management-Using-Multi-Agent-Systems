@@ -158,7 +158,7 @@ req.logAsyncOperation('searchPlaces', 116, {
 ### ✅ Requirement 2: Slow Request Warnings
 - **Implementation:** Threshold check in `structuredLogger`
 - **Threshold:** Configurable via `SLOW_REQUEST_THRESHOLD_MS` (default: 500ms)
-- **Output:** `[WARN]` tag + message "High latency detected: Request queued or CPU throttled"
+- **Output:** `[WARN]` tag + message "Slow request: over 500 ms"
 - **Auto-Detection:** Automatic flagging without manual code
 
 ### ✅ Requirement 3: LLM-Parseable Format

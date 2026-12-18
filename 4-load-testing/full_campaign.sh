@@ -27,8 +27,8 @@
 # ChromaDB was emptied at the start, on for normal load and off for faults: removed by A42.)
 # Every run waits for AC power first: on battery macOS slows the CPU and the numbers are not comparable.
 # At the end: compare_results.py TAG (comparison_nfr.md + timelines, this campaign's runs only) and campaign_report.py (<TAG>.md).
-# Time per round (v17): 2 x (~78 min of 1-8-1 + 3 x ~21 min of stuck / cpuhog / slownode + ~25 min of mixshift20),
-# ~5.6 h. LLM calls per round ~75 (~60 in the agent runs + ~15 llm_ready).
+# Time per round (v17): 2 x (~78 min of 1-8-1 + 2 x ~21 min of stuck / cpuhog + ~24 min of slownode + ~25 min of mixshift20),
+# ~5.7 h. LLM calls per round ~75 (~60 in the agent runs + ~15 llm_ready).
 # The whole body is one { ... } block: bash parses it completely before running, so editing this file while
 # it runs cannot break the running copy.
 {

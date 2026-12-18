@@ -34,8 +34,9 @@
 #   (k6/baseline8_var.py, frozen per seed); results_nfr_baseline8_var.csv, the seed in run_dir (the
 #   notes stay the campaign's tag: the reports and smoke_gate.py select the runs by notes = TAG).
 # SCENARIO=mixshift20: k6/mixshift20.js, logins 10% -> 20% at 6:00 until the end (20 min); results_nfr_mixshift20.csv.
-# SCENARIO=slownode: k6/slownode.js (120 rps, 16 min); at t = 4 min a noisy neighbour next to the kind node
-#   (slow_node.sh start $SLOW_NODE_WEIGHT, the calibrated weight of A50) until the end; results_nfr_slownode.csv.
+# SCENARIO=slownode: k6/slownode.js (5-min ramp to 120 rps, 19 min); at t = 7 min a noisy neighbour next to the
+#   kind node (slow_node.sh start $SLOW_NODE_WEIGHT, the calibrated weight of A50) until the end;
+#   results_nfr_slownode.csv. (Until 2026-12-18: a 2-min ramp, 16 min, the neighbour at 4 min.)
 # Env switches passed through to the controller: AIOPS_ACT_GUARD (on|off), LABEL (result
 #   label; default llm-v15 for the agent (llm-v14 in campaign-v14-2026-11-08), hpa for the HPA).
 # Output: 4-load-testing/eval_[<scenario>_]<strategy>_<time>/ + one row in the results CSV
@@ -77,6 +78,7 @@ if [ "$SCENARIO" = "slownode" ] && [ -z "${SLOW_NODE_WEIGHT:-}" ]; then
 fi
 K6_SCRIPT=4-load-testing/k6/$SCENARIO.js
 FAULT_AFTER_SECONDS=240
+SLOW_NODE_AFTER_SECONDS=420   # slownode (A50): k6/slownode.js reaches 120 rps at 5:00; the neighbour at 7:00
 MIX_CHANGE_SECONDS=360     # mixshift (A40 §7), mixshift20 (A49): the k6 script changes the logins from 10% to 20% at 6:00
 SLOW_NODE=4-load-testing/slow_node.sh
 OUT="4-load-testing/eval_${PREFIX}${STRATEGY}_$(date +%Y%m%d_%H%M)"
@@ -188,9 +190,9 @@ case "$SCENARIO" in
     echo "[$(date +%H:%M:%S)] $SCENARIO: logins 10% -> 20% (k6/$SCENARIO.js)" >> "$OUT/experiment.log"
   ) & INJECT_PID=$! ;;
   slownode)
-  # A50: the noisy neighbour from t = 4 min to the end (cleanup removes it)
+  # A50: the noisy neighbour from t = 7 min to the end (cleanup removes it)
   (
-    sleep $FAULT_AFTER_SECONDS
+    sleep $SLOW_NODE_AFTER_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
     echo "[$(date +%H:%M:%S)] slownode: $($SLOW_NODE start "$SLOW_NODE_WEIGHT" 2>&1)" >> "$OUT/experiment.log"
   ) & INJECT_PID=$! ;;

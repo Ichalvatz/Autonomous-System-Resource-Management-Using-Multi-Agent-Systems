@@ -100,7 +100,7 @@ env:
 ### Slow Request Warning (>500ms)
 
 ```
-[2026-07-27T14:30:46.100Z] [WARN] [req-1690000000-a1b2c3d4] GET /places/search - High latency detected: Request queued or CPU throttled | Duration: 577ms | Status: 200 | threshold: 500 | isSlowRequest: true
+[2026-07-27T14:30:46.100Z] [WARN] [req-1690000000-a1b2c3d4] GET /places/search - Slow request: over 500 ms | Duration: 577ms | Status: 200 | threshold: 500 | isSlowRequest: true
 ```
 
 **LLM-Friendly Elements:**
@@ -206,7 +206,7 @@ def parse_backend_logs(log_lines):
     }
     
     for line in log_lines:
-        if '[WARN]' in line and 'High latency' in line:
+        if '[WARN]' in line and 'Slow request' in line:
             # Extract slow request
             if 'Duration: ' in line:
                 duration = extract_number(line, 'Duration: ', 'ms')
