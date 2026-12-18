@@ -1,0 +1,48 @@
+[2026-12-18 20:58:18] campaign v17-check-2026-12-18: ROUNDS=1 FIRST_ROUND=6 SCENARIOS="stuck cpuhog mixshift20 baseline8_var" MAX_WAIT_H=8 AGENT_METHOD=svmhpa AGENT_LABEL=llm-v17 SLOW_NODE_WEIGHT= SLOW_NODE_NEED=
+[2026-12-18 20:58:18] git HEAD ff293de, uncommitted files: 2
+[2026-12-18 20:58:18] backend image sha256:329421eb828e5ae0f53506993eb19630df1e2b7f821988659c27ce9e622e3003
+e5c32f3c6eb4966bdf1abc8e89170f27cad254f42d10f21a16e7608128d939e5  3-ai-agent/agent.py
+af79cb0582fd686e9c95dc2d16bdb9e7f86d59a405e05c4d4cad6ff420a80ea3  3-ai-agent/agent_tools.py
+301d795910f5caaa2ee2a7e1cc02a0291622d0da54e0cd2054799112f92ad4c3  3-ai-agent/anomaly_detector.py
+93c9f641b84c3d0e37653b8c6ffc49e65b6d338a1edcbcabd70daa7efcd63c61  3-ai-agent/health_model.py
+919d2be04be582707957edea53f608b28f8a27c8f74efee3408415e50f50635f  3-ai-agent/nfr_metrics.py
+1a6ca11c514e4c69a21da3b062960974d71ddac63af5e3d73ce51f673ea3f8e0  3-ai-agent/variants.py
+d51f51db469bc0651c0a27542939e779fe6a88ba94abcf255bc6c75b0855a06a  3-ai-agent/pod_count.py
+2ad07bdcde97f749a26eb92ca41fc26450c474241b8a79594d0313568da95e12  3-ai-agent/svm_scaledobject.yaml
+bf755a04ffbe71f92c1ec7719471134f996ba3616e6dc7646142e1b07c93092d  5-ml-training/data_study/candidates/p025_8pods/health_model.pkl
+87a7995ca5cacd6ed373c741bc875f8c6faba645ac7b9064089337c3bce1beec  5-ml-training/data_study/candidates/p025_8pods/window_noise.json
+3b95af800379d74a7a9dbc0f1087ad3f839c559f238c697b788d952f59239d83  5-ml-training/capacity_table_8pods.json
+6b0f875e9118d16a670ad15e3f3ab09c4a251ef660758a5f3820e6b92a276c7a  4-load-testing/baselines/hpa.yaml
+c1fd7f61c011501b16b3f7f7816eef232510fe7615ef412c70ef18cb812e146b  2-target-app/backend-deployment.yaml
+0458306750eefe849f207b63be4e232b1fb80933db077d5168f089d31be09bbc  4-load-testing/run_experiment.sh
+8f4f88d9231904110299397bec7886cf7712f82fe5114219428ca7e335f2435b  4-load-testing/slow_node.sh
+c644029b8582829920cb4d4aa43b8970a98255606db0c517ceb51deffad8c720  4-load-testing/k6/lib/mix.js
+cce5585115707d8a7185f901dab8daf05e0f80e84800bfa1e1a3e973a5341b95  4-load-testing/k6/baseline8_var_s1.js
+b55a0304ea76e57514e1d06373132abca4e6885f8fb330bf649da03484d15edf  4-load-testing/k6/baseline8_var_s2.js
+faead08f61071de111c21903d72e34ed74cd44b6b6ea9cbbe909da5e286a778c  4-load-testing/k6/baseline8_var_s3.js
+e1f3ea350e32418cca8445ade6dab463a5f1120401e036634acb3a8eb6e3955f  4-load-testing/k6/baseline8_var_s4.js
+850bd79815d27f7b9aab7be1b6d57ce0499881abb1bb6d47e35d91661308695f  4-load-testing/k6/baseline8_var_s6.js
+ea1de0cb98b28114612b58948fb6d4d6d610a8cf031cbd60cb80a7a159591a0c  4-load-testing/k6/stuck.js
+1c977c294e6dccd89e9a4bc4d6bb0c7d4edd2127154e219b24dc9ef04965dd58  4-load-testing/k6/cpuhog.js
+3ef82603b6234a459a7b528c91641120d65838ff3362ea48b3748ec5fd6d6f69  4-load-testing/k6/slownode.js
+3a09f2b4430945b2a5f4f613c0d01e92f5bf1c8f5badc333e143e8431b8abc2c  4-load-testing/k6/mixshift20.js
+[20:58:32] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-18 20:58:32] start stuck svmhpa
+[2026-12-18 21:17:24] end   stuck svmhpa (exit 0)
+[2026-12-18 21:20:24] on battery: waiting for AC power
+[2026-12-18 21:36:24] AC power back
+[2026-12-18 21:36:24] start stuck hpa
+[2026-12-18 21:55:08] end   stuck hpa (exit 0)
+[21:58:24] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-18 21:58:24] start cpuhog svmhpa
+[2026-12-18 22:17:13] end   cpuhog svmhpa (exit 0)
+[2026-12-18 22:20:13] start cpuhog hpa
+[2026-12-18 22:38:53] end   cpuhog hpa (exit 0)
+[22:42:07] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-18 22:42:07] start mixshift20 svmhpa
+[2026-12-18 23:04:51] end   mixshift20 svmhpa (exit 0)
+[2026-12-18 23:07:51] start mixshift20 hpa
+[2026-12-18 23:30:31] end   mixshift20 hpa (exit 0)
+[23:33:44] llm_ready: gemini/gemini-3.1-flash-lite answered 3/3
+[2026-12-18 23:33:44] start baseline8_var_s6 svmhpa
+[2026-12-19 00:17:31] stopped by the user during baseline8_var_s6 svmhpa (not scored); left: baseline8_var_s6 svmhpa, baseline8_var_s6 hpa, and the runs that touched battery

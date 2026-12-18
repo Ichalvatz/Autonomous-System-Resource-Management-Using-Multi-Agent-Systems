@@ -1,0 +1,275 @@
+[20:58:36] scenario=stuck strategy=svmhpa: reset to 1 replica(s)
+[20:58:36] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[20:58:36] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[20:58:47] rollout history reset: 1 ReplicaSet(s) left
+[20:58:49] k6 token pool ready
+[21:00:50] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_stuck_svmhpa_20261218_2058/admin_notifications.jsonl
+[21:00:56] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[21:01:01] k6 stuck.js started
+[21:17:02] k6 finished (exit 0)
+                       label: llm-v17
+                       start: 2026-12-18 21:01:01
+                         end: 2026-12-18 21:17:02
+                duration_min: 16.0
+             nfr_violation_s: 90
+             slo_violation_s: 50
+                     error_s: 90
+                  errors_pct: 4.83
+                    p95_mean: 0.356
+                     p95_p99: 4.546
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 30
+           liveness_restarts: 0
+                on_battery_s: 180
+                 k6_requests: 33793
+                    k6_p95_s: 0.136
+               k6_failed_pct: 4.72
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 4
+                agent_s_mean: 5.2
+               agent_actions: 21:05 restart (STABLE)
+                       notes: v17-check-2026-12-18
+                     run_dir: 4-load-testing/eval_stuck_svmhpa_20261218_2058
+                fault_at_min: 4.0
+                  recovery_s: 110
+ nfr_violation_after_fault_s: 90
+    max_replicas_after_fault: 1
+[21:17:23] done
+[21:36:28] scenario=stuck strategy=hpa: reset to 1 replica(s)
+[21:36:28] env: AIOPS_ACT_GUARD=on LABEL=hpa AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[21:36:28] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[21:36:40] rollout history reset: 1 ReplicaSet(s) left
+[21:36:42] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[21:38:47] k6 stuck.js started
+[21:54:47] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-12-18 21:38:47
+                         end: 2026-12-18 21:54:47
+                duration_min: 16.0
+             nfr_violation_s: 720
+             slo_violation_s: 60
+                     error_s: 720
+                  errors_pct: 74.39
+                    p95_mean: 0.322
+                     p95_p99: 4.603
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 710
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.073
+               k6_failed_pct: 75.0
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: v17-check-2026-12-18
+                     run_dir: 4-load-testing/eval_stuck_hpa_20261218_2136
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 720
+    max_replicas_after_fault: 1
+[21:55:08] done
+[21:58:27] scenario=cpuhog strategy=svmhpa: reset to 1 replica(s)
+[21:58:27] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[21:58:27] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[21:58:39] rollout history reset: 1 ReplicaSet(s) left
+[21:58:41] k6 token pool ready
+[22:00:41] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_cpuhog_svmhpa_20261218_2158/admin_notifications.jsonl
+[22:00:45] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[22:00:50] k6 cpuhog.js started
+[22:16:51] k6 finished (exit 0)
+                       label: llm-v17
+                       start: 2026-12-18 22:00:50
+                         end: 2026-12-18 22:16:51
+                duration_min: 16.0
+             nfr_violation_s: 90
+             slo_violation_s: 90
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.214
+                     p95_p99: 1.307
+             replica_minutes: 16.2
+                under_prov_s: 0
+                 over_prov_s: 0
+            correct_prov_pct: 100.0
+               scale_actions: 0
+             replica_changes: 
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33792
+                    k6_p95_s: 0.241
+               k6_failed_pct: 0.04
+                  k6_dropped: 0
+                   incidents: 1
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 5
+                agent_s_mean: 11.2
+               agent_actions: 22:05 restart (STABLE)
+                       notes: v17-check-2026-12-18
+                     run_dir: 4-load-testing/eval_cpuhog_svmhpa_20261218_2158
+                fault_at_min: 4.0
+                  recovery_s: 110
+ nfr_violation_after_fault_s: 90
+    max_replicas_after_fault: 1
+[22:17:12] done
+[22:20:16] scenario=cpuhog strategy=hpa: reset to 1 replica(s)
+[22:20:16] env: AIOPS_ACT_GUARD=on LABEL=hpa AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[22:20:16] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[22:20:24] rollout history reset: 1 ReplicaSet(s) left
+[22:20:26] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[22:22:31] k6 cpuhog.js started
+[22:38:32] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-12-18 22:22:31
+                         end: 2026-12-18 22:38:32
+                duration_min: 16.0
+             nfr_violation_s: 710
+             slo_violation_s: 710
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.582
+                     p95_p99: 1.312
+             replica_minutes: 27.7
+                under_prov_s: 0
+                 over_prov_s: 690
+            correct_prov_pct: 28.1
+               scale_actions: 1
+             replica_changes: 04:40 1->2
+                   unready_s: 0
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 33793
+                    k6_p95_s: 0.645
+               k6_failed_pct: 0.01
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: v17-check-2026-12-18
+                     run_dir: 4-load-testing/eval_cpuhog_hpa_20261218_2220
+                fault_at_min: 4.0
+                  recovery_s: never
+ nfr_violation_after_fault_s: 710
+    max_replicas_after_fault: 2
+[22:38:53] done
+[22:42:10] scenario=mixshift20 strategy=svmhpa: reset to 1 replica(s)
+[22:42:10] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[22:42:10] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[22:42:18] rollout history reset: 1 ReplicaSet(s) left
+[22:42:20] k6 token pool ready
+[22:44:20] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_mixshift20_svmhpa_20261218_2242/admin_notifications.jsonl
+[22:44:24] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[22:44:29] k6 mixshift20.js started
+[23:04:30] k6 finished (exit 0)
+                       label: llm-v17
+                       start: 2026-12-18 22:44:29
+                         end: 2026-12-18 23:04:30
+                duration_min: 20.0
+             nfr_violation_s: 380
+             slo_violation_s: 380
+                     error_s: 0
+                  errors_pct: 0.02
+                    p95_mean: 0.383
+                     p95_p99: 1.505
+             replica_minutes: 38.2
+                under_prov_s: 0
+                 over_prov_s: 500
+            correct_prov_pct: 57.6
+               scale_actions: 4
+             replica_changes: 08:10 1->2, 16:10 2->4, 16:20 4->2, 17:20 2->4
+                   unready_s: 20
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 68849
+                    k6_p95_s: 0.637
+               k6_failed_pct: 0.03
+                  k6_dropped: 0
+                   incidents: 5
+                      stable: 2
+                     rewakes: 2
+                   llm_calls: 22
+                agent_s_mean: 9.4
+               agent_actions: 22:51 restart (UNSTABLE); 22:52 scale 1->2 (STABLE); 22:58 none; 23:00 scale 2->4 (UNSTABLE); 23:01 hold 4 (model 2) (STABLE)
+                       notes: v17-check-2026-12-18
+                     run_dir: 4-load-testing/eval_mixshift20_svmhpa_20261218_2242
+                fault_at_min: 6.0
+                  recovery_s: 170
+ nfr_violation_after_fault_s: 380
+    max_replicas_after_fault: 4
+[23:04:51] done
+[23:07:55] scenario=mixshift20 strategy=hpa: reset to 1 replica(s)
+[23:07:55] env: AIOPS_ACT_GUARD=on LABEL=hpa AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[23:07:55] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[23:08:02] rollout history reset: 1 ReplicaSet(s) left
+[23:08:04] k6 token pool ready
+horizontalpodautoscaler.autoscaling/aiops-backend-hpa created
+[23:10:09] k6 mixshift20.js started
+[23:30:10] k6 finished (exit 0)
+                       label: hpa
+                       start: 2026-12-18 23:10:09
+                         end: 2026-12-18 23:30:10
+                duration_min: 20.0
+             nfr_violation_s: 60
+             slo_violation_s: 60
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.198
+                     p95_p99: 1.048
+             replica_minutes: 39.7
+                under_prov_s: 0
+                 over_prov_s: 770
+            correct_prov_pct: 34.7
+               scale_actions: 2
+             replica_changes: 06:40 1->2, 14:10 2->3
+                   unready_s: 10
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 68849
+                    k6_p95_s: 0.2
+               k6_failed_pct: 0.01
+                  k6_dropped: 0
+                   incidents: 
+                      stable: 
+                     rewakes: 
+                   llm_calls: 
+                agent_s_mean: 
+               agent_actions: 
+                       notes: v17-check-2026-12-18
+                     run_dir: 4-load-testing/eval_mixshift20_hpa_20261218_2307
+                fault_at_min: 6.0
+                  recovery_s: 80
+ nfr_violation_after_fault_s: 60
+    max_replicas_after_fault: 3
+[23:30:31] done
+[23:33:48] scenario=baseline8_var_s6 strategy=svmhpa: reset to 1 replica(s)
+[23:33:48] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[23:33:48] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[23:34:00] rollout history reset: 1 ReplicaSet(s) left
+[23:34:02] k6 token pool ready
+[23:36:02] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_baseline8_var_s6_svmhpa_20261218_2333/admin_notifications.jsonl
+[23:36:06] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[23:36:11] k6 baseline8_var_s6.js started
