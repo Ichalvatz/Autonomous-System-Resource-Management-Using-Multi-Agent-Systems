@@ -37,9 +37,12 @@ The comparison is against the native Kubernetes HPA.
       weight to make the HPA lose.
     - The application's slow-request log line states only the fact ("Slow request: over 500 ms", 18/12). v15's prompt still
       quotes the old line, as measured.
-    - **Check night `v17-check-2026-12-18`** (seed 6, one run per method; 18/12 20:58 → paused by the user 19/12 00:17;
-      measured code = tag `v17-check`; label `llm-v17`): stuck and cpuhog 110 s with a restart vs HPA never; mixshift20
-      violation 380 s vs HPA 60 s.
+    - **Check night `v17-check-2026-12-18`** (seed 6, one valid run per cell, AC; 18/12 20:58 → 19/12 04:08 with a pause;
+      measured code = tag `v17-check`; label `llm-v17`; `4-load-testing/v17-check-2026-12-18.md`; A49):
+      - stuck and cpuhog 110 s with a restart vs HPA never; mixshift20 violation 380 s vs HPA 60 s;
+      - normal load 1→8→1: violation 120 vs HPA 30 s, cost 314.5 vs 324.0, correct 68.1 vs 57.7%, 12/12 requests applied.
+      - **A needless restart caused 90 of those 120 s.** At 6 pods, 307 rps, p95 0.28 s, the default rollout (25% / 25%) left
+        5 ready pods and the p95 reached 0.59 s. The verdict was STABLE, because only data after the rollout is judged.
     - **v17.1 (A51, 19/12) was tried offline and NOT adopted;** v17 stays. Code: tag `v17.1-offline`.
       - It named the pod's p95 "inside the process" (it leaves out the wait before the process takes up a request, A37) and
         made `scale_pods` refuse a count the model would take back.
@@ -47,6 +50,11 @@ The comparison is against the native Kubernetes HPA.
         Right decisions where pods are needed / faults / normal load: v17 7/14, 4/4, 5/5; v17.1 10/14, 4/4, 2/5; v17.1 +
         history C of topic 6 13/14, 3/4, 5/5. A second check of C on 8 faults: 6/8 (cpuhog 2/4, rule 8/8).
       - Common root of the errors: a restart without evidence of a bad process state.
+      - **v17.2 (A51.1; + "a restart adds no capacity" in the tool's description): NOT adopted.** 6/7, 9/9 faults, normal load
+        2/4 (rule 5/5). Slow logins follow the ingress p95 whatever raises it, so they do not tell a fault from load.
+      - **v17.3 (A51.2) is declared, branch `v17.3-draft`, not tested yet** (needs ~220 LLM calls): the description said a restart
+        replaces pods "one at a time (so the deployment keeps serving)", i.e. free; it now says what is out of service
+        meanwhile. The last variant before the campaign: if it fails its rule, the campaign runs v17.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
