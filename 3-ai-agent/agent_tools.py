@@ -648,8 +648,26 @@ def restart_kubernetes_deployment() -> str:
 # ("Each tool's description says what it changes and what it cannot fix"). Without it the v17 agent wrote "CPU
 # throttling" or "insufficient capacity" and restarted (3 of 14 wake-ups that needed more pods, wakeup_eval.md).
 RESTART_CANNOT = "It adds no capacity: the new pods get the same CPU and the same traffic."
+# v17.3 (A51.2, 2026-12-19; svm-hpa): the description said a restart costs nothing. The deployment has Kubernetes' default
+# rollout (maxUnavailable 25%, rounded down: 0 pods out at 1-3, 1 at 4-7, 2 at 8). On 19/12 03:45 a needless restart of 6
+# pods at 302 rps took the p95 from 0.28 to 0.59 s: 90 s of NFR violation.
+RESTART_FREE = "they are replaced one at a time (so the deployment keeps serving) by fresh processes"
+RESTART_COST = "they are replaced a few at a time by fresh processes"
+RESTART_MEANWHILE = ("Until the replacements are ready, up to a quarter of the pods (rounded down, so none with 1 to 3 "
+                     "pods) are out of service and the others carry their traffic.")
+
+
+def _restart_description(text):
+    """The description of the restart tool under svm-hpa: what it costs while it runs, and that it adds no capacity."""
+    flat = " ".join(text.split())
+    if flat.count(RESTART_FREE) != 1:
+        raise RuntimeError("the restart tool's description no longer holds the sentence v17.3 corrects")
+    first, rest = flat.replace(RESTART_FREE, RESTART_COST).split(" It clears bad state", 1)
+    return f"{first} {RESTART_MEANWHILE} It clears bad state{rest} {RESTART_CANNOT}"
+
+
 if variants.ROLE == "svm-hpa":
-    restart_kubernetes_deployment.description = restart_kubernetes_deployment.description.rstrip() + " " + RESTART_CANNOT
+    restart_kubernetes_deployment.description = _restart_description(restart_kubernetes_deployment.description)
 
 
 # --- 5. scale_pods / 6. hold_pods (v17, A49, 2026-12-17; svm-hpa) ---

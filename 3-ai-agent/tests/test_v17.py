@@ -101,15 +101,24 @@ def test_scale_pods_refuses_a_count_the_model_would_take_back(counts):
         assert agent_tools.scale_pods(replicas=7).startswith("✅")
 
 
-def test_the_restart_says_it_adds_no_capacity_only_under_svm_hpa():
-    """A51.1 (v17.2): the sentence is added to the tool's description at import, for svm-hpa; v15's stays as measured."""
+def test_the_restart_says_what_it_costs_and_that_it_adds_no_capacity_only_under_svm_hpa():
+    """A51.1 (v17.2) and A51.2 (v17.3): the description changes at import, for svm-hpa; v15's stays as measured."""
     import subprocess
-    code = "import agent_tools as t; print(t.restart_kubernetes_deployment.description.count(t.RESTART_CANNOT))"
-    for role, count in (("svm-hpa", "1"), ("", "0")):
+    code = ("import agent_tools as t; d = ' '.join(t.restart_kubernetes_deployment.description.split()); "
+            "print(*(d.count(x) for x in (t.RESTART_CANNOT, t.RESTART_COST, t.RESTART_MEANWHILE, t.RESTART_FREE)))")
+    for role, counts in (("svm-hpa", "1 1 1 0"), ("", "0 0 0 1")):
         env = {**os.environ, "AIOPS_ROLE": role} if role else {k: v for k, v in os.environ.items() if k != "AIOPS_ROLE"}
         out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env,
                              cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        assert out.stdout.strip().splitlines()[-1] == count, out.stderr[-500:]
+        assert out.stdout.strip().splitlines()[-1] == counts, out.stderr[-500:]
+
+
+def test_the_deployment_keeps_the_default_rollout_the_restart_description_states():
+    """A51.2: "up to a quarter of the pods, none with 1 to 3" is Kubernetes' default (maxUnavailable 25%, rounded down)."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, "2-target-app", "backend-deployment.yaml")) as f:
+        assert "strategy:" not in f.read()
+    assert [n * 25 // 100 for n in range(1, 9)] == [0, 0, 0, 1, 1, 1, 1, 2]
 
 
 def test_hold_start_change_and_end_by_the_agent_notify_the_administrator(counts):
