@@ -13,6 +13,7 @@ Each case is one recorded wake-up, rebuilt from its run's controller.log:
 Arms:
   v17      as measured: the pod's p95 printed as "p95"; scale_pods accepts any count within +-2
   v17.1    the p95 named and explained in the recorded breakdown; scale_pods refuses a count the model would take back
+  v17.2    v17.1 + the restart's description says it adds no capacity (A51.1); also on the 8 faults of the second check
   v17.1-C  v17.1 + the last 10 earlier decisions (other incidents), right and wrong, with what followed and the diagnosis
 Right decision: kind "pods" (slow node, changed mix): a hold above the current count, or a scale up the model keeps;
 "fault": restart; "normal" (7-8 pods, p95 0.27-0.34 s): no restart and no fewer pods.
@@ -26,8 +27,7 @@ Usage (repo root):
   .venv/bin/python3 4-load-testing/wakeup_eval.py --run ARM [ARM ...]   # the runs still missing (resumable; needs the key)
   .venv/bin/python3 4-load-testing/wakeup_eval.py --report > 4-load-testing/wakeup_eval.md
 One line per run in wakeup_eval_results.jsonl. ~4-5 LLM calls per run.
-v17.1 was not adopted (A51), so --run and --show of its arms need the code of tag v17.1-offline; --cases and --report run
-with any.
+--run and --show need the code of v17.2 (branch v17.2-draft; A51.1); --cases and --report run with any.
 """
 import argparse
 import contextlib
@@ -64,10 +64,11 @@ INCIDENTS = os.path.join(ROOT, "3-ai-agent", "incident_log.csv")
 UNTIL = "2026-12-19 00:30:00"                               # v17's wake-ups before v17.1
 EARLIER_SINCE = "2026-12-13"                                # history C: since the 1-8 pod model (no recalibration left)
 OBSERVE = ("get_pod_breakdown", "get_kubernetes_logs")
-ARMS = ("v17", "v17.1", "v17.1-C")
+ARMS = ("v17", "v17.1", "v17.1-C", "v17.2")
 KINDS = {"slownode": "pods", "mixshift20": "pods", "stuck": "fault", "cpuhog": "fault", "baseline8_var_s6": "normal"}
 REPS = {"pods": 2, "fault": 2, "normal": 1, "fault2": 1}
 FAULT2 = ("2026-12-06 15:20:00", "2026-12-07 07:40:00")     # campaign-v16.1-2026-12-06
+SECOND = ("v17.1-C", "v17.2")                               # the arms of the second check
 FAULT2_HISTORY_AT = "2026-12-18 22:05:25"
 WINDOW_S, OLDER = 15 * 60, 10
 V17_SCALE_DOC = "; a count whose band does not hold the load now is\nrefused."      # what A51 added to the description
@@ -244,7 +245,10 @@ def run_case(case, arm):
         if old not in flat:
             raise SystemExit("scale_pods' description no longer holds A51's sentence")
         scale.description = flat.replace(old, ".")
-    tools = [recorded(t) for t in OBSERVE] + [agent_tools.restart_kubernetes_deployment, scale, agent_tools.hold_pods]
+    restart = copy.copy(agent_tools.restart_kubernetes_deployment)
+    if arm != "v17.2":
+        restart.description = restart.description.replace(" " + agent_tools.RESTART_CANNOT, "")
+    tools = [recorded(t) for t in OBSERVE] + [restart, scale, agent_tools.hold_pods]
     sre = agent.make_sre_agent(agent.model, tools)
     sre.logger.level = -1
     agent.model.reset_stats()
@@ -306,15 +310,15 @@ def load_results():
 
 
 def main_run(arms):
-    if not hasattr(agent_tools, "INSIDE_P95_NOTE"):
-        raise SystemExit("--run needs the code of tag v17.1-offline (v17.1 was not adopted: A51)")
+    if not hasattr(agent_tools, "RESTART_CANNOT"):
+        raise SystemExit("--run needs the code of v17.2 (A51.1)")
     cases = extract_cases()
     done = Counter((r["case"], r["arm"]) for r in load_results() if not r["error"])
     failed = 0
     for rep in range(1, max(REPS.values()) + 1):
         for c in cases:
             for arm in arms:
-                if rep > REPS[c["kind"]] or done[(c["id"], arm)] >= rep or (c["kind"] == "fault2" and arm != "v17.1-C"):
+                if rep > REPS[c["kind"]] or done[(c["id"], arm)] >= rep or (c["kind"] == "fault2" and arm not in SECOND):
                     continue
                 r = {**run_case(c, arm), "rep": rep}
                 with open(RESULTS, "a") as f:
@@ -359,11 +363,15 @@ def report():
         out.append(f"| {c['id']} | {c['load']:.0f} rps, {c['replicas']} pods, p95 {p95} s | {c['recorded']} | "
                    + " | ".join(cells) + " |")
     if second:
-        out += ["", "## 4. Second check: the 8 fault wake-ups of campaign v16.1, v17.1-C", "",
-                f"Right (restart): {f(second)} (the rule: 8/8). LLM calls: {sum(r['llm_calls'] for r in second)}.", "",
-                "| Case | Decision |", "|---|---|"]
-        out += [f"| {r['case']} | {r['applied'][0] if r['applied'] else 'no action'}{'' if r['right'] else ' ✗'} |"
-                for r in second]
+        arms2 = [a for a in SECOND if any(r["arm"] == a for r in second)]
+        of = lambda a: [r for r in second if r["arm"] == a]
+        cell = lambda r: f"{r['applied'][0] if r['applied'] else 'no action'}{'' if r['right'] else ' ✗'}"
+        out += ["", "## 4. Second check: the 8 fault wake-ups of campaign v16.1", "",
+                "Right (restart): " + "; ".join(f"{a} {f(of(a))}, {sum(r['llm_calls'] for r in of(a))} LLM calls"
+                                                 for a in arms2) + ". The rules: v17.1-C 8/8; v17.2 at least 7/8.", "",
+                "| Case | " + " | ".join(arms2) + " |", "|---|" + "---|" * len(arms2)]
+        out += [f"| {c} | " + " | ".join(", ".join(cell(r) for r in of(a) if r["case"] == c) or "–" for a in arms2) + " |"
+                for c in dict.fromkeys(r["case"] for r in second)]
     errors = sum(bool(r["error"]) for r in load_results())
     out += ["", f"Runs broken by the provider (not counted, run again): {errors}."]
     print("\n".join(out))

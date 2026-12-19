@@ -50,6 +50,11 @@ The comparison is against the native Kubernetes HPA.
         Right decisions where pods are needed / faults / normal load: v17 7/14, 4/4, 5/5; v17.1 10/14, 4/4, 2/5; v17.1 +
         history C of topic 6 13/14, 3/4, 5/5. A second check of C on 8 faults: 6/8 (cpuhog 2/4, rule 8/8).
       - Common root of the errors: a restart without evidence of a bad process state.
+      - **v17.2 (A51.1; + "a restart adds no capacity" in the tool's description): NOT adopted.** 6/7, 9/9 faults, normal load
+        2/4 (rule 5/5). Slow logins follow the ingress p95 whatever raises it, so they do not tell a fault from load.
+      - **v17.3 (A51.2) is declared, branch `v17.3-draft`, not tested yet** (needs ~220 LLM calls): the description said a restart
+        replaces pods "one at a time (so the deployment keeps serving)", i.e. free; it now says what is out of service
+        meanwhile. The last variant before the campaign: if it fails its rule, the campaign runs v17.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
