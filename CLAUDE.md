@@ -37,9 +37,12 @@ The comparison is against the native Kubernetes HPA.
       weight to make the HPA lose.
     - The application's slow-request log line states only the fact ("Slow request: over 500 ms", 18/12). v15's prompt still
       quotes the old line, as measured.
-    - **Check night `v17-check-2026-12-18`** (seed 6, one run per method; 18/12 20:58 → paused by the user 19/12 00:17;
-      measured code = tag `v17-check`; label `llm-v17`): stuck and cpuhog 110 s with a restart vs HPA never; mixshift20
-      violation 380 s vs HPA 60 s.
+    - **Check night `v17-check-2026-12-18`** (seed 6, one valid run per cell, AC; 18/12 20:58 → 19/12 04:08 with a pause;
+      measured code = tag `v17-check`; label `llm-v17`; `4-load-testing/v17-check-2026-12-18.md`; A49):
+      - stuck and cpuhog 110 s with a restart vs HPA never; mixshift20 violation 380 s vs HPA 60 s;
+      - normal load 1→8→1: violation 120 vs HPA 30 s, cost 314.5 vs 324.0, correct 68.1 vs 57.7%, 12/12 requests applied.
+      - **A needless restart caused 90 of those 120 s.** At 6 pods, 307 rps, p95 0.28 s, the default rollout (25% / 25%) left
+        5 ready pods and the p95 reached 0.59 s. The verdict was STABLE, because only data after the rollout is judged.
     - **v17.1 (A51, 19/12) was tried offline and NOT adopted;** v17 stays. Code: tag `v17.1-offline`.
       - It named the pod's p95 "inside the process" (it leaves out the wait before the process takes up a request, A37) and
         made `scale_pods` refuse a count the model would take back.

@@ -137,6 +137,7 @@ def timelines(df, out_name, fault=False):
     if not drawn:
         return f"{out_name}: no run with data, figure not rewritten"
     top_rps = max(max(s["throughput"].values() or [1]) for _, s in drawn) * 1.1
+    top_pods = max([nfr_metrics.MAX_PODS] + [int(max(s["replicas"].values())) for _, s in drawn])  # v17 runs reach 8
     fig, axes = plt.subplots(len(drawn), 1, figsize=(11, 2.3 * len(drawn)), sharex=True, squeeze=False)
     for i, (r, s) in enumerate(drawn):
         start = datetime.strptime(r["start"], "%Y-%m-%d %H:%M:%S").timestamp()
@@ -146,8 +147,8 @@ def timelines(df, out_name, fault=False):
         tr = sorted(s.get("ready_replicas", {}))
         ax.step([(x - start) / 60 for x in tr], [s["ready_replicas"][x] for x in tr], where="post", color="#1f4e79",
                 lw=1, ls=":")
-        ax.set_ylim(0, nfr_metrics.MAX_PODS + 0.6)
-        ax.set_yticks(list(range(1, nfr_metrics.MAX_PODS + 1)))
+        ax.set_ylim(0, top_pods + 0.6)
+        ax.set_yticks(list(range(1, top_pods + 1)))
         ax.set_ylabel("pods")
         ax2 = ax.twinx()
         tt = sorted(s["throughput"])
