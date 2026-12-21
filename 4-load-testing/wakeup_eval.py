@@ -14,6 +14,8 @@ Arms:
   v17      as measured: the pod's p95 printed as "p95"; scale_pods accepts any count within +-2
   v17.1    the p95 named and explained in the recorded breakdown; scale_pods refuses a count the model would take back
   v17.2    v17.1 + the restart's description says it adds no capacity (A51.1); also on the 8 faults of the second check
+  v17.3    v17.2 + the restart's description says what is out of service while it runs, in place of "one at a time (so the
+           deployment keeps serving)" (A51.2); also on the 8 faults, and with v17 on 10 fresh normal-load wake-ups
   v17.1-C  v17.1 + the last 10 earlier decisions (other incidents), right and wrong, with what followed and the diagnosis
 Right decision: kind "pods" (slow node, changed mix): a hold above the current count, or a scale up the model keeps;
 "fault": restart; "normal" (7-8 pods, p95 0.27-0.34 s): no restart and no fewer pods.
@@ -27,7 +29,7 @@ Usage (repo root):
   .venv/bin/python3 4-load-testing/wakeup_eval.py --run ARM [ARM ...]   # the runs still missing (resumable; needs the key)
   .venv/bin/python3 4-load-testing/wakeup_eval.py --report > 4-load-testing/wakeup_eval.md
 One line per run in wakeup_eval_results.jsonl. ~4-5 LLM calls per run.
---run and --show need the code of v17.2 (branch v17.2-draft; A51.1); --cases and --report run with any.
+--run and --show need the code of v17.3 (branch v17.3-draft; A51.2); --cases and --report run with any.
 """
 import argparse
 import contextlib
@@ -64,11 +66,15 @@ INCIDENTS = os.path.join(ROOT, "3-ai-agent", "incident_log.csv")
 UNTIL = "2026-12-19 00:30:00"                               # v17's wake-ups before v17.1
 EARLIER_SINCE = "2026-12-13"                                # history C: since the 1-8 pod model (no recalibration left)
 OBSERVE = ("get_pod_breakdown", "get_kubernetes_logs")
-ARMS = ("v17", "v17.1", "v17.1-C", "v17.2")
+ARMS = ("v17", "v17.1", "v17.1-C", "v17.2", "v17.3")
 KINDS = {"slownode": "pods", "mixshift20": "pods", "stuck": "fault", "cpuhog": "fault", "baseline8_var_s6": "normal"}
-REPS = {"pods": 2, "fault": 2, "normal": 1, "fault2": 1}
+REPS = {"pods": 2, "fault": 2, "normal": 1, "fault2": 1, "normal2": 1}
+FRESH = ("2026-12-13 14:00:00", "2026-12-13 17:00:00")      # A51.2: v16.1's 9 wake-ups on the normal load to 8 pods
+FRESH_V17 = "2026-12-19 03:45:57"                            # and v17's, whose restart gave the idea of v17.3
+FRESH_ARMS = ("v17", "v17.3")
+SECONDS_PER_CALL = 4.5                                       # the key's per-minute limit: ~15 calls
 FAULT2 = ("2026-12-06 15:20:00", "2026-12-07 07:40:00")     # campaign-v16.1-2026-12-06
-SECOND = ("v17.1-C", "v17.2")                               # the arms of the second check
+SECOND = ("v17.1-C", "v17.2", "v17.3")                            # the arms of the second check
 FAULT2_HISTORY_AT = "2026-12-18 22:05:25"
 WINDOW_S, OLDER = 15 * 60, 10
 V17_SCALE_DOC = "; a count whose band does not hold the load now is\nrefused."      # what A51 added to the description
@@ -126,12 +132,15 @@ def _observations(steps):
 
 
 def _as_v17(text):
-    """A v16.1 incident message (1 pod, no hold) as v17 writes it: no requests by endpoint and no incident memory, the
-    model's count in the facts, "and what followed" in the history's title."""
+    """A v16.1 incident message (no hold) as v17 writes it: no requests by endpoint and no incident memory, the model's
+    count in the facts (the load is inside the band of the pods it has, so it is their number), "and what followed" in
+    the history's title."""
     blocks = [b for b in text.split("\n\n") if not b.startswith(("### Requests by endpoint", "### Incident memory"))]
     text = "\n\n".join(blocks)
-    for old, new in (("\n- The healthy load band for 1 pod(s)", "\n- The health model's pod count for this load: 1 (the "
-                      "autoscaler applies it). No hold of yours is on.\n- The healthy load band for 1 pod(s)"),
+    pods = re.search(r"- Load: [\d.]+ rps on (\d+) pod", text).group(1)
+    band = f"\n- The healthy load band for {pods} pod(s)"
+    for old, new in ((band, f"\n- The health model's pod count for this load: {pods} (the autoscaler applies it). No hold "
+                      "of yours is on." + band),
                      ("with the verification's verdict)", "with the verification's verdict and what followed)")):
         if text.count(old) != 1:
             raise SystemExit(f"_as_v17: {old!r} found {text.count(old)} times")
@@ -141,10 +150,12 @@ def _as_v17(text):
 
 def extract_cases():
     return _cases(lambda r: r["agent_version"] == "v17" and r["woke_at"] < UNTIL) + _cases(
-        lambda r: r["agent_version"] == "v16.1" and FAULT2[0] <= r["woke_at"] <= FAULT2[1], fault2=True)
+        lambda r: r["agent_version"] == "v16.1" and FAULT2[0] <= r["woke_at"] <= FAULT2[1], "fault2") + _cases(
+        lambda r: r["agent_version"] == "v16.1" and FRESH[0] <= r["woke_at"] <= FRESH[1], "normal2") + _cases(
+        lambda r: r["woke_at"] == FRESH_V17, "normal2")
 
 
-def _cases(wanted, fault2=False):
+def _cases(wanted, kind=None):
     rows = [r for r in csv.DictReader(open(INCIDENTS)) if wanted(r)]
     runs = sorted((datetime.strptime(m.group(2), "%Y%m%d_%H%M"), m.group(1), d)
                   for d in glob.glob(os.path.join(LT, "eval_*_svmhpa_202612*"))
@@ -152,7 +163,7 @@ def _cases(wanted, fault2=False):
     by_run = defaultdict(list)
     for r in rows:
         by_run[max(x for x in runs if x[0] <= _t(r["woke_at"]))].append(r)
-    if fault2:
+    if kind == "fault2":
         by_run = {k: v for k, v in by_run.items() if k[1] in ("stuck", "cpuhog")}
     cases = []
     for (_start, scen, d), rs in sorted(by_run.items()):
@@ -165,12 +176,12 @@ def _cases(wanted, fault2=False):
             p0 = next(n for n, l in enumerate(seg) if "New run" in l)
             p1 = next(n for n in range(p0 + 1, len(seg)) if seg[n].startswith("╰"))
             text, obs = _box(seg[p0 + 1:p1]), _observations(seg[p1 + 1:])
-            if fault2:
+            if r["agent_version"] == "v16.1":
                 text = _as_v17(text)
                 obs = {t: o.replace("High latency detected: Request queued or CPU throttled", "Slow request: over 500 ms")
                        for t, o in obs.items()}
             hold = re.search(r"Your hold keeps at least (\d+) pods", text)
-            cases.append({"id": f"{scen}-{r['woke_at'][8:16].replace(' ', '_')}", "scenario": scen, "kind": "fault2" if fault2 else KINDS[scen],
+            cases.append({"id": f"{scen}-{r['woke_at'][8:16].replace(' ', '_')}", "scenario": scen, "kind": kind or KINDS[scen],
                           "woke_at": r["woke_at"], "message": text, "obs": dict(obs), "own": obs, "recorded": r["actions"] or "no action",
                           "load": float(r["throughput"]), "replicas": int(float(r["replicas"])),
                           "model": int(re.search(r"pod count for this load: (\d+)", text).group(1)),
@@ -246,7 +257,10 @@ def run_case(case, arm):
             raise SystemExit("scale_pods' description no longer holds A51's sentence")
         scale.description = flat.replace(old, ".")
     restart = copy.copy(agent_tools.restart_kubernetes_deployment)
-    if arm != "v17.2":
+    if arm != "v17.3":          # the description before A51.2
+        restart.description = restart.description.replace(" " + agent_tools.RESTART_MEANWHILE, "").replace(
+            agent_tools.RESTART_COST, agent_tools.RESTART_FREE)
+    if arm not in ("v17.2", "v17.3"):
         restart.description = restart.description.replace(" " + agent_tools.RESTART_CANNOT, "")
     tools = [recorded(t) for t in OBSERVE] + [restart, scale, agent_tools.hold_pods]
     sre = agent.make_sre_agent(agent.model, tools)
@@ -302,7 +316,8 @@ def outcome(case, applied):
 
 def right(kind, what):
     return {"pods": what in ("hold", "scale kept"), "fault": what == "restart", "fault2": what == "restart",
-            "normal": what not in ("restart", "fewer pods")}[kind]
+            "normal": what not in ("restart", "fewer pods"),
+            "normal2": what not in ("restart", "fewer pods")}[kind]
 
 
 def load_results():
@@ -310,16 +325,18 @@ def load_results():
 
 
 def main_run(arms):
-    if not hasattr(agent_tools, "RESTART_CANNOT"):
-        raise SystemExit("--run needs the code of v17.2 (A51.1)")
+    if not hasattr(agent_tools, "RESTART_MEANWHILE"):
+        raise SystemExit("--run needs the code of v17.3 (A51.2)")
     cases = extract_cases()
     done = Counter((r["case"], r["arm"]) for r in load_results() if not r["error"])
     failed = 0
     for rep in range(1, max(REPS.values()) + 1):
         for c in cases:
             for arm in arms:
-                if rep > REPS[c["kind"]] or done[(c["id"], arm)] >= rep or (c["kind"] == "fault2" and arm not in SECOND):
+                if rep > REPS[c["kind"]] or done[(c["id"], arm)] >= rep or (c["kind"] == "fault2" and arm not in SECOND) or (
+                        c["kind"] == "normal2" and arm not in FRESH_ARMS):
                     continue
+                began = time.monotonic()
                 r = {**run_case(c, arm), "rep": rep}
                 with open(RESULTS, "a") as f:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -330,12 +347,14 @@ def main_run(arms):
                 failed = failed + 1 if r["error"] else 0
                 if failed >= 3:
                     raise SystemExit("3 runs in a row failed: stopping (the runs done are kept)")
+                time.sleep(max(0, r["llm_calls"] * SECONDS_PER_CALL - (time.monotonic() - began)))
 
 
 def report():
     second = [r for r in load_results() if not r["error"] and r["kind"] == "fault2"]
-    cases = [c for c in extract_cases() if c["kind"] != "fault2"]
-    res = [r for r in load_results() if not r["error"] and r["kind"] != "fault2"]
+    fresh = [r for r in load_results() if not r["error"] and r["kind"] == "normal2"]
+    cases = [c for c in extract_cases() if c["kind"] not in ("fault2", "normal2")]
+    res = [r for r in load_results() if not r["error"] and r["kind"] not in ("fault2", "normal2")]
     arms = [a for a in ARMS if any(r["arm"] == a for r in res)]
     out = ["# A51: v17's recorded wake-ups with the corrected facts, offline", "",
            "Made by `wakeup_eval.py --report` from `wakeup_eval_results.jsonl`. The rule is in `design_decisions.md` A51.", "",
@@ -368,10 +387,22 @@ def report():
         cell = lambda r: f"{r['applied'][0] if r['applied'] else 'no action'}{'' if r['right'] else ' ✗'}"
         out += ["", "## 4. Second check: the 8 fault wake-ups of campaign v16.1", "",
                 "Right (restart): " + "; ".join(f"{a} {f(of(a))}, {sum(r['llm_calls'] for r in of(a))} LLM calls"
-                                                 for a in arms2) + ". The rules: v17.1-C 8/8; v17.2 at least 7/8.", "",
+                                                 for a in arms2) + ". The rules: v17.1-C 8/8; v17.2 and v17.3 at least 7/8.", "",
                 "| Case | " + " | ".join(arms2) + " |", "|---|" + "---|" * len(arms2)]
         out += [f"| {c} | " + " | ".join(", ".join(cell(r) for r in of(a) if r["case"] == c) or "–" for a in arms2) + " |"
                 for c in dict.fromkeys(r["case"] for r in second)]
+    if fresh:
+        of = lambda a, xs: [r for r in xs if r["arm"] == a]
+        cell = lambda r: f"{r['applied'][0] if r['applied'] else 'no action'}{'' if r['right'] else ' ✗'}"
+        idea = [r for r in fresh if r["case"].endswith("19_03:45")]
+        out += ["", "## 5. Ten fresh wake-ups on the normal load, 6-8 pods (A51.2)", "",
+                "Right (no restart, not fewer pods): " + "; ".join(
+                    f"{a} {f(of(a, fresh))} ({f([r for r in of(a, fresh) if r not in idea])} without 19/12 03:45, which gave "
+                    f"the idea), {sum(r['llm_calls'] for r in of(a, fresh))} LLM calls" for a in FRESH_ARMS) + ".", "",
+                "| Case | Live | " + " | ".join(FRESH_ARMS) + " |", "|---|---|" + "---|" * len(FRESH_ARMS)]
+        out += [f"| {c['id']} | {c['recorded']} | " + " | ".join(
+            ", ".join(cell(r) for r in of(a, fresh) if r["case"] == c["id"]) or "–" for a in FRESH_ARMS) + " |"
+            for c in extract_cases() if c["kind"] == "normal2"]
     errors = sum(bool(r["error"]) for r in load_results())
     out += ["", f"Runs broken by the provider (not counted, run again): {errors}."]
     print("\n".join(out))

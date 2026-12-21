@@ -52,9 +52,11 @@ The comparison is against the native Kubernetes HPA.
       - Common root of the errors: a restart without evidence of a bad process state.
       - **v17.2 (A51.1; + "a restart adds no capacity" in the tool's description): NOT adopted.** 6/7, 9/9 faults, normal load
         2/4 (rule 5/5). Slow logins follow the ingress p95 whatever raises it, so they do not tell a fault from load.
-      - **v17.3 (A51.2) is declared, branch `v17.3-draft`, not tested yet** (needs ~220 LLM calls): the description said a restart
-        replaces pods "one at a time (so the deployment keeps serving)", i.e. free; it now says what is out of service
-        meanwhile. The last variant before the campaign: if it fails its rule, the campaign runs v17.
+      - **v17.3 (A51.2, 21/12; + what is out of service during a restart): NOT adopted.** Needs pods 11/14, faults 3/4 and 6/8
+        (cpuhog 3 of 6 without a restart), normal load 13/15. Code: tag `v17.3-offline`. No more wording variants; v17 stays.
+      - **A51.3 (21/12), a proposal awaiting the user:** inside the band, wake the agent only when an NFR is broken. At the 32
+        recorded wake-ups it was broken in 10/10 faults, 7/7 needs-pods, 3/15 normal load
+        (`4-load-testing/archive/wakeup_evidence.md`). The SVM tolerates a p95 of up to 0.30 s at 1-2 pods, 0.254 s at 8.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
