@@ -373,7 +373,7 @@ def test_retry_on_503_then_success():
 
 
 def test_fallback_model_after_primary_keeps_failing():
-    """4 transient failures of the primary, then the fallback model answers (default gemini-2.5-flash)."""
+    """4 transient failures of the primary, then the fallback model answers (default gemini-3.5-flash-lite)."""
     import agent, litellm
     from smolagents.models import ChatMessage
     err = litellm.exceptions.ServiceUnavailableError("high demand", llm_provider="gemini", model="x")
@@ -390,6 +390,28 @@ def test_fallback_model_after_primary_keeps_failing():
         assert "final_answer" in agent.model.generate([]).content
     assert used == [agent.PRIMARY_MODEL] * 4 + ["gemini/fallback-model"]
     assert agent.model.stats["fallback_calls"] == 1 and agent.model.model_id == agent.PRIMARY_MODEL
+
+
+def test_a_rate_limit_goes_to_the_fallback_at_once():
+    """2026-12-21 (the user): a 429 of the primary is not waited out, because the fallback has its own quota; a 429 of the
+    fallback is retried with the usual waits."""
+    import agent, litellm
+    from smolagents.models import ChatMessage
+    err = litellm.exceptions.RateLimitError("429 quota", llm_provider="gemini", model="x")
+    used = []
+
+    def fake(self, *a, **k):
+        used.append(self.model_id)
+        if self.model_id == agent.PRIMARY_MODEL or len(used) == 2:
+            raise err
+        return ChatMessage(role="assistant", content="```python\nfinal_answer('ok')\n```")
+    with mock.patch.object(agent.LiteLLMModel, "generate", fake), mock.patch.object(agent.time, "sleep") as sleep, \
+         mock.patch.object(agent, "FALLBACK_MODEL", "gemini/fallback-model"):
+        agent.model.reset_stats()
+        assert "final_answer" in agent.model.generate([]).content
+    assert used == [agent.PRIMARY_MODEL] + ["gemini/fallback-model"] * 2
+    assert [c.args[0] for c in sleep.call_args_list] == agent.RETRY_DELAYS_SECONDS[:1]
+    assert agent.model.stats["fallback_calls"] == 2 and agent.model.model_id == agent.PRIMARY_MODEL
 
 
 def test_every_llm_call_has_a_timeout_and_one_retry_policy():

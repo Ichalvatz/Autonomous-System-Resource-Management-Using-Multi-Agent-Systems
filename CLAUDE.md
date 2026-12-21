@@ -609,15 +609,16 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
     list of what went is in `removed_and_archived.md` §16.
   - The agent's only memory now is "Your recent actions" (`agent.RECENT_ACTIONS`, 15 min, in-process, A15).
   - The measured code with the memory: tags `v16-campaign`, `v16.1-campaign` and older.
-- **LLM:** primary `gemini/gemini-3.1-flash-lite`; fallback `gemini/gemini-2.5-flash` (`AIOPS_FALLBACK_MODEL=<model>|off`).
+- **LLM:** primary `gemini/gemini-3.1-flash-lite`; fallback `gemini/gemini-3.5-flash-lite` since 2026-12-21 (`gemini-2.5-flash` in
+  every campaign until then; `AIOPS_FALLBACK_MODEL=<model>|off`). A 429 of the primary goes to the fallback at once.
   - `RetryingLiteLLMModel` retries transient errors and empty responses after 5 / 15 / 30 s, then tries the fallback;
     it is the only retry policy (smolagents' own uncounted 60 s / 120 s retry of 429s is off, `retry=False`), and the log
     names the quota a 429 hit.
   - **Each call is cut after 60 s** (`CALL_TIMEOUT_SECONDS`, v14, A33; proposed in A27) and retried like a 503. Until v13
     litellm's 6000 s default applied: a stalled call lost a cpuhog run on 23/10 and held single evaluation runs 31–163 min
     on 3–4/11.
-  - **The key is on Gemini's free tier:** the fallback has 20 requests per day (quota resets at 10:00 Greek time), so it
-    helps only for a few calls a day.
+  - **The key is on Gemini's free tier:** 15 requests a minute and 500 a day for each of the two models (reset at 10:00 Greek
+    time).
 - **`3-ai-agent/incident_log.csv`:** one row per agent run (reading, score, memory hit (empty since A42), actions, verdict, recovery,
   re-wake, LLM calls / retries / fallback / fenced replies (v14), seconds, final answer). It is the source of the per-incident numbers. A run cut
   by SIGTERM leaves no row; `campaign_report.py` finds such wake-ups in the run's `controller.log`.
@@ -733,7 +734,7 @@ v9, the rest as v10, with v12's minimum pod count, v13's detector and verificati
 - **`v14_finish.sh`:** v14's campaign in one command (quota check → `full_campaign.sh campaign-v14-<date>` → the gate
   on its first round, `smoke_gate.py --first`, which stops the campaign on a FAIL). `llm_ready.py --calls-today` / `--seconds-to-reset` (no LLM call): the
   agent's requests since the daily reset (incident_log.csv), the time to the next one.
-- **Gemini's free tier** (the key's plan): 500 requests a day for the primary, 20 for the fallback, reset at 10:00 Greek
+- **Gemini's free tier** (the key's plan): 500 requests a day for the primary, 500 for the fallback, reset at 10:00 Greek
   time. A campaign uses ~120–200 (v14's: 72 in the agent runs + ~45 `llm_ready`; v12's: 140 + `llm_ready`). Count an experiment's
   calls before running it.
 - **`inject.sh stuck|cpuhog|reset|status`:** hand testing (`thesis_notes/manual_testing.md`).

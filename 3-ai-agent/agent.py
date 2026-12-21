@@ -37,11 +37,11 @@ if not os.getenv("GEMINI_API_KEY"):
     raise SystemExit("GEMINI_API_KEY is not set: export it before running the live detector.")
 
 PRIMARY_MODEL = "gemini/gemini-3.1-flash-lite"
-# Second model, used only after the primary keeps failing (e.g. Gemini 503 "high demand", answers without
-# text). Every call that used it is counted in incident_log.csv (llm_fallback_calls). Default since
-# 2026-10-04 04:40 (after all measured runs, which had NO fallback): gemini-2.5-flash, same API key,
-# checked to answer in ~0.6 s. AIOPS_FALLBACK_MODEL=<model> to change it, =off to disable it.
-_fallback = os.getenv("AIOPS_FALLBACK_MODEL", "gemini/gemini-2.5-flash")
+# Second model, used when the primary hits a rate limit (at once) or keeps failing (e.g. Gemini 503 "high demand",
+# answers without text). Every call that used it is counted in incident_log.csv (llm_fallback_calls). Since 2026-12-21
+# (the user) gemini-3.5-flash-lite, 15 requests a minute and 500 a day on the free tier; from 2026-10-04 until then
+# gemini-2.5-flash (20 a day). AIOPS_FALLBACK_MODEL=<model> to change it, =off to disable it.
+_fallback = os.getenv("AIOPS_FALLBACK_MODEL", "gemini/gemini-3.5-flash-lite")
 FALLBACK_MODEL = None if _fallback.lower() in ("", "off", "none") else _fallback
 
 # Transient provider errors worth retrying. Anything else (bad request, auth) fails fast.
@@ -121,7 +121,8 @@ def _quota(error):
 
 
 class RetryingLiteLLMModel(LiteLLMModel):
-    """LiteLLMModel that retries transient errors with backoff, then tries the fallback model.
+    """LiteLLMModel that retries transient errors with backoff, then tries the fallback model; a rate limit of the
+    primary goes to the fallback at once.
 
     Without it, one Gemini 503 in the middle of an incident crashed the whole
     agent run (seen live on 2026-09-30, right after a 2->3 scale).
@@ -141,7 +142,7 @@ class RetryingLiteLLMModel(LiteLLMModel):
         last_error = None
         for model_id in model_ids:
             if model_id != self.primary_model_id:
-                print(f"⚠️ [LLM] {self.primary_model_id} still failing, switching to fallback {model_id}")
+                print(f"⚠️ [LLM] {self.primary_model_id} failed, switching to fallback {model_id}")
             for attempt, delay in enumerate([0] + RETRY_DELAYS_SECONDS):
                 if delay:
                     self.stats["retries"] += 1
@@ -160,6 +161,9 @@ class RetryingLiteLLMModel(LiteLLMModel):
                     return message
                 except TRANSIENT_ERRORS as e:
                     last_error = e
+                    if isinstance(e, litellm.exceptions.RateLimitError) and model_id != model_ids[-1]:
+                        print(f"⚠️ [LLM] {type(e).__name__}{_quota(e)} from {model_id}")
+                        break           # the other model has its own quota: no wait (2026-12-21)
                 finally:
                     self.model_id = self.primary_model_id
         raise last_error

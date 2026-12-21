@@ -10,7 +10,7 @@ GEMINI_API_KEY comes from the environment or the root .env; it is never printed.
 Usage (from repo root):  .venv/bin/python3 4-load-testing/llm_ready.py
                          .venv/bin/python3 4-load-testing/llm_ready.py --calls-today        # no LLM call
                          .venv/bin/python3 4-load-testing/llm_ready.py --seconds-to-reset   # no LLM call
-The key is on Gemini's free tier: 500 requests a day for the primary model, 20 for the fallback, reset at midnight
+The key is on Gemini's free tier: 500 requests a day for the primary model and 500 for the fallback, reset at midnight
 Pacific time (10:00 in Greece in winter). v14_finish.sh uses the last two to start the live runs on a day with enough.
 """
 import csv

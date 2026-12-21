@@ -250,17 +250,20 @@ def run_case(case, arm):
         t.forward = forward
         return t
     scale = copy.copy(agent_tools.scale_pods)
-    if arm == "v17":
+    own_code = not hasattr(agent_tools, "RESTART_MEANWHILE")      # v17's code: the arm v17 as it is (A51.4)
+    if own_code and arm != "v17":
+        raise SystemExit(f"arm {arm} needs the code of v17.3")
+    if arm == "v17" and not own_code:
         old = " ".join(V17_SCALE_DOC.split())
         flat = re.sub(r"\s+", " ", scale.description)
         if old not in flat:
             raise SystemExit("scale_pods' description no longer holds A51's sentence")
         scale.description = flat.replace(old, ".")
     restart = copy.copy(agent_tools.restart_kubernetes_deployment)
-    if arm != "v17.3":          # the description before A51.2
+    if arm != "v17.3" and not own_code:          # the description before A51.2
         restart.description = restart.description.replace(" " + agent_tools.RESTART_MEANWHILE, "").replace(
             agent_tools.RESTART_COST, agent_tools.RESTART_FREE)
-    if arm not in ("v17.2", "v17.3"):
+    if arm not in ("v17.2", "v17.3") and not own_code:
         restart.description = restart.description.replace(" " + agent_tools.RESTART_CANNOT, "")
     tools = [recorded(t) for t in OBSERVE] + [restart, scale, agent_tools.hold_pods]
     sre = agent.make_sre_agent(agent.model, tools)
@@ -275,7 +278,7 @@ def run_case(case, arm):
     pod_count.note_reading(case["load"], case["replicas"])
     answer, error, started = "", "", time.monotonic()
     patches = [mock.patch.object(agent_tools, "get_kube_config"), mock.patch.object(agent_tools.client, "AppsV1Api")]
-    if arm == "v17":
+    if arm == "v17" and not own_code:
         patches.append(mock.patch.object(agent_tools, "_taken_back_refusal", return_value=None))
     with contextlib.ExitStack() as stack, contextlib.redirect_stdout(io.StringIO()) as printed:
         for p in patches:
