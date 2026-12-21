@@ -1,0 +1,5 @@
+Relabelled llm-v17-INVALID on 2026-12-22 by the machine-stall rule (design_decisions.md A40 section 15), checked by
+archive/v17_night_report.py: at 00:57:51 p95 went from under 0.25 to over 0.35 s in one 10 s step, with a steady load and the same
+ready pods. From minute 20 the pods spent 11-14 ms of CPU per request (8-10 ms in the check-night run of 19/12), while the laptop was
+playing audio (macOS power log) with a browser open. The run is kept: A51.6 describes what it showed about the pod count
+under a slow machine.

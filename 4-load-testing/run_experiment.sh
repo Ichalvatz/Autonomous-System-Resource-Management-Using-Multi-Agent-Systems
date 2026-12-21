@@ -69,7 +69,7 @@ svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/   
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
-  stuck|cpuhog|mixshift|baseline8|mixshift20|slownode) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  stuck|cpuhog|stuckone|cpuhogone|mixshift|baseline8|mixshift20|slownode) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
   baseline8_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline8_var.csv ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac
@@ -78,6 +78,8 @@ if [ "$SCENARIO" = "slownode" ] && [ -z "${SLOW_NODE_WEIGHT:-}" ]; then
 fi
 K6_SCRIPT=4-load-testing/k6/$SCENARIO.js
 FAULT_AFTER_SECONDS=240
+# stuckone / cpuhogone (A51.6, 2026-12-22): the same faults in ONE of 3 pods, at 7:00 of k6/onepod.js
+case "$SCENARIO" in stuckone|cpuhogone) K6_SCRIPT=4-load-testing/k6/onepod.js; FAULT_AFTER_SECONDS=420 ;; esac
 SLOW_NODE_AFTER_SECONDS=420   # slownode (A50): k6/slownode.js reaches 120 rps at 5:00; the neighbour at 7:00
 MIX_CHANGE_SECONDS=360     # mixshift (A40 §7), mixshift20 (A49): the k6 script changes the logins from 10% to 20% at 6:00
 SLOW_NODE=4-load-testing/slow_node.sh
@@ -196,12 +198,15 @@ case "$SCENARIO" in
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
     echo "[$(date +%H:%M:%S)] slownode: $($SLOW_NODE start "$SLOW_NODE_WEIGHT" 2>&1)" >> "$OUT/experiment.log"
   ) & INJECT_PID=$! ;;
-  stuck|cpuhog)
+  stuck|cpuhog|stuckone|cpuhogone)
   (
     sleep $FAULT_AFTER_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
-    for pod in $(kubectl get pods -l app=aiops-backend --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}'); do
-      echo "[$(date +%H:%M:%S)] inject $SCENARIO -> $pod: $(kubectl exec "$pod" -- wget -qO- --post-data='' http://127.0.0.1:3001/chaos/$SCENARIO 2>&1)" >> "$OUT/experiment.log"
+    FAULT=${SCENARIO%one}
+    PODS=$(kubectl get pods -l app=aiops-backend --field-selector=status.phase=Running -o jsonpath='{.items[*].metadata.name}')
+    [ "$FAULT" != "$SCENARIO" ] && { echo "[$(date +%H:%M:%S)] pods before the fault: $PODS" >> "$OUT/experiment.log"; PODS=${PODS%% *}; }
+    for pod in $PODS; do
+      echo "[$(date +%H:%M:%S)] inject $FAULT -> $pod: $(kubectl exec "$pod" -- wget -qO- --post-data='' http://127.0.0.1:3001/chaos/$FAULT 2>&1)" >> "$OUT/experiment.log"
     done
   ) & INJECT_PID=$! ;;
 esac

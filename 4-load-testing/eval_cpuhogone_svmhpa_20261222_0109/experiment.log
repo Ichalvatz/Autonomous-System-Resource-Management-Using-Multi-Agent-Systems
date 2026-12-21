@@ -1,0 +1,12 @@
+[01:09:51] scenario=cpuhogone strategy=svmhpa: reset to 1 replica(s)
+[01:09:51] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[01:09:51] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[01:10:03] rollout history reset: 1 ReplicaSet(s) left
+[01:10:05] k6 token pool ready
+[01:12:05] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_cpuhogone_svmhpa_20261222_0109/admin_notifications.jsonl
+[01:12:10] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[01:12:15] k6 onepod.js started
+[01:19:15] pods before the fault: aiops-backend-deployment-7fdf4c9bbb-7tjxr aiops-backend-deployment-7fdf4c9bbb-9h8t6 aiops-backend-deployment-7fdf4c9bbb-wnnqq
+[01:19:15] inject cpuhog -> aiops-backend-deployment-7fdf4c9bbb-7tjxr: {"cpuhog":true,"since":"2026-12-21T23:19:15.543Z","busyMs":600}
+[01:31:15] k6 finished (exit 0)
+[01:31:37] done
