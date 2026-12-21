@@ -33,7 +33,7 @@ The comparison is against the native Kubernetes HPA.
     - **A50, the slow node (17–18/12):** `slow_node.sh`, a noisy-neighbour container at cgroup cpu.weight W;
       `k6/slownode.js` (19 min, the neighbour at 7:00, `SLOW_NODE_AFTER_SECONDS`). The calibration on AC
       (`data_study/slow_node_calibration.py` → `.md`, rule declared first) gave **no weight**, and large weights bring the
-      whole node down. The scenario stays out until the user decides (proposal: keep it only in the notes). Never pick the
+      whole node down. The scenario is out of the campaign (the user, 21/12); it stays in the notes. Never pick the
       weight to make the HPA lose.
     - The application's slow-request log line states only the fact ("Slow request: over 500 ms", 18/12). v15's prompt still
       quotes the old line, as measured.
@@ -57,6 +57,9 @@ The comparison is against the native Kubernetes HPA.
       - **A51.3 (21/12), a proposal awaiting the user:** inside the band, wake the agent only when an NFR is broken. At the 32
         recorded wake-ups it was broken in 10/10 faults, 7/7 needs-pods, 3/15 normal load
         (`4-load-testing/archive/wakeup_evidence.md`). The SVM tolerates a p95 of up to 0.30 s at 1-2 pods, 0.254 s at 8.
+      - **A51.4 (21/12): with and without "Your recent actions"** on v17's 3 wake-ups after a failed action
+        (`4-load-testing/own_history_eval.py` → `.md`): right 8/12 with, 3/12 without (p = 0.050); the declared rule (≥ 10/12) is
+        not met, so an indication only. Live, v17 changed its move after a failure and got STABLE 3/3.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
