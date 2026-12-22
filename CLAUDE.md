@@ -76,7 +76,7 @@ The comparison is against the native Kubernetes HPA.
           night's collapse stays unexplained.
         - **Cause on ramps:** the 1 m throughput reads 12-15 rps under the real load, so the load had already left the band when
           `load_in_band` said "inside".
-        - **v17.4 (A51.13; the user's yes, 22/12; 158 tests; not run live yet):** at an anomalous in-band reading the detector asks
+        - **v17.4 (A51.13; the user's yes, 22/12; 158 tests):** at an anomalous in-band reading the detector asks
           the capacity question for load + rising trend x 1.5 min (`variants.coming_target`) and requests the pod at once. Not under a
           hold, during the agent's action or for a re-wake. Label `llm-v17.4`; the code before it = tag `v17-night-2026-12-22`. `ahead_replay.py` -> `ahead_replay.md`: 0/75 requests in faults, 20 s median gain, 0.16 unneeded per run,
           14/39 wake-ups avoided (passes after a fix of the "unneeded" count made after the first result).
@@ -87,6 +87,10 @@ The comparison is against the native Kubernetes HPA.
         - **What changed since 19/12: the laptop is slower.** On the same ramps (`archive/same_ramps_by_day.py`) the p95 20 s before the
           2->3 request was 0.20-0.22 s on 13 and 19/12 and 0.27-0.45 s on 22/12, a request 7.9-8.5 vs 9.2-10.1 ms CPU. The control
           plane's constant work also costs more CPU (`archive/machine_speed_by_day.py`). Cause not found.
+        - **First live run of v17.4 (A51.15, 22/12 22:16; INVALID by the machine-stall rule):** 1->6 with 0 wake-ups, 0 restarts, 30 s
+          violation; 6->8->7 overshoot, then the agent's hold of 8 (STABLE); at 8 pods p95 0.27-0.32 s and 13 right "No action" in the
+          run; two machine-wide jumps on the way down and a needless restart at 4 pods. Docker needs 3.8-5.9 cores at 8 pods and
+          the Mac has 4 fast ones (A51.14). Proposal: the 8-pod campaign on a cloud machine.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
