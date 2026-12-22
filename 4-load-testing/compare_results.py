@@ -233,11 +233,11 @@ def main():
     path = os.path.join(HERE, "results_nfr.csv")
     df = runs(path, tag)
     normal_name, normal_heading = "results_nfr.csv", f"k6/baseline.js: {baseline_needs()} pods needed"
-    var_path = os.path.join(HERE, "results_nfr_baseline8_var.csv")
-    if tag and os.path.exists(var_path) and len(runs(var_path, tag)):     # v17: the 1-8-1 load with +-, seeds 1-4
+    var_path = os.path.join(HERE, "results_nfr_baseline6_var.csv")
+    if tag and os.path.exists(var_path) and len(runs(var_path, tag)):     # v17: the 1-6-1 load with +-, seeds 1-4
         df = runs(var_path, tag)
-        normal_name, normal_heading = ("results_nfr_baseline8_var.csv",
-                                       "k6/baseline8_var_s<seed>.js: 1 -> 8 -> 1 pods with +-, one seed per round")
+        normal_name, normal_heading = ("results_nfr_baseline6_var.csv",
+                                       "k6/baseline6_var_s<seed>.js: 1 -> 6 -> 1 pods with +-, one seed per round")
     md = [f"# Agent {AGENT.replace('llm-', '')} vs Kubernetes HPA (phase 2: NFRs at the ingress, request mix, "
           "open-model load)", "",
           f"Generated {datetime.now():%Y-%m-%d %H:%M}"

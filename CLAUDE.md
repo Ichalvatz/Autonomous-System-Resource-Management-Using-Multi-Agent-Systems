@@ -90,7 +90,13 @@ The comparison is against the native Kubernetes HPA.
         - **First live run of v17.4 (A51.15, 22/12 22:16; INVALID by the machine-stall rule):** 1->6 with 0 wake-ups, 0 restarts, 30 s
           violation; 6->8->7 overshoot, then the agent's hold of 8 (STABLE); at 8 pods p95 0.27-0.32 s and 13 right "No action" in the
           run; two machine-wide jumps on the way down and a needless restart at 4 pods. Docker needs 3.8-5.9 cores at 8 pods and
-          the Mac has 4 fast ones (A51.14). Proposal: the 8-pod campaign on a cloud machine.
+          the Mac has 4 fast ones (A51.14).
+        - **A51.16: the 7-8 pod limit is the Mac, not the application** (`archive/app_or_machine.py`): the same load per pod costs 8.6-8.9 ms
+          up to 6 pods and 10.2 at 8.
+        - **v17.5 (A51.17, 22/12, the user's decision): 1-6 pods** for the agent and the HPA. Model `candidates/p025_6pods` (`train6.py`, same data,
+          same bands), scenario `k6/baseline6_var_s<seed>.js` (1-6-1, ~54 min, plateaus <= 300 rps), results in `results_nfr_baseline6_var.csv`,
+          label `llm-v17.5`. The campaign's reports use baseline6_var. Slownode is out of `full_campaign.sh`'s default. Check runs:
+          `archive/v17.5_check_2026-12-22.sh`. The supervisors had asked for 8: the user tells them.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.

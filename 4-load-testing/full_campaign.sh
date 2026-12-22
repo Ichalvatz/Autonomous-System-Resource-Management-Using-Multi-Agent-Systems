@@ -11,11 +11,11 @@
 #   SLOW_NODE_WEIGHT=<A50's weight> SLOW_NODE_NEED=<A50's N*> ./4-load-testing/full_campaign.sh [TAG]
 #                    TAG goes into the notes column (default campaign-<date>)
 #   v17's campaign (A49 / A50, 2026-12-17, decision 13 of topics 9 + 11): ROUNDS rounds from FIRST_ROUND, each round one
-#   run per method of every scenario in SCENARIOS; baseline8_var is the 1-8-1 load with +- of the round's seed
-#   (k6/baseline8_var_s<round>.js), the same for the agent and the HPA. Two nights: FIRST_ROUND=1 ROUNDS=2, then
+#   run per method of every scenario in SCENARIOS; baseline6_var is the 1-6-1 load with +- of the round's seed
+#   (k6/baseline6_var_s<round>.js), the same for the agent and the HPA. Two nights: FIRST_ROUND=1 ROUNDS=2, then
 #   FIRST_ROUND=3 ROUNDS=2, with the same TAG (~5.6 h per round).
 #   ROUNDS=4 FIRST_ROUND=1
-#   SCENARIOS="stuck cpuhog slownode mixshift20 baseline8_var"
+#   SCENARIOS="stuck cpuhog slownode mixshift20 baseline6_var"
 #   MAX_WAIT_H=8     how long to wait for the LLM once only agent runs are left
 #   AGENT_METHOD=svmhpa  the agent's strategy in run_experiment.sh (v17; llm = v15, hybrid = A38's after-hpa)
 #   (Until v16.1: NORMAL_RUNS / FAULT_RUNS / MIXSHIFT_RUNS over baseline, stuck, cpuhog and mixshift; git tag
@@ -27,7 +27,7 @@
 # ChromaDB was emptied at the start, on for normal load and off for faults: removed by A42.)
 # Every run waits for AC power first: on battery macOS slows the CPU and the numbers are not comparable.
 # At the end: compare_results.py TAG (comparison_nfr.md + timelines, this campaign's runs only) and campaign_report.py (<TAG>.md).
-# Time per round (v17): 2 x (~78 min of 1-8-1 + 2 x ~21 min of stuck / cpuhog + ~24 min of slownode + ~25 min of mixshift20),
+# Time per round (v17): 2 x (~78 min of 1-6-1 + 2 x ~21 min of stuck / cpuhog + ~24 min of slownode + ~25 min of mixshift20),
 # ~5.7 h. LLM calls per round ~75 (~60 in the agent runs + ~15 llm_ready).
 # The whole body is one { ... } block: bash parses it completely before running, so editing this file while
 # it runs cannot break the running copy.
@@ -37,7 +37,7 @@ cd "$(dirname "$0")/.."
 TAG=${1:-campaign-$(date +%Y-%m-%d)}
 ROUNDS=${ROUNDS:-4}
 FIRST_ROUND=${FIRST_ROUND:-1}
-SCENARIOS=${SCENARIOS:-stuck cpuhog slownode mixshift20 baseline8_var}
+SCENARIOS=${SCENARIOS:-stuck cpuhog mixshift20 baseline6_var}
 MAX_WAIT_H=${MAX_WAIT_H:-8}
 AGENT_METHOD=${AGENT_METHOD:-svmhpa}
 case " $SCENARIOS " in *" slownode "*)
@@ -64,10 +64,10 @@ log "git HEAD $(git rev-parse --short HEAD), uncommitted files: $(git status --p
 log "backend image $(kubectl get pods -l app=aiops-backend -o jsonpath='{.items[0].status.containerStatuses[0].imageID}')"
 shasum -a 256 3-ai-agent/agent.py 3-ai-agent/agent_tools.py 3-ai-agent/anomaly_detector.py 3-ai-agent/health_model.py \
   3-ai-agent/nfr_metrics.py 3-ai-agent/variants.py 3-ai-agent/pod_count.py 3-ai-agent/svm_scaledobject.yaml \
-  5-ml-training/data_study/candidates/p025_8pods/health_model.pkl 5-ml-training/data_study/candidates/p025_8pods/window_noise.json \
+  5-ml-training/data_study/candidates/p025_6pods/health_model.pkl 5-ml-training/data_study/candidates/p025_6pods/window_noise.json \
   5-ml-training/capacity_table_8pods.json 4-load-testing/baselines/hpa.yaml 2-target-app/backend-deployment.yaml \
   4-load-testing/run_experiment.sh 4-load-testing/slow_node.sh 4-load-testing/k6/lib/mix.js \
-  4-load-testing/k6/baseline8_var_s[1-9].js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
+  4-load-testing/k6/baseline6_var_s[1-9].js 4-load-testing/k6/stuck.js 4-load-testing/k6/cpuhog.js \
   4-load-testing/k6/slownode.js 4-load-testing/k6/mixshift20.js >> "$LOG"
 
 on_ac(){ pmset -g batt | head -1 | grep -q "AC Power"; }
@@ -89,11 +89,11 @@ run(){  # run <scenario> <method>; method = llm | hpa (llm = the agent's strateg
   sleep 180   # host idle between runs
 }
 
-# The same sequence of scenarios for both methods, round by round; baseline8_var takes the round's seed.
+# The same sequence of scenarios for both methods, round by round; baseline6_var takes the round's seed.
 SEQ=()
 for i in $(seq "$FIRST_ROUND" $(( FIRST_ROUND + ROUNDS - 1 ))); do
   for scenario in $SCENARIOS; do
-    [ "$scenario" = baseline8_var ] && scenario=baseline8_var_s$i
+    [ "$scenario" = baseline6_var ] && scenario=baseline6_var_s$i
     SEQ+=("$scenario")
   done
 done

@@ -51,15 +51,15 @@ SCENARIO=${SCENARIO:-baseline}
 DEFAULT_LABEL=$STRATEGY
 [ "$STRATEGY" = "llm" ] && DEFAULT_LABEL=llm-v15
 [ "$STRATEGY" = "hybrid" ] && DEFAULT_LABEL=llm-v15-afterhpa
-[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v17.4   # A51.13 (22/12); llm-v17 (A49), llm-v16.1 (A41), llm-v16 (campaign-v16-2026-12-05)
+[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v17.5   # A51.17 (22/12): 1-6 pods; llm-v17.4 (A51.13), llm-v17 (A49), llm-v16.1 (A41), llm-v16 (campaign-v16-2026-12-05)
 SVM_SCALEDOBJECT=3-ai-agent/svm_scaledobject.yaml
-V17_MODEL=5-ml-training/data_study/candidates/p025_8pods/health_model.pkl     # A47 (v16.1: p025_d0.5)
+V17_MODEL=5-ml-training/data_study/candidates/p025_6pods/health_model.pkl     # A51.17 (A47: p025_8pods; v16.1: p025_d0.5)
 LABEL=${LABEL:-$DEFAULT_LABEL}
 # A47 (2026-12-13): AIOPS_MAX_PODS is the HPA's and KEDA's maxReplicas and KEDA's fallback, as it is the agent's guard
-# (nfr_metrics.MAX_PODS). A49 (2026-12-17, decision 13 of topics 9 + 11): svmhpa and hpa run 1-8 pods by default, with
+# (nfr_metrics.MAX_PODS). A49 (2026-12-17, decision 13 of topics 9 + 11): svmhpa and hpa run 1-8 pods by default (1-6 since A51.17, 22/12), with
 # the 8-pod capacity table (the HPA as in production, CPU 60%, also in the faults); llm and hybrid stay v15's 1-5.
 case "$STRATEGY" in
-  svmhpa|hpa) export AIOPS_MAX_PODS=${AIOPS_MAX_PODS:-8}
+  svmhpa|hpa) export AIOPS_MAX_PODS=${AIOPS_MAX_PODS:-6}
               export AIOPS_CAPACITY_TABLE=${AIOPS_CAPACITY_TABLE:-$PWD/5-ml-training/capacity_table_8pods.json} ;;
 esac
 MAXP=${AIOPS_MAX_PODS:-5}
@@ -70,6 +70,7 @@ svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/   
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
   stuck|cpuhog|stuckone|cpuhogone|mixshift|baseline8|mixshift20|slownode|spike) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  baseline6_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline6_var.csv ;;   # A51.17
   baseline8_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline8_var.csv ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac

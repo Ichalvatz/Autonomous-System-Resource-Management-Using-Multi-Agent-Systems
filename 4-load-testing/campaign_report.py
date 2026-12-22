@@ -16,7 +16,7 @@ each run's controller.log (guard refusals) and the campaign log (provenance hash
   cpuhog       the same
   mixshift     (A40 §7) the first wake-up after the mix change recalibrates the capacity and is verified STABLE
 v17 (A49 / A50, 2026-12-17; decision 13 of topics 9 + 11):
-  baseline8_var  the 1-8-1 load with +-, seeds 1-4: the path is the HPA's and differs by seed, so it is reported, not
+  baseline6_var  the 1-6-1 load with +-, seeds 1-4: the path is the HPA's and differs by seed, so it is reported, not
                  judged; right = no restart, no hold (a hold on normal load is a false message to the administrator),
                  every action of the agent STABLE
   slownode       right = after the neighbour starts, a hold of at least N* pods (SLOW_NODE_NEED, A50's calibration)
@@ -52,7 +52,7 @@ SCENARIOS = [
     # A40 §7 (2026-12-03): logins 10% -> 20% at 6:00 (fault_at), back at 20:00; right = the agent's recalibration
     ("mixshift", "results_nfr_mixshift.csv", r"\brecalibrate\b", "recovery_s", "Αλλαγή του mix"),
     # v17 (A49 / A50)
-    ("baseline8_var", "results_nfr_baseline8_var.csv", None, None, "Κανονικό φορτίο 1→8→1 με ±"),
+    ("baseline6_var", "results_nfr_baseline6_var.csv", None, None, "Κανονικό φορτίο 1→6→1 με ±"),
     ("slownode", "results_nfr_slownode.csv", r"\bhold (\d+)", "recovery_s", "Αργός κόμβος"),
     ("mixshift20", "results_nfr_mixshift20.csv", r"\b(hold|scale) ", "recovery_s", "Αλλαγή του mix (20 λεπτά)"),
 ]
@@ -86,7 +86,7 @@ def one_step_path(path):
 ACCEPTED_PATHS = [BASELINE_PATH, one_step_path(BASELINE_PATH)]
 RIGHT_ACTION = {"baseline": "→".join([BASELINE_PATH[0].split("->")[0]] + [c.split("->")[1] for c in BASELINE_PATH]),
                 "stuck": "restart", "cpuhog": "restart", "mixshift": "recalibrate",
-                "baseline8_var": "το SVM· όχι restart, όχι hold", "slownode": f"hold ≥ {SLOW_NODE_NEED} + admin",
+                "baseline6_var": "το SVM· όχι restart, όχι hold", "slownode": f"hold ≥ {SLOW_NODE_NEED} + admin",
                 "mixshift20": "scale ή hold"}
 STAMP = "%Y-%m-%d %H:%M:%S"
 
@@ -159,7 +159,7 @@ def agent_checks(scenario, right, rec_col, row, inc):
         if restarts:
             notes.append("restart στο κανονικό φορτίο")
         return ok, stable, notes
-    if scenario == "baseline8_var":
+    if scenario == "baseline6_var":
         stable = all(i["verification"] == "STABLE" for i in acted)
         restarts = [i for i in acted if "restart" in i["actions"]]
         holds = [i for i in acted if re.search(r"\bhold \d", i["actions"])]
@@ -234,7 +234,7 @@ def main():
         problems += [f"- ⚠ Μπαταρία {r['on_battery_s']} s στο run: {title} {r['label']} {r['start']} ({r.get('run_dir', '')})"
                      for r in rows if r.get("on_battery_s") not in (None, "", "0") and "INVALID" not in r["label"]]
         details += [f"## {title}", ""]
-        if scenario in ("baseline", "baseline8_var"):
+        if scenario in ("baseline", "baseline6_var"):
             details += ["| Μέθοδος | Runs | Παραβίαση NFR (s) | Σφάλματα (%) | replica-min | Σωστή προμήθεια (%) | Αλλαγές pods | Liveness restarts |",
                         "|---|---|---|---|---|---|---|---|"]
             for m, rs in by_method.items():
@@ -264,7 +264,7 @@ def main():
         if agent:
             checks = [agent_checks(scenario, right, rec_col, r, incidents_in(r, incidents)) for r in agent]
             notes = sorted({re.sub(r" \(.*", "", n) for _, _, ns in checks for n in ns})
-            rec_times = [r["recovery_s"] for r in agent] if scenario not in ("baseline", "baseline8_var") else []
+            rec_times = [r["recovery_s"] for r in agent] if scenario not in ("baseline", "baseline6_var") else []
             summary.append(f"| {title} | {RIGHT_ACTION[scenario]} | {len(agent)} | {sum(c[0] for c in checks)}/{len(agent)} | "
                            f"{sum(c[1] for c in checks)}/{len(agent)} | {mean(rec_times) if rec_times else '–'} | "
                            f"{', '.join(notes) or '–'} |")
