@@ -68,7 +68,19 @@ The comparison is against the native Kubernetes HPA.
           4 pods (cause not found; Safari was open), the SVM's bands know only the request count, and the agent answered "No
           action", then a restart at the limit. Same root as mixshift. No HPA run under the same conditions yet.
         - A51.3 is withdrawn: the NFR was already broken at 8/8 needless restarts.
-        - Awaiting the user: 2 HPA normal-load runs under the same conditions, then a CPU safety net (pods = max(SVM, CPU rule at 70%)).
+        - Set aside: 2 HPA normal-load runs under the same conditions, a CPU safety net (pods = max(SVM, CPU rule at 70%)).
+      - **A51.8-A51.12 (22/12, with the user; no detector or agent code changed):**
+        - `4-load-testing/manual/live.sh`: v17 live in the user's own terminal; it prints the k6 command for a second one.
+        - The live run (stopped by the user): a needless wake-up at 2->3, a needless restart at 3->4.
+        - `archive/steady_3pods.py`: 3 pods hold a constant 160 rps at p95 0.20 s, as in training, so pods and data are fine. The
+          night's collapse stays unexplained.
+        - **Cause on ramps:** the 1 m throughput reads 12-15 rps under the real load, so the load had already left the band when
+          `load_in_band` said "inside".
+        - **Proposal awaiting the user's yes:** at an anomalous in-band reading ask the capacity question for load + rising trend
+          x 1.5 min. `ahead_replay.py` -> `ahead_replay.md`: 0/75 requests in faults, 20 s median gain, 0.16 unneeded per run,
+          14/39 wake-ups avoided (passes after a fix of the "unneeded" count made after the first result).
+        - A 30 s window catches 1 of the 3 live moments, the proposal 3 of 3 (`archive/trend_or_window.py`). The trend is not
+          to be an SVM input.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
