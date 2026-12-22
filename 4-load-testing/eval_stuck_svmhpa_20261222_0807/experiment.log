@@ -1,0 +1,11 @@
+[08:07:59] scenario=stuck strategy=svmhpa: reset to 1 replica(s)
+[08:07:59] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[08:07:59] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[08:08:11] rollout history reset: 1 ReplicaSet(s) left
+[08:08:14] k6 token pool ready
+[08:10:14] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_stuck_svmhpa_20261222_0807/admin_notifications.jsonl
+[08:10:18] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[08:10:23] k6 stuck.js started
+[08:14:23] inject stuck -> aiops-backend-deployment-845f6fff57-h4bzz: {"stuck":true,"since":"2026-12-22T06:14:23.941Z","delayMs":3000}
+[08:26:24] k6 finished (exit 0)
+[08:26:45] done

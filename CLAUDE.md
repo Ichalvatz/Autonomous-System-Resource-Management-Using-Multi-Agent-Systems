@@ -54,12 +54,21 @@ The comparison is against the native Kubernetes HPA.
         2/4 (rule 5/5). Slow logins follow the ingress p95 whatever raises it, so they do not tell a fault from load.
       - **v17.3 (A51.2, 21/12; + what is out of service during a restart): NOT adopted.** Needs pods 11/14, faults 3/4 and 6/8
         (cpuhog 3 of 6 without a restart), normal load 13/15. Code: tag `v17.3-offline`. No more wording variants; v17 stays.
-      - **A51.3 (21/12), a proposal awaiting the user:** inside the band, wake the agent only when an NFR is broken. At the 32
+      - **A51.3 (21/12), withdrawn on 22/12 (below):** inside the band, wake the agent only when an NFR is broken. At the 32
         recorded wake-ups it was broken in 10/10 faults, 7/7 needs-pods, 3/15 normal load
         (`4-load-testing/archive/wakeup_evidence.md`). The SVM tolerates a p95 of up to 0.30 s at 1-2 pods, 0.254 s at 8.
       - **A51.4 (21/12): with and without "Your recent actions"** on v17's 3 wake-ups after a failed action
         (`4-load-testing/own_history_eval.py` → `.md`): right 8/12 with, 3/12 without (p = 0.050); the declared rule (≥ 10/12) is
         not met, so an indication only. Live, v17 changed its move after a failure and got STABLE 3/3.
+      - **A51.5-A51.7, the mixed night of 22/12** (tags `v17-night-2026-12-22`, `v17-normal10-2026-12-21`; v17 unchanged; report
+        `4-load-testing/archive/v17_night_report.py` -> `4-load-testing/v17-night-2026-12-22.md`). New scenarios: `cpuhogone` / `stuckone`
+        (`k6/onepod.js`, the fault in 1 of 3 pods, 7:00) and `spike` (`k6/spike.js`, 45 -> 180 rps in 30 s at 5:00).
+        - Faults 5/5 with a restart; spike recovery v17 160 / 210 s vs HPA 440 s / never (its overloaded pods give no CPU metrics).
+        - **Normal load collapsed in 2/2 valid runs** (2590 / 2570 s; 120 s on 19/12): a request cost 18-32% more CPU at 205 rps on
+          4 pods (cause not found; Safari was open), the SVM's bands know only the request count, and the agent answered "No
+          action", then a restart at the limit. Same root as mixshift. No HPA run under the same conditions yet.
+        - A51.3 is withdrawn: the NFR was already broken at 8/8 needless restarts.
+        - Awaiting the user: 2 HPA normal-load runs under the same conditions, then a CPU safety net (pods = max(SVM, CPU rule at 70%)).
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.

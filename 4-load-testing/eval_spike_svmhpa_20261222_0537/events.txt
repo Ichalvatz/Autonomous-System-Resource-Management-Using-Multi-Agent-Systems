@@ -1,0 +1,60 @@
+9m20s       Normal    Scheduled                      pod/aiops-backend-deployment-67c48f8756-vjm79        Successfully assigned default/aiops-backend-deployment-67c48f8756-vjm79 to aiops-cluster-control-plane
+9m20s       Normal    Pulled                         pod/aiops-backend-deployment-67c48f8756-vjm79        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+9m20s       Normal    Created                        pod/aiops-backend-deployment-67c48f8756-vjm79        Container created
+9m20s       Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-67c48f8756       Created pod: aiops-backend-deployment-67c48f8756-vjm79
+9m20s       Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-67c48f8756       Created pod: aiops-backend-deployment-67c48f8756-6fkfx
+9m5s        Normal    Killing                        pod/aiops-backend-deployment-67c48f8756-xwqns        Container aiops-backend-container failed liveness probe, will be restarted
+9m5s        Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-xwqns        Liveness probe failed: Get "http://10.244.0.195:3001/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+9m3s        Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-xwqns        Readiness probe failed: Get "http://10.244.0.195:3001/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m59s       Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-5bh5m        Liveness probe failed: Get "http://10.244.0.194:3001/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m52s       Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-6fkfx        Readiness probe failed: Get "http://10.244.0.197:3001/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m47s       Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-vjm79        Readiness probe failed: Get "http://10.244.0.196:3001/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m35s       Normal    Pulled                         pod/aiops-backend-deployment-67c48f8756-xwqns        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+8m35s       Normal    Created                        pod/aiops-backend-deployment-67c48f8756-xwqns        Container created
+8m35s       Normal    Started                        pod/aiops-backend-deployment-67c48f8756-xwqns        Container started
+2m8s        Normal    Scheduled                      pod/aiops-backend-deployment-6fbfd8f856-rl54x        Successfully assigned default/aiops-backend-deployment-6fbfd8f856-rl54x to aiops-cluster-control-plane
+2m8s        Normal    Scheduled                      pod/aiops-backend-deployment-6fbfd8f856-wchxd        Successfully assigned default/aiops-backend-deployment-6fbfd8f856-wchxd to aiops-cluster-control-plane
+2m8s        Normal    SuccessfulDelete               replicaset/aiops-backend-deployment-67c48f8756       Deleted pod: aiops-backend-deployment-67c48f8756-vjm79
+2m8s        Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-6fbfd8f856       Created pod: aiops-backend-deployment-6fbfd8f856-rl54x
+2m8s        Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-6fbfd8f856       Created pod: aiops-backend-deployment-6fbfd8f856-wchxd
+2m8s        Normal    Killing                        pod/aiops-backend-deployment-67c48f8756-vjm79        Stopping container aiops-backend-container
+2m7s        Normal    Started                        pod/aiops-backend-deployment-6fbfd8f856-wchxd        Container started
+2m7s        Normal    Started                        pod/aiops-backend-deployment-6fbfd8f856-rl54x        Container started
+2m7s        Normal    Pulled                         pod/aiops-backend-deployment-6fbfd8f856-wchxd        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+2m7s        Normal    Created                        pod/aiops-backend-deployment-6fbfd8f856-wchxd        Container created
+2m7s        Normal    Created                        pod/aiops-backend-deployment-6fbfd8f856-rl54x        Container created
+2m7s        Normal    Pulled                         pod/aiops-backend-deployment-6fbfd8f856-rl54x        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+2m6s        Warning   Unhealthy                      pod/aiops-backend-deployment-6fbfd8f856-rl54x        Readiness probe failed: Get "http://10.244.0.199:3001/ready": dial tcp 10.244.0.199:3001: connect: connection refused
+2m6s        Warning   Unhealthy                      pod/aiops-backend-deployment-6fbfd8f856-wchxd        Readiness probe failed: Get "http://10.244.0.198:3001/ready": dial tcp 10.244.0.198:3001: connect: connection refused
+2m1s        Normal    SuccessfulDelete               replicaset/aiops-backend-deployment-67c48f8756       Deleted pod: aiops-backend-deployment-67c48f8756-6fkfx
+2m1s        Normal    Scheduled                      pod/aiops-backend-deployment-6fbfd8f856-wnjgp        Successfully assigned default/aiops-backend-deployment-6fbfd8f856-wnjgp to aiops-cluster-control-plane
+2m1s        Normal    Killing                        pod/aiops-backend-deployment-67c48f8756-xwqns        Stopping container aiops-backend-container
+2m1s        Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-6fbfd8f856       Created pod: aiops-backend-deployment-6fbfd8f856-wnjgp
+2m1s        Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-6fbfd8f856       Created pod: aiops-backend-deployment-6fbfd8f856-jvgs7
+2m1s        Normal    Killing                        pod/aiops-backend-deployment-67c48f8756-6fkfx        Stopping container aiops-backend-container
+2m1s        Normal    Scheduled                      pod/aiops-backend-deployment-6fbfd8f856-jvgs7        Successfully assigned default/aiops-backend-deployment-6fbfd8f856-jvgs7 to aiops-cluster-control-plane
+2m1s        Normal    SuccessfulDelete               replicaset/aiops-backend-deployment-67c48f8756       Deleted pod: aiops-backend-deployment-67c48f8756-xwqns
+2m          Normal    Created                        pod/aiops-backend-deployment-6fbfd8f856-jvgs7        Container created
+2m          Normal    Pulled                         pod/aiops-backend-deployment-6fbfd8f856-jvgs7        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+2m          Normal    Started                        pod/aiops-backend-deployment-6fbfd8f856-wnjgp        Container started
+2m          Normal    Created                        pod/aiops-backend-deployment-6fbfd8f856-wnjgp        Container created
+2m          Normal    Started                        pod/aiops-backend-deployment-6fbfd8f856-jvgs7        Container started
+2m          Normal    Pulled                         pod/aiops-backend-deployment-6fbfd8f856-wnjgp        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+119s        Warning   Unhealthy                      pod/aiops-backend-deployment-6fbfd8f856-jvgs7        Readiness probe failed: Get "http://10.244.0.201:3001/ready": dial tcp 10.244.0.201:3001: connect: connection refused
+119s        Warning   Unhealthy                      pod/aiops-backend-deployment-6fbfd8f856-wnjgp        Readiness probe failed: Get "http://10.244.0.200:3001/ready": dial tcp 10.244.0.200:3001: connect: connection refused
+115s        Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-5bh5m        Readiness probe failed: Get "http://10.244.0.194:3001/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+114s        Normal    Killing                        pod/aiops-backend-deployment-67c48f8756-5bh5m        Stopping container aiops-backend-container
+114s        Normal    SuccessfulDelete               replicaset/aiops-backend-deployment-67c48f8756       Deleted pod: aiops-backend-deployment-67c48f8756-5bh5m
+109s        Warning   Unhealthy                      pod/aiops-backend-deployment-6fbfd8f856-rl54x        Readiness probe failed: Get "http://10.244.0.199:3001/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+99s         Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-vjm79        Readiness probe failed: Get "http://10.244.0.196:3001/ready": dial tcp 10.244.0.196:3001: connect: connection refused
+94s         Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-xwqns        Readiness probe failed: Get "http://10.244.0.195:3001/ready": dial tcp 10.244.0.195:3001: connect: connection refused
+94s         Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-6fkfx        Readiness probe failed: Get "http://10.244.0.197:3001/ready": dial tcp 10.244.0.197:3001: connect: connection refused
+92s         Warning   Unhealthy                      pod/aiops-backend-deployment-67c48f8756-5bh5m        Readiness probe failed: Get "http://10.244.0.194:3001/ready": dial tcp 10.244.0.194:3001: connect: connection refused
+4s          Normal    Scheduled                      pod/aiops-backend-deployment-6fbfd8f856-cf7rr        Successfully assigned default/aiops-backend-deployment-6fbfd8f856-cf7rr to aiops-cluster-control-plane
+4s          Normal    Pulled                         pod/aiops-backend-deployment-6fbfd8f856-cf7rr        Container image "aiops-backend:latest" already present on machine and can be accessed by the pod
+4s          Normal    Created                        pod/aiops-backend-deployment-6fbfd8f856-cf7rr        Container created
+4s          Normal    SuccessfulCreate               replicaset/aiops-backend-deployment-6fbfd8f856       Created pod: aiops-backend-deployment-6fbfd8f856-cf7rr
+4s          Normal    Started                        pod/aiops-backend-deployment-6fbfd8f856-cf7rr        Container started
+4s          Normal    ScalingReplicaSet              deployment/aiops-backend-deployment                  (combined from similar events): Scaled up replica set aiops-backend-deployment-6fbfd8f856 from 4 to 5
+4s          Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-aiops-backend-svm   New size: 5; reason: external metric s0-metric-api-replicas(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: aiops-backend-svm,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+2s          Warning   Unhealthy                      pod/aiops-backend-deployment-6fbfd8f856-cf7rr        Readiness probe failed: Get "http://10.244.0.202:3001/ready": dial tcp 10.244.0.202:3001: connect: connection refused
