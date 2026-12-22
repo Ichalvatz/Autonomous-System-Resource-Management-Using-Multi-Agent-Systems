@@ -310,7 +310,8 @@ class FakeRunner:
         return list(self.actions), self.acted_at
 
 
-def run_svm_hpa(readings, runner=None, rollout=True, target=fake_target, start_count=1, hold=None, **kw):
+def run_svm_hpa(readings, runner=None, rollout=True, target=fake_target, start_count=1, hold=None,
+                coming=lambda _bundle, _r, _trend: None, **kw):
     """hold (v17): (count, the model's count at the agent's decision), set right after the detector's reset."""
     runner = runner or FakeRunner()
     finish = mock.Mock()
@@ -323,6 +324,7 @@ def run_svm_hpa(readings, runner=None, rollout=True, target=fake_target, start_c
 
     with mock.patch.object(ad.variants, "ROLE", "svm-hpa"), \
          mock.patch.object(ad.variants, "capacity_target", side_effect=target), \
+         mock.patch.object(ad.variants, "coming_target", side_effect=coming), \
          mock.patch.object(ad.pod_count, "reset", side_effect=reset), \
          mock.patch.object(ad, "start_desired_server", return_value=mock.Mock()), \
          mock.patch.object(ad.nfr_metrics, "fetch_replicas", return_value=start_count):
@@ -351,6 +353,45 @@ def test_svm_hpa_an_anomaly_inside_the_band_wakes_the_agent_after_three():
     r = run_svm_hpa([N, A, A, A])
     assert len(r.runner.starts) == 1 and r.runner.starts[0]["latency_p95"] == 1.0 and r.trigger.call_count == 0
     assert ad.DESIRED["replicas"] == 1
+
+
+RAMP = [reading(p95=0.1, rps=r) for r in (45.0, 50.0, 55.0, 60.0)]      # inside the band of 1 pod (fake_target: 80)
+RAMP_A = [reading(p95=1.0, rps=r) for r in (65.0, 70.0, 75.0, 78.0)]    # still inside, and anomalous
+AT2_IN = reading(p95=0.1, rps=80.0, reps=2)
+
+
+def fake_coming(_bundle, r, trend):
+    return int(r["replicas"]) + 1 if r["throughput"] + max(0.0, trend or 0.0) * 1.5 > 80 * r["replicas"] else None
+
+
+def test_svm_hpa_an_anomaly_on_a_ramp_asks_for_the_pod_at_the_first_reading_not_the_agent(capsys):
+    """A51.11 (22/12): the load is still inside the band, but the load that is coming is not."""
+    r = run_svm_hpa(RAMP + RAMP_A[:1], coming=fake_coming)
+    out = capsys.readouterr().out
+    assert ad.DESIRED["replicas"] == 2 and r.runner.starts == [] and out.count("requested from the HPA") == 1
+    assert "the load is rising 30.0 rps/min: 65.0 rps now, ~110 in 1.5 min" in out and "1 -> 2 requested" in out
+
+
+def test_svm_hpa_while_the_pod_for_the_coming_load_is_on_its_way_the_agent_is_not_woken(capsys):
+    r = run_svm_hpa(RAMP + RAMP_A + [AT2_IN] * 4, coming=fake_coming)
+    out = capsys.readouterr().out
+    assert r.runner.starts == [] and out.count("requested from the HPA") == 1 and "waiting for the HPA" in out
+    assert "The HPA set 2 pod(s), 40s after the request." in out and "The change to 2 pod(s) is healthy." in out
+
+
+def test_svm_hpa_a_healthy_ramp_asks_for_nothing_early_and_a_steady_anomaly_is_the_agents():
+    run_svm_hpa(RAMP, coming=fake_coming)
+    assert ad.DESIRED["replicas"] == 1
+    r = run_svm_hpa([N, A, A, A], coming=fake_coming)
+    assert len(r.runner.starts) == 1 and ad.DESIRED["replicas"] == 1
+
+
+def test_svm_hpa_the_coming_load_is_not_asked_about_under_a_hold_or_while_the_agent_works():
+    asked = mock.Mock(return_value=None)
+    run_svm_hpa([reading(reps=3)] + [reading(p95=1.0, reps=3)] * 2, coming=asked, hold=(3, 1))
+    assert asked.call_count == 0
+    run_svm_hpa([N, A, A, A, A, A], coming=asked, runner=FakeRunner(busy=5, acts_after=1))
+    assert asked.call_count == 3          # the three readings before the agent; none once it is at work
 
 
 def test_svm_hpa_one_request_until_the_hpa_applies_it(capsys):

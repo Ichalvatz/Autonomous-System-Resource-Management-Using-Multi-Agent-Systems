@@ -118,6 +118,16 @@ def test_svm_hpa_capacity_target():
             assert variants.capacity_target({}, m(5, 290, p95=0.5), 0.0) == 5          # above every band on 5 pods
 
 
+def test_svm_hpa_coming_target():
+    """A51.11: the pods for the load plus its rising trend, or None when the current count is enough for that too."""
+    with mock.patch.object(variants, "minimum_pods", return_value=4) as need:
+        assert variants.coming_target({}, m(3, 159.6, p95=0.31), 18.5) == 4
+        assert need.call_args.args[1:] == (159.6, 18.5)
+        assert variants.coming_target({}, m(1, 57, p95=0.3), 90.0) == 3          # the +-2 guard
+        assert variants.coming_target({}, m(4, 205, p95=0.3), 0.0) is None       # enough: the agent's case
+        assert variants.coming_target({}, m(5, 240, p95=0.3), -20.0) is None     # never fewer pods
+
+
 def test_svm_hpa_prompt_and_tools():
     """v16.1 (A41, 2026-12-06): svm-hpa's prompt gives the situation, the goal and the constraints the code enforces; no
     capacity table, no classification, no rule per action, no pre-written answer. v17 (A49, 2026-12-17): the same, with

@@ -100,6 +100,17 @@ def capacity_target(bundle, reading, trend, max_delta=2):
     return max(1, min(nfr_metrics.MAX_PODS, reps + max(-max_delta, min(max_delta, need - reps))))
 
 
+def coming_target(bundle, reading, trend, max_delta=2):
+    """svm-hpa (A51.11, 2026-12-22): the same question for the load that is coming, asked only of an anomalous reading
+    whose load is inside the band. The throughput is a 1 min mean, so on a ramp it reads 12-15 rps under the real load, and
+    the band question alone answers "not capacity" a few readings too long. The pods the model wants for the load plus its
+    rising trend 1.5 min ahead (REACTION_MINUTES), at most max_delta more than now; None when the current count is enough
+    for that load too (steady or falling load: capacity does not explain the anomaly, the agent's case)."""
+    reps = int(round(float(reading["replicas"])))
+    need = minimum_pods(bundle, float(reading["throughput"]), trend)
+    return min(nfr_metrics.MAX_PODS, reps + min(max_delta, need - reps)) if need > reps else None
+
+
 # ---- The system prompt of each variant: exact replacements in v15's prompt (agent.SYSTEM_PROMPT), so every word that
 # the variant does not change stays v15's. Each `old` must be in the prompt exactly once (checked).
 

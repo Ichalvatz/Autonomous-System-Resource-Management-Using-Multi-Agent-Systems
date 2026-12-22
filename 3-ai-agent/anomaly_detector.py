@@ -148,7 +148,8 @@ def print_summary(stats, started_at, dry_run):
     )
     if "capacity_requests" in stats:
         print(f"  Capacity requests (svm-hpa): {stats['capacity_requests']} ({stats['capacity_applied']} applied by the "
-              f"HPA, {stats['capacity_not_applied']} not within {health_model.ROLLOUT_WAIT_SECONDS}s)")
+              f"HPA, {stats['capacity_not_applied']} not within {health_model.ROLLOUT_WAIT_SECONDS}s; "
+              f"{stats['coming_requests']} for the coming load)")
         print(f"  Agent busy (svm-hpa):        {stats['agent_busy']} readings with an anomaly inside the band while "
               "the agent worked")
         print(f"  Waits for the agent (A40):   {stats['agent_waits']} readings before its action")
@@ -340,7 +341,7 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
     }
     server = None
     if svm_hpa:
-        stats.update(capacity_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0, agent_waits=0,
+        stats.update(capacity_requests=0, coming_requests=0, capacity_applied=0, capacity_not_applied=0, agent_busy=0, agent_waits=0,
                      hold_ends=0, model_fell_wakes=0)
         # The count at the start, from the deployment itself: with no traffic yet there is no reading, and KEDA must
         # not get a 503 (its fallback would ask for 5 pods; seen in the first check, 2026-11-29).
@@ -664,6 +665,30 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
                     time.sleep(INTERVAL_SECONDS)
                     continue
 
+            # A51.11 (22/12, the user: "if it is capacity, the pod at once; otherwise wait three readings for the agent"):
+            # an anomaly inside the band asks the model about the load that is coming (variants.coming_target). Not while
+            # an action or a hold of the agent is open, nor for a re-wake: those are the agent's.
+            if (svm_hpa and target is None and prediction == -1 and follow != "WAIT" and not judged_run
+                    and not rewake_pending and agent_run is None and not (runner is not None and runner.busy())
+                    and not pod_count.hold_active()):
+                if pending is None:
+                    trend = load_trend(history)
+                    target = variants.coming_target(bundle, judged, trend)
+                    if target is not None:
+                        pod_count.set_model(target)
+                        pod_count.take_request()          # this loop's own request, handled here
+                        pending = {"target": target, "at": now, "coming": True}
+                        stats["capacity_requests"] += 1
+                        stats["coming_requests"] += 1
+                        print(f"[{timestamp}] Capacity: anomalous, and the load is rising {trend:.1f} rps/min: "
+                              f"{throughput:.1f} rps now, ~{throughput + trend * variants.REACTION_MINUTES:.0f} in "
+                              f"{variants.REACTION_MINUTES:g} min, more than {replicas:.0f} pod(s) hold: "
+                              f"{replicas:.0f} -> {target} requested from the HPA.")
+                elif pending.get("coming"):
+                    target = pending["target"]            # asked at an earlier reading: the pod is on its way
+                    print(f"[{timestamp}] Capacity: {target} pod(s) asked {now - pending['at']:.0f}s ago, waiting for "
+                          "the HPA.")
+
             if svm_hpa and target is not None:
                 anomaly_streak = 0     # capacity, the HPA's: not a reason to wake the agent
             elif prediction == -1:
@@ -676,7 +701,7 @@ def run_monitor(dry_run=False, runner=None, rollout_check=None, finish_run=None)
             if follow == "WAIT":
                 anomaly_streak = 0     # anomalous but moving towards healthy since the change, or too early to tell
                 stats["follow_waits"] += 1
-            elif follow is not None and follow.startswith("UNSTABLE") and not judged_run:
+            elif follow is not None and follow.startswith("UNSTABLE") and not judged_run and target is None:
                 anomaly_streak = max(anomaly_streak, ANOMALY_STREAK_REQUIRED)   # the rule has confirmed it
                 stats["follow_unstable"] += 1
             cooldown_left = cooldown_until - time.monotonic()

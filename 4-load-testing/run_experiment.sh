@@ -51,7 +51,7 @@ SCENARIO=${SCENARIO:-baseline}
 DEFAULT_LABEL=$STRATEGY
 [ "$STRATEGY" = "llm" ] && DEFAULT_LABEL=llm-v15
 [ "$STRATEGY" = "hybrid" ] && DEFAULT_LABEL=llm-v15-afterhpa
-[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v17     # v17 (A49); llm-v16.1 (A41), llm-v16 (campaign-v16-2026-12-05)
+[ "$STRATEGY" = "svmhpa" ] && DEFAULT_LABEL=llm-v17.4   # A51.13 (22/12); llm-v17 (A49), llm-v16.1 (A41), llm-v16 (campaign-v16-2026-12-05)
 SVM_SCALEDOBJECT=3-ai-agent/svm_scaledobject.yaml
 V17_MODEL=5-ml-training/data_study/candidates/p025_8pods/health_model.pkl     # A47 (v16.1: p025_d0.5)
 LABEL=${LABEL:-$DEFAULT_LABEL}

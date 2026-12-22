@@ -76,11 +76,17 @@ The comparison is against the native Kubernetes HPA.
           night's collapse stays unexplained.
         - **Cause on ramps:** the 1 m throughput reads 12-15 rps under the real load, so the load had already left the band when
           `load_in_band` said "inside".
-        - **Proposal awaiting the user's yes:** at an anomalous in-band reading ask the capacity question for load + rising trend
-          x 1.5 min. `ahead_replay.py` -> `ahead_replay.md`: 0/75 requests in faults, 20 s median gain, 0.16 unneeded per run,
+        - **v17.4 (A51.13; the user's yes, 22/12; 158 tests; not run live yet):** at an anomalous in-band reading the detector asks
+          the capacity question for load + rising trend x 1.5 min (`variants.coming_target`) and requests the pod at once. Not under a
+          hold, during the agent's action or for a re-wake. Label `llm-v17.4`; the code before it = tag `v17-night-2026-12-22`. `ahead_replay.py` -> `ahead_replay.md`: 0/75 requests in faults, 20 s median gain, 0.16 unneeded per run,
           14/39 wake-ups avoided (passes after a fix of the "unneeded" count made after the first result).
         - A 30 s window catches 1 of the 3 live moments, the proposal 3 of 3 (`archive/trend_or_window.py`). The trend is not
           to be an SVM input.
+        - **Known cost:** a fault that hits during a ramp gets a pod first (5/5 recorded cpuhog-on-ramp runs,
+          `archive/ahead_replay_hog_on_ramp.py`), then the agent if the anomaly stays.
+        - **What changed since 19/12: the laptop is slower.** On the same ramps (`archive/same_ramps_by_day.py`) the p95 20 s before the
+          2->3 request was 0.20-0.22 s on 13 and 19/12 and 0.27-0.45 s on 22/12, a request 7.9-8.5 vs 9.2-10.1 ms CPU. The control
+          plane's constant work also costs more CPU (`archive/machine_speed_by_day.py`). Cause not found.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.
