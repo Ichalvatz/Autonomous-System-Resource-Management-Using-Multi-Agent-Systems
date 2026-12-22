@@ -1,0 +1,35 @@
+                       label: llm-v17
+                       start: 2026-12-22 02:02:13
+                         end: 2026-12-22 02:22:13
+                duration_min: 20.0
+             nfr_violation_s: 340
+             slo_violation_s: 340
+                     error_s: 50
+                  errors_pct: 0.22
+                    p95_mean: 0.95
+                     p95_p99: 9.299
+             replica_minutes: 40.8
+                under_prov_s: 0
+                 over_prov_s: 580
+            correct_prov_pct: 50.8
+               scale_actions: 4
+             replica_changes: 08:10 1->2, 14:50 2->4, 15:10 4->2, 16:10 2->4
+                   unready_s: 40
+           liveness_restarts: 0
+                on_battery_s: 0
+                 k6_requests: 68677
+                    k6_p95_s: 1.455
+               k6_failed_pct: 0.24
+                  k6_dropped: 172
+                   incidents: 4
+                      stable: 2
+                     rewakes: 2
+                   llm_calls: 17
+                agent_s_mean: 20.7
+               agent_actions: 02:08 restart (UNSTABLE); 02:09 hold 2 (model 1) (STABLE); 02:16 scale 2->4 (UNSTABLE); 02:18 hold 4 (model 2) (STABLE)
+                       notes: v17-night-2026-12-22
+                     run_dir: 4-load-testing/eval_mixshift20_svmhpa_20261222_0159
+                fault_at_min: 6.0
+                  recovery_s: 180
+ nfr_violation_after_fault_s: 340
+    max_replicas_after_fault: 4

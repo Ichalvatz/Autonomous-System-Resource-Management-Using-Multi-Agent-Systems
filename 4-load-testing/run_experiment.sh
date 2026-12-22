@@ -69,7 +69,7 @@ svm_manifest(){ sed -e "s/maxReplicaCount: 5$/maxReplicaCount: $MAXP/" -e "s/   
 # evaluation_results*.csv (backend histogram, login-only closed-model load).
 case "$SCENARIO" in
   baseline) PREFIX=""; RESULTS=4-load-testing/results_nfr.csv ;;
-  stuck|cpuhog|stuckone|cpuhogone|mixshift|baseline8|mixshift20|slownode) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
+  stuck|cpuhog|stuckone|cpuhogone|mixshift|baseline8|mixshift20|slownode|spike) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_${SCENARIO}.csv ;;
   baseline8_var_s[0-9]*) PREFIX="${SCENARIO}_"; RESULTS=4-load-testing/results_nfr_baseline8_var.csv ;;
   *) echo "unknown SCENARIO $SCENARIO"; exit 1 ;;
 esac
@@ -82,6 +82,7 @@ FAULT_AFTER_SECONDS=240
 case "$SCENARIO" in stuckone|cpuhogone) K6_SCRIPT=4-load-testing/k6/onepod.js; FAULT_AFTER_SECONDS=420 ;; esac
 SLOW_NODE_AFTER_SECONDS=420   # slownode (A50): k6/slownode.js reaches 120 rps at 5:00; the neighbour at 7:00
 MIX_CHANGE_SECONDS=360     # mixshift (A40 §7), mixshift20 (A49): the k6 script changes the logins from 10% to 20% at 6:00
+SPIKE_SECONDS=300          # spike (A51.7): k6/spike.js goes from 45 to 180 rps at 5:00
 SLOW_NODE=4-load-testing/slow_node.sh
 OUT="4-load-testing/eval_${PREFIX}${STRATEGY}_$(date +%Y%m%d_%H%M)"
 mkdir -p "$OUT"
@@ -190,6 +191,13 @@ case "$SCENARIO" in
     sleep $MIX_CHANGE_SECONDS
     date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
     echo "[$(date +%H:%M:%S)] $SCENARIO: logins 10% -> 20% (k6/$SCENARIO.js)" >> "$OUT/experiment.log"
+  ) & INJECT_PID=$! ;;
+  spike)
+  # no fault: the k6 script raises the load itself; the rise is recorded as fault_at for recovery_s
+  (
+    sleep $SPIKE_SECONDS
+    date "+%Y-%m-%d %H:%M:%S" > "$OUT/fault_at.txt"
+    echo "[$(date +%H:%M:%S)] spike: 45 -> 180 rps in 30 s (k6/spike.js)" >> "$OUT/experiment.log"
   ) & INJECT_PID=$! ;;
   slownode)
   # A50: the noisy neighbour from t = 7 min to the end (cleanup removes it)

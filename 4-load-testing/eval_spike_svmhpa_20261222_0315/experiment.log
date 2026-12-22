@@ -1,0 +1,11 @@
+[03:15:19] scenario=spike strategy=svmhpa: reset to 1 replica(s)
+[03:15:19] env: AIOPS_ACT_GUARD=on LABEL=llm-v17 AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[03:15:19] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[03:15:31] rollout history reset: 1 ReplicaSet(s) left
+[03:15:34] k6 token pool ready
+[03:17:34] svmhpa: model 5-ml-training/data_study/candidates/p025_8pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_spike_svmhpa_20261222_0315/admin_notifications.jsonl
+[03:17:38] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[03:17:43] k6 spike.js started
+[03:22:43] spike: 45 -> 180 rps in 30 s (k6/spike.js)
+[03:33:14] k6 finished (exit 0)
+[03:33:36] done

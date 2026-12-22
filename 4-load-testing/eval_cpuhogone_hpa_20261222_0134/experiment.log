@@ -1,0 +1,10 @@
+[01:34:41] scenario=cpuhogone strategy=hpa: reset to 1 replica(s)
+[01:34:41] env: AIOPS_ACT_GUARD=on LABEL=hpa AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[01:34:41] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[01:34:53] rollout history reset: 1 ReplicaSet(s) left
+[01:34:56] k6 token pool ready
+[01:37:01] k6 onepod.js started
+[01:44:01] pods before the fault: aiops-backend-deployment-858c48f5b5-p9ng7 aiops-backend-deployment-858c48f5b5-t2rkn aiops-backend-deployment-858c48f5b5-z2xpv
+[01:44:01] inject cpuhog -> aiops-backend-deployment-858c48f5b5-p9ng7: {"cpuhog":true,"since":"2026-12-21T23:44:02.216Z","busyMs":600}
+[01:56:02] k6 finished (exit 0)
+[01:56:23] done

@@ -1,0 +1,10 @@
+[02:50:31] scenario=stuckone strategy=hpa: reset to 1 replica(s)
+[02:50:31] env: AIOPS_ACT_GUARD=on LABEL=hpa AIOPS_MAX_PODS=8 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[02:50:31] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[02:50:44] rollout history reset: 1 ReplicaSet(s) left
+[02:50:46] k6 token pool ready
+[02:52:52] k6 onepod.js started
+[02:59:52] pods before the fault: aiops-backend-deployment-5fddf5ddbf-r2n4w aiops-backend-deployment-5fddf5ddbf-xqwxn aiops-backend-deployment-5fddf5ddbf-zt6zz
+[02:59:52] inject stuck -> aiops-backend-deployment-5fddf5ddbf-r2n4w: {"stuck":true,"since":"2026-12-22T00:59:52.437Z","delayMs":3000}
+[03:11:52] k6 finished (exit 0)
+[03:12:13] done
