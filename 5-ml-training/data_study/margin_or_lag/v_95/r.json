@@ -1,0 +1,332 @@
+{
+ "table": {
+  "1": 55.8,
+  "2": 110.4,
+  "3": 164.9,
+  "4": 220.8,
+  "5": 257.5,
+  "6": 309.2,
+  "7": 321.4,
+  "8": 334.7
+ },
+ "ramp_lag": {
+  "1": 9.4,
+  "2": 10.5,
+  "3": 12.9,
+  "4": 15.9,
+  "5": 15.0,
+  "6": 19.9,
+  "7": 12.2,
+  "8": 18.4
+ },
+ "passes": [
+  {
+   "bottoms": {
+    "1": 1.0,
+    "2": 27.9,
+    "3": 82.5,
+    "4": 137.0,
+    "5": 192.9,
+    "6": 229.6
+   },
+   "gamma": 0.13,
+   "probe_failures": 0,
+   "failed": [],
+   "monotone": true,
+   "held_out_wakes": 1,
+   "held_out_flagged": 26,
+   "margin_over_noise": 0.292,
+   "support_vectors": 26,
+   "bands": {
+    "1": [
+     1.0,
+     53.8
+    ],
+    "2": [
+     34.3,
+     109.7
+    ],
+    "3": [
+     86.4,
+     164.1
+    ],
+    "4": [
+     138.9,
+     219.7
+    ],
+    "5": [
+     193.0,
+     255.1
+    ],
+    "6": [
+     229.9,
+     307.7
+    ]
+   },
+   "n_train": {
+    "1": 272,
+    "2": 193,
+    "3": 160,
+    "4": 143,
+    "5": 114,
+    "6": 100
+   },
+   "judge": {
+    "steps": [
+     {
+      "step": "1|2",
+      "deadband": 19.5,
+      "lag": 10.5,
+      "ok": true
+     },
+     {
+      "step": "2|3",
+      "deadband": 23.3,
+      "lag": 12.9,
+      "ok": true
+     },
+     {
+      "step": "3|4",
+      "deadband": 25.2,
+      "lag": 15.9,
+      "ok": true
+     },
+     {
+      "step": "4|5",
+      "deadband": 26.7,
+      "lag": 15.9,
+      "ok": true
+     },
+     {
+      "step": "5|6",
+      "deadband": 25.2,
+      "lag": 19.9,
+      "ok": true
+     }
+    ],
+    "n_and_n_plus_2": {},
+    "c": true,
+    "b": true
+   },
+   "gammas": [
+    {
+     "gamma": 0.13,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 1,
+     "margin_over_noise": 0.292,
+     "failed": []
+    },
+    {
+     "gamma": 0.18,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 1,
+     "margin_over_noise": 0.015,
+     "failed": []
+    },
+    {
+     "gamma": 0.15,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": 0.353,
+     "failed": []
+    },
+    {
+     "gamma": 0.14,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": 0.337,
+     "failed": []
+    },
+    {
+     "gamma": 0.12,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": 0.216,
+     "failed": []
+    },
+    {
+     "gamma": 0.11,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": 0.184,
+     "failed": []
+    },
+    {
+     "gamma": 0.2,
+     "probe_failures": 0,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": 0.005,
+     "failed": []
+    },
+    {
+     "gamma": 0.16,
+     "probe_failures": 2,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": -0.025,
+     "failed": [
+      "1p HEALTHY across the band 1.1-52.6 rps",
+      "1p ONE healthy interval (no hole, no island)"
+     ]
+    },
+    {
+     "gamma": 0.1,
+     "probe_failures": 2,
+     "monotone": true,
+     "held_out_wakes": 2,
+     "margin_over_noise": -1.017,
+     "failed": [
+      "1p NFR p95 0.35s at every load",
+      "1p NFR 1% errors at every load"
+     ]
+    },
+    {
+     "gamma": 0.5,
+     "probe_failures": 2,
+     "monotone": true,
+     "held_out_wakes": 8,
+     "margin_over_noise": -0.016,
+     "failed": [
+      "1p HEALTHY across the band 1.1-52.6 rps",
+      "1p ONE healthy interval (no hole, no island)"
+     ]
+    },
+    {
+     "gamma": 1.0,
+     "probe_failures": 3,
+     "monotone": true,
+     "held_out_wakes": 8,
+     "margin_over_noise": -0.009,
+     "failed": [
+      "1p HEALTHY across the band 1.1-52.6 rps",
+      "1p ONE healthy interval (no hole, no island)",
+      "1p IDLE 1.05-4 rps"
+     ]
+    }
+   ]
+  }
+ ],
+ "across": {
+  "1": {
+   "flagged": 5,
+   "wakes": 0,
+   "readings": 322
+  },
+  "2": {
+   "flagged": 13,
+   "wakes": 2,
+   "readings": 330
+  },
+  "3": {
+   "flagged": 6,
+   "wakes": 0,
+   "readings": 330
+  }
+ },
+ "per_collection": {
+  "1": {
+   "gamma": 0.12,
+   "probe_failures": 1,
+   "failed": [
+    "1p IDLE 1.05-4 rps"
+   ],
+   "bands": {
+    "1": [
+     1.5,
+     52.7
+    ],
+    "2": [
+     34.7,
+     109.7
+    ],
+    "3": [
+     87.3,
+     161.7
+    ],
+    "4": [
+     141.0,
+     219.7
+    ],
+    "5": [
+     194.0,
+     253.2
+    ],
+    "6": [
+     230.5,
+     308.5
+    ]
+   }
+  },
+  "2": {
+   "gamma": 0.13,
+   "probe_failures": 0,
+   "failed": [],
+   "bands": {
+    "1": [
+     1.0,
+     55.3
+    ],
+    "2": [
+     34.4,
+     109.1
+    ],
+    "3": [
+     86.7,
+     163.7
+    ],
+    "4": [
+     137.8,
+     219.7
+    ],
+    "5": [
+     193.5,
+     257.1
+    ],
+    "6": [
+     229.9,
+     301.6
+    ]
+   }
+  },
+  "3": {
+   "gamma": 0.11,
+   "probe_failures": 0,
+   "failed": [],
+   "bands": {
+    "1": [
+     1.0,
+     53.8
+    ],
+    "2": [
+     33.6,
+     110.0
+    ],
+    "3": [
+     86.7,
+     164.1
+    ],
+    "4": [
+     136.8,
+     220.8
+    ],
+    "5": [
+     194.5,
+     254.5
+    ],
+    "6": [
+     231.1,
+     308.5
+    ]
+   }
+  }
+ },
+ "model_ok": true,
+ "saved": true
+}
