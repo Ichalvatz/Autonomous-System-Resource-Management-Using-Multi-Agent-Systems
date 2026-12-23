@@ -97,6 +97,8 @@ The comparison is against the native Kubernetes HPA.
           same bands), scenario `k6/baseline6_var_s<seed>.js` (1-6-1, ~54 min, plateaus <= 300 rps), results in `results_nfr_baseline6_var.csv`,
           label `llm-v17.5`. The campaign's reports use baseline6_var. Slownode is out of `full_campaign.sh`'s default. Check runs:
           `archive/v17.5_check_2026-12-22.sh`. The supervisors had asked for 8: the user tells them.
+        - **First check of v17.5 (A51.18): the agent's run only, INVALID (battery); the HPA run is still to do.** 6 pods did not hold 290-304 rps
+          (median p95 0.39 s), a needless restart at 2 pods, 60 s violation at 1->2. The peak of the scenario needs a decision.
     - Next (decision 13): the 4 + 4 campaign over two nights (`k6/baseline8_var.py` seeds 1–4, ~300 LLM calls).
   - **Agent v16** (branch `nfr-v16`, since 2026-11-29; A39; the user's decision after the role discussion of 28–29/11;
     measured as v16 and v16.1, tags `v16-campaign`, `v16.1-campaign`). v15 stays the code's default.

@@ -1,0 +1,41 @@
+[23:55:50] scenario=baseline6_var_s6 strategy=svmhpa: reset to 1 replica(s)
+[23:55:50] env: AIOPS_ACT_GUARD=on LABEL=llm-v17.5 AIOPS_MAX_PODS=6 AIOPS_CAPACITY_TABLE=/Users/ioannischalvatzis/Documents/LLM_AGENT/5-ml-training/capacity_table_8pods.json
+[23:55:50] env (A37 / A38 variants): AIOPS_MODEL=v15 AIOPS_RULE_FIRST=off AIOPS_PROMPT=v15 AIOPS_ROLE=agent-first (hybrid / svmhpa set the role of their detector)
+[23:56:02] rollout history reset: 1 ReplicaSet(s) left
+[23:56:04] k6 token pool ready
+[23:58:04] svmhpa: model 5-ml-training/data_study/candidates/p025_6pods/health_model.pkl, admin notifications /Users/ioannischalvatzis/Documents/LLM_AGENT/4-load-testing/eval_baseline6_var_s6_svmhpa_20261222_2355/admin_notifications.jsonl
+[23:58:08] svmhpa: ScaledObject applied, the detector asks {"replicas": 1}
+[23:58:13] k6 baseline6_var_s6.js started
+[00:50:14] k6 finished (exit 0)
+                       label: llm-v17.5
+                       start: 2026-12-22 23:58:13
+                         end: 2026-12-23 00:50:14
+                duration_min: 52.0
+             nfr_violation_s: 280
+             slo_violation_s: 280
+                     error_s: 0
+                  errors_pct: 0.0
+                    p95_mean: 0.205
+                     p95_p99: 0.881
+             replica_minutes: 176.8
+                under_prov_s: 40
+                 over_prov_s: 780
+            correct_prov_pct: 73.5
+               scale_actions: 10
+             replica_changes: 07:10 1->2, 12:50 2->3, 18:20 3->4, 19:40 4->5, 28:50 5->6, 36:20 6->5, 40:40 5->4, 42:10 4->3, 43:40 3->2, 48:40 2->1
+                   unready_s: 20
+           liveness_restarts: 0
+                on_battery_s: 300
+                 k6_requests: 472127
+                    k6_p95_s: 0.231
+               k6_failed_pct: 0.1
+                  k6_dropped: 0
+                   incidents: 6
+                      stable: 1
+                     rewakes: 0
+                   llm_calls: 24
+                agent_s_mean: 6.4
+               agent_actions: 00:09 restart (STABLE); 00:28 none; 00:29 none; 00:30 none; 00:31 none; 00:32 none
+                       notes: v17.5-check-2026-12-22
+                     run_dir: 4-load-testing/eval_baseline6_var_s6_svmhpa_20261222_2355
+[00:50:35] done
